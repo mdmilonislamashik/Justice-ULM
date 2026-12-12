@@ -199,7 +199,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
-      <div className="top-actions"><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
+      <div className="top-actions"><a className="law-top-btn" href="#law-library" onClick={() => showOptionLoading("আইন ও ধারা খুলছে…")}><Scale size={16}/> আইন ও ধারা</a><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
         {session && <button className="outline-btn settings-trigger" onClick={() => { setLoadingText("সেটিংস খুলছে…"); setPageLoading(true); window.setTimeout(() => { setShowSettings(true); setPageLoading(false) }, 350) }}><Settings size={16}/> সেটিংস</button>}
         {session ? <button className="outline-btn" onClick={() => supabase?.auth.signOut()}><LogOut size={16}/> লগআউট</button> : <a className="outline-btn" href="#account"><LogIn size={16}/> লগইন</a>}
       </div>
