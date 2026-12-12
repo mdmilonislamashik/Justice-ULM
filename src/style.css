@@ -213,3 +213,7 @@
 
 /* Keep the profile settings shortcut visible in the mobile header */
 .top-actions .icon-btn[aria-label="প্রোফাইল সেটিংস"]{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:8px;border-color:#65748a;background:#26364d;color:#fff}
+
+
+/* Keep both header settings shortcuts visible on small screens */
+@media(max-width:650px){.top-actions .icon-btn.settings-trigger{display:grid;place-items:center;width:38px;height:38px;padding:8px;border-color:#58657a;background:transparent;color:#e8edf5}.top-actions .icon-btn.profile-icon{display:grid;place-items:center;width:38px;height:38px;padding:3px}}
