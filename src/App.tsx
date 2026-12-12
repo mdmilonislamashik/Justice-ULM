@@ -254,7 +254,6 @@ export default function App() {
       <div className="top-actions"><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
         {session ? <button className="outline-btn" onClick={() => supabase?.auth.signOut()}><LogOut size={16}/> লগআউট</button> : <a className="outline-btn" href="#account"><LogIn size={16}/> লগইন</a>}
         <button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => { if (session) setShowSettings(true); else { setNotice("অ্যাকাউন্ট সেটিংস দেখতে আগে লগইন করুন।"); document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "center" }); } }}><Settings size={19}/></button>
-        <button type="button" className="icon-btn profile-icon" aria-label="প্রোফাইল সেটিংস" title="প্রোফাইল সেটিংস" onClick={() => { if (session) setShowProfileSettings(true); else { setNotice("প্রোফাইল সেটিংস দেখতে আগে লগইন করুন।"); document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "center" }); } }}><Camera size={19}/></button>
       </div>
     </header>
     <main className="layout">
@@ -307,6 +306,7 @@ export default function App() {
     </main>
     {showSettings && session && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
+      <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><Camera size={18}/></span><span>প্রোফাইল সেটিংস</span></button>
       <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Suggest edits","Feeds","Instagram Lite","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","✦","▤","▮","◷","🎂","▣","◉","✎","☷","◎","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
