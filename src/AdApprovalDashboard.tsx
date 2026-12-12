@@ -1,0 +1,102 @@
+import { useEffect, useMemo, useState } from 'react'
+import { X, ShieldCheck, Megaphone, CheckCircle2, XCircle, PauseCircle, PlayCircle, RefreshCw, ExternalLink, Clock3, BarChart3 } from 'lucide-react'
+import { supabase } from './lib/supabase'
+
+type Campaign = {
+  id: string; advertiser_id: string; title: string; description: string
+  creative_url: string | null; destination_url: string; placement: string
+  audience_location: string; daily_budget: number; total_budget: number
+  start_date: string; end_date: string; status: string; impressions: number
+  clicks: number; review_note: string | null; reviewed_by: string | null
+  reviewed_at: string | null; created_at: string
+}
+const labels: Record<string,string> = {
+  pending_review:'পর্যালোচনার অপেক্ষায়', approved:'অনুমোদিত', rejected:'প্রত্যাখ্যাত',
+  active:'চলমান', paused:'বিরতিতে', completed:'সম্পন্ন'
+}
+const filters = [
+  {value:'all',label:'সব বিজ্ঞাপন'},{value:'pending_review',label:'পর্যালোচনার অপেক্ষায়'},
+  {value:'approved',label:'অনুমোদিত'},{value:'active',label:'চলমান'},
+  {value:'paused',label:'বিরতিতে'},{value:'rejected',label:'প্রত্যাখ্যাত'},
+  {value:'completed',label:'সম্পন্ন'}
+]
+
+export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:string;onClose:()=>void;onNotice:(s:string)=>void}) {
+  const [authorized,setAuthorized] = useState<boolean|null>(null)
+  const [campaigns,setCampaigns] = useState<Campaign[]>([])
+  const [loading,setLoading] = useState(true)
+  const [working,setWorking] = useState<string|null>(null)
+  const [filter,setFilter] = useState('pending_review')
+  const [search,setSearch] = useState('')
+
+  async function load() {
+    if (!supabase) { setLoading(false); return }
+    setLoading(true)
+    const {data:admin,error:adminError} = await supabase.rpc('is_ad_center_admin')
+    if (adminError || admin !== true) {
+      setAuthorized(false); setCampaigns([]); setLoading(false); return
+    }
+    setAuthorized(true)
+    const {data,error} = await supabase.from('ad_campaigns').select('*').order('created_at',{ascending:false})
+    if (error) onNotice('বিজ্ঞাপনের তালিকা লোড হয়নি: '+error.message)
+    else setCampaigns((data||[]) as Campaign[])
+    setLoading(false)
+  }
+  useEffect(()=>{load()},[userId])
+
+  const visible = useMemo(()=>campaigns.filter(c=>(filter==='all'||c.status===filter) && [c.title,c.description,c.audience_location,c.advertiser_id].join(' ').toLowerCase().includes(search.toLowerCase())),[campaigns,filter,search])
+  const pending = campaigns.filter(c=>c.status==='pending_review').length
+  const active = campaigns.filter(c=>c.status==='active').length
+  const budget = campaigns.reduce((sum,c)=>sum+Number(c.total_budget||0),0)
+
+  async function review(c:Campaign,status:'approved'|'rejected'|'active'|'paused') {
+    if (!supabase) return
+    let note = c.review_note || ''
+    if (status==='rejected') {
+      const entered = window.prompt('প্রত্যাখ্যানের কারণ লিখুন (ঐচ্ছিক):',note)
+      if (entered===null) return
+      note=entered.trim()
+    }
+    const confirmText = status==='approved'?'এই বিজ্ঞাপন অনুমোদন করবেন?':status==='rejected'?'এই বিজ্ঞাপন প্রত্যাখ্যান করবেন?':status==='active'?'বিজ্ঞাপনটি চালু করবেন?':'বিজ্ঞাপনটি বিরতি দেবেন?'
+    if (!window.confirm(confirmText)) return
+    setWorking(c.id)
+    const {data,error} = await supabase.from('ad_campaigns').update({
+      status, review_note:note || null, reviewed_by:userId, reviewed_at:new Date().toISOString()
+    }).eq('id',c.id).select('*').maybeSingle()
+    setWorking(null)
+    if (error) { onNotice('পরিবর্তন সংরক্ষণ হয়নি: '+error.message); return }
+    if (!data) { onNotice('অনুমতি নেই অথবা বিজ্ঞাপনটি পাওয়া যায়নি।'); return }
+    setCampaigns(items=>items.map(item=>item.id===c.id?data as Campaign:item))
+    onNotice('বিজ্ঞাপনের অবস্থা আপডেট হয়েছে।')
+  }
+
+  return <div className="adapproval-backdrop"><section className="adapproval" role="dialog" aria-modal="true" aria-labelledby="adapproval-title">
+    <header className="adapproval-head"><div><span>JUSTICE ULM • ADMIN CONTROL</span><h2 id="adapproval-title"><ShieldCheck size={23}/> Ad Approval Dashboard</h2><p>বিজ্ঞাপন যাচাই, অনুমোদন ও নিয়ন্ত্রণ</p></div><button type="button" onClick={onClose} aria-label="বন্ধ করুন"><X/></button></header>
+    {authorized===false ? <div className="adapproval-denied"><ShieldCheck size={42}/><h3>অ্যাডমিন অনুমতি নেই</h3><p>এই অ্যাকাউন্টটি Ad Center Admin হিসেবে নিবন্ধিত নয়। নিরাপত্তার কারণে বিজ্ঞাপনের তালিকা দেখানো হয়নি।</p><button type="button" onClick={onClose}>বন্ধ করুন</button></div> :
+    <div className="adapproval-body">
+      <div className="adapproval-stats"><div><small>মোট ক্যাম্পেইন</small><b>{campaigns.length}</b></div><div><small>পর্যালোচনা বাকি</small><b>{pending}</b></div><div><small>চলমান বিজ্ঞাপন</small><b>{active}</b></div><div><small>মোট নির্ধারিত বাজেট</small><b>৳{budget.toLocaleString('en-BD')}</b></div></div>
+      <div className="adapproval-toolbar"><div><h3>বিজ্ঞাপন ব্যবস্থাপনা</h3><p>প্রতিটি বিজ্ঞাপনের তথ্য যাচাই করে সিদ্ধান্ত নিন।</p></div><button type="button" onClick={load} disabled={loading}><RefreshCw size={15}/> রিফ্রেশ</button></div>
+      <input className="adapproval-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="শিরোনাম, বিবরণ, লোকেশন বা Advertiser ID দিয়ে খুঁজুন"/>
+      <div className="adapproval-filters">{filters.map(f=><button key={f.value} type="button" className={filter===f.value?'selected':''} onClick={()=>setFilter(f.value)}>{f.label}{f.value==='pending_review'&&pending>0?' ('+pending+')':''}</button>)}</div>
+      {loading ? <div className="adapproval-empty">বিজ্ঞাপনের তালিকা লোড হচ্ছে…</div> : visible.length===0 ? <div className="adapproval-empty"><Megaphone size={32}/><b>এই ফিল্টারে কোনো বিজ্ঞাপন নেই</b></div> :
+      <div className="adapproval-list">{visible.map(c=><article className="adapproval-card" key={c.id}>
+        {c.creative_url&&<img src={c.creative_url} alt={c.title} onError={e=>{e.currentTarget.style.display='none'}}/>}
+        <div className="adapproval-card-content"><div className="adapproval-card-title"><h4>{c.title}</h4><span className={'adapproval-status '+c.status}>{labels[c.status]||c.status}</span></div>
+          <p>{c.description}</p><div className="adapproval-detail"><span>Advertiser: {c.advertiser_id}</span><span>Placement: {c.placement}</span><span>লোকেশন: {c.audience_location}</span><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')} (দৈনিক ৳{Number(c.daily_budget).toLocaleString('en-BD')})</span><span>সময়: {c.start_date} → {c.end_date}</span><span>জমা: {new Date(c.created_at).toLocaleString('bn-BD')}</span></div>
+          <a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> বিজ্ঞাপনের গন্তব্য দেখুন</a>
+          <div className="adapproval-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div>
+          {c.review_note&&<div className="adapproval-note"><b>রিভিউ নোট:</b> {c.review_note}</div>}
+          {c.reviewed_at&&<small className="adapproval-reviewed"><Clock3 size={12}/> সর্বশেষ পর্যালোচনা: {new Date(c.reviewed_at).toLocaleString('bn-BD')}</small>}
+          <div className="adapproval-actions">
+            {c.status==='pending_review'&&<><button type="button" className="approve" disabled={working===c.id} onClick={()=>review(c,'approved')}><CheckCircle2 size={15}/> অনুমোদন</button><button type="button" className="reject" disabled={working===c.id} onClick={()=>review(c,'rejected')}><XCircle size={15}/> প্রত্যাখ্যান</button></>}
+            {c.status==='approved'&&<button type="button" className="approve" disabled={working===c.id} onClick={()=>review(c,'active')}><PlayCircle size={15}/> চালু করুন</button>}
+            {c.status==='active'&&<button type="button" className="pause" disabled={working===c.id} onClick={()=>review(c,'paused')}><PauseCircle size={15}/> বিরতি দিন</button>}
+            {c.status==='paused'&&<button type="button" className="approve" disabled={working===c.id} onClick={()=>review(c,'active')}><PlayCircle size={15}/> আবার চালু করুন</button>}
+            {working===c.id&&<small>সংরক্ষণ হচ্ছে…</small>}
+          </div>
+        </div>
+      </article>)}</div>}
+      <div className="adapproval-footnote">নোট: অনুমোদন মানে বিজ্ঞাপন প্রচারের অনুমতি। বিজ্ঞাপনের বাস্তব ডেলিভারি, পেমেন্ট ও ভিউ/ক্লিক ট্র্যাকিং আলাদা করে সংযুক্ত করতে হবে।</div>
+    </div>}
+  </section></div>
+}
