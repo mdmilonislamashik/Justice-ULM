@@ -330,16 +330,29 @@ export default function App() {
     </main> : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>লগইন করুন</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>নতুন অ্যাকাউন্ট তৈরি করুন</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> আপনার অ্যাকাউন্টের নিরাপত্তা আমাদের অগ্রাধিকার</small></div></main>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
-      {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><Camera size={18}/></span><span>প্রোফাইল সেটিংস</span></button> : <div className="auth-card settings-auth-card">
-        <div className="section-title"><h2>{authMode === 'login' ? 'Justice ULM-এ লগইন' : 'নতুন অ্যাকাউন্ট তৈরি'}</h2><span>নিরাপদ অ্যাকাউন্ট</span></div>
-        <form onSubmit={authenticate}>
-          <input type="email" required placeholder="ইমেইল" value={email} onChange={e=>setEmail(e.target.value)}/>
-          <input type="password" required minLength={6} placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" value={password} onChange={e=>setPassword(e.target.value)}/>
-          <button className="primary" disabled={!isSupabaseConfigured || busy}>{busy?'অপেক্ষা করুন…':authMode==='login'?'লগইন':'অ্যাকাউন্ট তৈরি'}</button>
-        </form>
-        {notice && <p className="notice">{notice}</p>}
-        <button type="button" className="text-btn" onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'আগে অ্যাকাউন্ট আছে? লগইন করুন'}</button>
-      </div>}
+      {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><Camera size={18}/></span><span>প্রোফাইল সেটিংস</span></button> : <>
+        <div className="auth-brand-panel">
+          <div className="auth-brand-symbol"><Scale size={38}/></div>
+          <span className="auth-brand-kicker">JUSTICE ULM · SOCIAL NETWORK</span>
+          <h2>আপনার কণ্ঠ, আপনার অধিকার</h2>
+          <p>একটি নিরাপদ ও দায়িত্বশীল কমিউনিটিতে যুক্ত হোন। মতামত শেয়ার করুন, মানুষের সঙ্গে সংযুক্ত থাকুন এবং ন্যায়ের পাশে থাকুন।</p>
+          <div className="auth-brand-points"><span><ShieldCheck size={16}/> দায়িত্বশীল কমিউনিটি</span><span><LockKeyhole size={16}/> নিরাপদ অ্যাকাউন্ট</span></div>
+        </div>
+        <div className="auth-card settings-auth-card">
+          <span className="auth-form-kicker">{authMode === 'login' ? 'WELCOME BACK' : 'JOIN OUR COMMUNITY'}</span>
+          <div className="section-title"><h2>{authMode === 'login' ? 'আপনার অ্যাকাউন্টে লগইন করুন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'}</h2></div>
+          <p className="auth-form-description">{authMode === 'login' ? 'আপনার ইমেইল ও পাসওয়ার্ড দিয়ে Justice ULM-এ প্রবেশ করুন।' : 'Justice ULM কমিউনিটিতে যোগ দিতে নিচের তথ্য দিন।'}</p>
+          <form onSubmit={authenticate}>
+            <label className="auth-field"><span>ইমেইল ঠিকানা</span><input type="email" autoComplete="email" required placeholder="আপনার ইমেইল লিখুন" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+            <label className="auth-field"><span>পাসওয়ার্ড</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="কমপক্ষে ৬ অক্ষর" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+            <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'অপেক্ষা করুন…':authMode==='login'?'লগইন করুন':'অ্যাকাউন্ট তৈরি করুন'} <span>→</span></button>
+          </form>
+          {!isSupabaseConfigured && <p className="auth-inline-notice">সার্ভার সংযোগ প্রস্তুত নয়। পরে আবার চেষ্টা করুন।</p>}
+          {notice && <p className="notice">{notice}</p>}
+          <div className="auth-switch">{authMode==='login'?'নতুন এখানে?':'আগে থেকেই অ্যাকাউন্ট আছে?'} <button type="button" onClick={()=>{setNotice('');setAuthMode(authMode==='login'?'signup':'login')}}>{authMode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button></div>
+          <div className="auth-legal-note"><LockKeyhole size={13}/> আপনার লগইন তথ্য সুরক্ষিত রাখুন।</div>
+        </div>
+      </>}
       {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Suggest edits","Feeds","Instagram Lite","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","✦","▤","▮","◷","🎂","▣","◉","✎","☷","◎","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>লগ আউট</span></button>}
     </section></div>}
