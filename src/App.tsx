@@ -39,6 +39,7 @@ export default function App() {
   const [avatarUrl, setAvatarUrl] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showSecuritySettings, setShowSecuritySettings] = useState(false)
   const [inAppNotifications, setInAppNotifications] = useState(true)
   const [emailNotifications, setEmailNotifications] = useState(false)
   const [isDeactivated, setIsDeactivated] = useState(false)
@@ -56,6 +57,7 @@ export default function App() {
     }
     if (label === 'Settings & privacy') {
       setShowSettings(false)
+      setShowSecuritySettings(true)
       setShowProfileSettings(true)
       window.setTimeout(() => document.querySelector('.settings-security-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180)
       return
@@ -97,7 +99,19 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: listener } = supabase.auth.onAuthStateChange((event, s) => { setSession(s); if (event === 'SIGNED_IN' && s) { setShowSettings(false); setShowProfileSettings(false); setNotice('লগইন সফল হয়েছে। স্বাগতম!') } })
+    const { data: listener } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s)
+      if (event === 'PASSWORD_RECOVERY' && s) {
+        setShowSettings(false)
+        setShowProfileSettings(true)
+        setShowSecuritySettings(true)
+        setNotice('ইমেইল যাচাই হয়েছে। নতুন পাসওয়ার্ড দিন।')
+      } else if (event === 'SIGNED_IN' && s) {
+        setShowSettings(false)
+        setShowProfileSettings(false)
+        setNotice('লগইন সফল হয়েছে। স্বাগতম!')
+      }
+    })
     return () => listener.subscription.unsubscribe()
   }, [])
 
@@ -143,6 +157,20 @@ export default function App() {
     setAvatarUrl(supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl)
     setBusy(false); setNotice('ছবি আপলোড হয়েছে। সেটিংস সংরক্ষণ করুন।')
   }
+  async function requestPasswordReset(targetEmail = email.trim()) {
+    if (!supabase) return
+    if (!targetEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) {
+      setNotice('পাসওয়ার্ড রিসেট লিংক পেতে আগে আপনার ইমেইল ঠিকানা লিখুন।')
+      return
+    }
+    setBusy(true)
+    setNotice('')
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo: window.location.origin })
+    setBusy(false)
+    if (error) setNotice(error.message)
+    else setNotice('যদি এই ইমেইলে অ্যাকাউন্ট থাকে, তাহলে পাসওয়ার্ড রিসেটের লিংক পাঠানো হয়েছে। আপনার ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।')
+  }
+
   async function changePassword(e: FormEvent) {
     e.preventDefault()
     if (!supabase || newPassword.length < 8 || newPassword !== confirmPassword) { setNotice(newPassword !== confirmPassword ? 'পাসওয়ার্ড দুটি মিলছে না।' : 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।'); return }
@@ -350,6 +378,7 @@ export default function App() {
             <label className="auth-field"><span>পাসওয়ার্ড</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="কমপক্ষে ৬ অক্ষর" value={password} onChange={e=>setPassword(e.target.value)}/></label>
             <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'অপেক্ষা করুন…':authMode==='login'?'লগইন করুন':'অ্যাকাউন্ট তৈরি করুন'} <span>→</span></button>
           </form>
+          {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
           {!isSupabaseConfigured && <p className="auth-inline-notice">সার্ভার সংযোগ প্রস্তুত নয়। পরে আবার চেষ্টা করুন।</p>}
           {notice && <p className="notice">{notice}</p>}
           <div className="auth-switch">{authMode==='login'?'নতুন এখানে?':'আগে থেকেই অ্যাকাউন্ট আছে?'} <button type="button" onClick={()=>{setNotice('');setAuthMode(authMode==='login'?'signup':'login')}}>{authMode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button></div>
@@ -364,7 +393,7 @@ export default function App() {
       <div className="profile-settings-content">
         <form className="settings-profile-form" onSubmit={saveSettings}><div className="settings-subhead">প্রোফাইল তথ্য</div><div className="avatar-setting"><div className="avatar-preview">{avatarUrl ? <img src={avatarUrl} alt="প্রোফাইল ছবি"/> : <UserRound size={30}/>}</div><div className="avatar-identity"><strong>{displayName.trim() || "আপনার নাম"}</strong><span>প্রোফাইল ছবি ও নাম</span><label className="avatar-upload">ছবি পরিবর্তন করুন<input type="file" accept="image/*" hidden onChange={e=>uploadAvatar(e.target.files?.[0])}/></label></div></div><label>আপনার নাম<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="যে নামে পরিচিত হতে চান"/></label><label>ইউজারনেম<input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} placeholder="যেমন: milon_islam"/><small>ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।</small></label><label>নিজের পরিচিতি<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="আপনার সম্পর্কে সংক্ষেপে লিখুন"/></label><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'প্রোফাইল সংরক্ষণ করুন'}</button></div></form>
         <form className="settings-preferences-form" onSubmit={saveSettings}><div className="settings-subhead">পোস্টের ডিফল্ট গোপনীয়তা</div><p className="security-copy">নতুন পোস্টের জন্য কারা দেখতে পারবেন তা বেছে নিন।</p><select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">পাবলিক: সবাই দেখতে পারবেন</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select><div className="settings-subhead">ভাষা ও অঞ্চল</div><label>ইন্টারফেসের ভাষা<select className="settings-visibility" value={preferredLanguage} onChange={e=>setPreferredLanguage(e.target.value as 'bn'|'en')}><option value="bn">বাংলা</option><option value="en">English</option></select><small>আপনার ভাষার পছন্দ সংরক্ষণ করুন।</small></label><label>অঞ্চল / দেশ<select className="settings-visibility" value={preferredRegion} onChange={e=>setPreferredRegion(e.target.value)}><option value="BD">বাংলাদেশ</option><option value="IN">ভারত</option><option value="GLOBAL">আন্তর্জাতিক</option></select></label><div className="settings-subhead">নোটিফিকেশন</div><label className="toggle-row"><input type="checkbox" checked={inAppNotifications} onChange={e=>setInAppNotifications(e.target.checked)}/> অ্যাপ নোটিফিকেশন</label><label className="toggle-row"><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/> ইমেইল নোটিফিকেশন পছন্দ</label><div className="settings-subhead">প্রাইভেসি ও নিরাপত্তা</div><p className="security-copy">পোস্টের দর্শক নিয়ন্ত্রণ করুন এবং ব্যক্তিগত তথ্য প্রকাশে সতর্ক থাকুন।</p><button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>অ্যাকাউন্ট নিষ্ক্রিয়</button><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'পরিবর্তন সংরক্ষণ করুন'}</button></div></form>
-        <section className="settings-security-section"><div className="settings-subhead">Settings &amp; privacy</div><p className="security-copy">আপনার অ্যাকাউন্টের নিরাপত্তা ও পাসওয়ার্ড পরিচালনা করুন।</p><form className="password-form" onSubmit={changePassword}><div className="settings-subhead">পাসওয়ার্ড পরিবর্তন</div><input type="password" minLength={8} required autoComplete="new-password" placeholder="নতুন পাসওয়ার্ড" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><input type="password" minLength={8} required autoComplete="new-password" placeholder="পাসওয়ার্ড আবার লিখুন" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/><button className="primary" disabled={busy}>{busy?'অনুগ্রহ করে অপেক্ষা করুন…':'পাসওয়ার্ড আপডেট'}</button></form></section>
+        {showSecuritySettings && <section className="settings-security-section"><div className="settings-subhead">Settings &amp; privacy</div><p className="security-copy">আপনার অ্যাকাউন্টের নিরাপত্তা ও পাসওয়ার্ড পরিচালনা করুন।</p><form className="password-form" onSubmit={changePassword}><div className="settings-subhead">পাসওয়ার্ড পরিবর্তন</div><input type="password" minLength={8} required autoComplete="new-password" placeholder="নতুন পাসওয়ার্ড" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><input type="password" minLength={8} required autoComplete="new-password" placeholder="পাসওয়ার্ড আবার লিখুন" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/><button className="primary" disabled={busy}>{busy?'অনুগ্রহ করে অপেক্ষা করুন…':'পাসওয়ার্ড আপডেট'}</button></form><button type="button" className="forgot-password-link" disabled={busy} onClick={() => requestPasswordReset(session?.user.email || '')}>Forgot password?</button>{notice && <p className="notice">{notice}</p>}</section>}
       </div>
     </section></div>}
     {activeSocialSection && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
