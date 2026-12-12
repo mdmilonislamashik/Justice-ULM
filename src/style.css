@@ -34,3 +34,8 @@
 .danger-btn{justify-self:start;border:1px solid #efc9c9;background:#fff5f5;color:#a33b3b;border-radius:9px;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}
 .password-form{display:grid;gap:9px;border-top:1px solid #e9edf3;margin-top:18px;padding-top:15px}
 .password-form input{width:100%;border:1px solid #dfe4ec;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px}
+
+/* Public profile photos */
+.avatar{overflow:hidden}
+.avatar img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.avatar.big img{width:100%;height:100%;object-fit:cover}
