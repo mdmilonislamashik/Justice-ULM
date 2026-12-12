@@ -6,7 +6,7 @@ import { supabase } from './lib/supabase'
 type Person={id:string;display_name:string|null;username:string|null;avatar_url:string|null}
 type Request={id:string;sender_id:string;recipient_id:string;status:string;sender?:Person}
 type Group={id:string;title:string;description:string;privacy:'public'|'private'}
-type Chat={id:string;kind:string;title:string|null;conversation_members:{user_id:string;profiles:Person|null}[]}
+type Chat={id:string;kind:string;title:string|null;conversation_members:{user_id:string;profiles:Person|Person[]|null}[]}
 type Msg={id:string;sender_id:string;body:string;created_at:string}
 
 export default function SocialHub({section,userId,onClose,onNotice}:{section:string;userId:string;onClose:()=>void;onNotice:(s:string)=>void}){
@@ -42,7 +42,7 @@ export default function SocialHub({section,userId,onClose,onNotice}:{section:str
  async function createGroup(e:FormEvent){e.preventDefault();if(!supabase||!groupTitle.trim())return;const {data,error}=await supabase.rpc('create_community_group',{p_title:groupTitle.trim(),p_description:groupDescription.trim(),p_privacy:privacy});if(error)onNotice(error.message);else{setGroupTitle('');setGroupDescription('');await refresh();setActiveGroup(data as string);onNotice('গ্রুপ তৈরি হয়েছে।')}}
  async function join(id:string){if(!supabase)return;const {error}=await supabase.rpc('join_community_group',{p_group_id:id});if(error)onNotice(error.message);else{setJoined(x=>[...x,id]);setActiveGroup(id);onNotice('গ্রুপে যোগ দিয়েছেন।')}}
  async function postGroup(e:FormEvent){e.preventDefault();if(!supabase||!activeGroup||!groupPost.trim())return;const {error}=await supabase.from('group_posts').insert({group_id:activeGroup,user_id:userId,body:groupPost.trim()});if(error)onNotice(error.message);else{setGroupPost('');const {data}=await supabase.from('group_posts').select('id,body,created_at,user_id').eq('group_id',activeGroup).order('created_at',{ascending:false});setGroupPosts(data||[])}}
- const active=chats.find(x=>x.id===conversation),peer=active?.conversation_members.find(x=>x.user_id!==userId)?.profiles
+ const active=chats.find(x=>x.id===conversation),peerRaw=active?.conversation_members.find(x=>x.user_id!==userId)?.profiles,peer=Array.isArray(peerRaw)?peerRaw[0]:peerRaw
  const matches=people.filter(p=>((p.display_name||'')+' '+(p.username||'')).toLowerCase().includes(query.toLowerCase()))
  return <div className="socialhub-backdrop"><section className="socialhub" role="dialog" aria-modal="true"><header className="socialhub-head"><div><small>JUSTICE ULM SOCIAL</small><h2>{tab==='friends'?'Friends':tab==='groups'?'Groups':'Messages'}</h2></div><button onClick={onClose}><X/></button></header>
  <nav className="socialhub-tabs"><button className={tab==='friends'?'active':''} onClick={()=>setTab('friends')}><Users size={16}/> Friends</button><button className={tab==='messages'?'active':''} onClick={()=>setTab('messages')}><MessageCircle size={16}/> Messages</button><button className={tab==='groups'?'active':''} onClick={()=>setTab('groups')}><Users size={16}/> Groups</button></nav>
