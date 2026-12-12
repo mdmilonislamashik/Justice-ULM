@@ -251,7 +251,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
-      <div className="top-actions"><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
+      <div className="top-actions"><button className="icon-btn" aria-label="Search"><Search size={19}/></button>{session && <button type="button" className="icon-btn" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button>}<button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
         {session ? <button className="outline-btn" onClick={() => supabase?.auth.signOut()}><LogOut size={16}/> লগআউট</button> : <a className="outline-btn" href="#account"><LogIn size={16}/> লগইন</a>}
       </div>
     </header>
