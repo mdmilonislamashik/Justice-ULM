@@ -19,6 +19,12 @@ export default function App() {
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
   const [bio, setBio] = useState('')
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [inAppNotifications, setInAppNotifications] = useState(true)
+  const [emailNotifications, setEmailNotifications] = useState(false)
+  const [isDeactivated, setIsDeactivated] = useState(false)
   const [defaultVisibility, setDefaultVisibility] = useState<'public'|'followers'|'private'>(() => (localStorage.getItem('justice-ulm-visibility') as 'public'|'followers'|'private') || 'public')
 
   useEffect(() => {
@@ -39,9 +45,11 @@ export default function App() {
   useEffect(() => {
     if (!session || !supabase) return
     loadPosts()
-    supabase.from('profiles').select('display_name,username,bio').eq('id', session.user.id).maybeSingle().then(({ data, error }) => {
+    supabase.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle().then(async ({ data, error }) => {
       if (error) setNotice(error.message)
-      if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || '') }
+      if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false) }
+      const { data: prefs } = await supabase.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
+      if (prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
     })
   }, [session])
 
@@ -49,12 +57,40 @@ export default function App() {
     e.preventDefault()
     if (!supabase || !session) return
     setBusy(true); setNotice('')
-    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: username.trim().replace(/^@/, '') || null, bio: bio.trim() || null, updated_at: new Date().toISOString() })
+    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: username.trim().replace(/^@/, '') || null, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() })
+    if (!error) { const { error: prefError } = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() }); if (prefError) setNotice(prefError.message) }
     setBusy(false)
     if (error) setNotice(error.message)
     else { localStorage.setItem('justice-ulm-visibility', defaultVisibility); setNotice('আপনার সেটিংস সংরক্ষণ হয়েছে।'); setShowSettings(false) }
   }
 
+  async function uploadAvatar(file?: File) {
+    if (!supabase || !session || !file) return
+    if (!file.type.startsWith('image/')) { setNotice('শুধু ছবি আপলোড করা যাবে।'); return }
+    if (file.size > 5 * 1024 * 1024) { setNotice('প্রোফাইল ছবির আকার ৫ MB-এর কম হতে হবে।'); return }
+    setBusy(true)
+    const path = `${session.user.id}/avatar-${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
+    const { error } = await supabase.storage.from('post-media').upload(path, file)
+    if (error) { setBusy(false); setNotice(error.message); return }
+    setAvatarUrl(supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl)
+    setBusy(false); setNotice('ছবি আপলোড হয়েছে। সেটিংস সংরক্ষণ করুন।')
+  }
+  async function changePassword(e: FormEvent) {
+    e.preventDefault()
+    if (!supabase || newPassword.length < 8 || newPassword !== confirmPassword) { setNotice(newPassword !== confirmPassword ? 'পাসওয়ার্ড দুটি মিলছে না।' : 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।'); return }
+    setBusy(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setBusy(false)
+    if (error) setNotice(error.message); else { setNewPassword(''); setConfirmPassword(''); setNotice('পাসওয়ার্ড পরিবর্তন হয়েছে।') }
+  }
+  async function deactivateAccount() {
+    if (!supabase || !session || !window.confirm('অ্যাকাউন্ট সাময়িকভাবে নিষ্ক্রিয় করবেন? পাবলিক পোস্ট ফিড থেকে লুকানো হবে। পরে লগইন করে আবার চালু করতে পারবেন।')) return
+    setBusy(true); const { error } = await supabase.from('profiles').update({ is_active: false }).eq('id', session.user.id); setBusy(false)
+    if (error) setNotice(error.message); else { setShowSettings(false); await supabase.auth.signOut(); setNotice('অ্যাকাউন্ট সাময়িকভাবে নিষ্ক্রিয় হয়েছে।') }
+  }
+  async function reactivateAccount() {
+    if (!supabase || !session) return
+    const { error } = await supabase.from('profiles').update({ is_active: true }).eq('id', session.user.id)
+    if (error) setNotice(error.message); else { setIsDeactivated(false); setNotice('অ্যাকাউন্ট আবার চালু হয়েছে।'); loadPosts() }
+  }
   async function authenticate(e: FormEvent) {
     e.preventDefault()
     if (!supabase) return
@@ -122,15 +158,16 @@ export default function App() {
           <form onSubmit={authenticate}><input type="email" required placeholder="ইমেইল" value={email} onChange={e=>setEmail(e.target.value)}/><input type="password" required minLength={6} placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" value={password} onChange={e=>setPassword(e.target.value)}/><button className="primary" disabled={!isSupabaseConfigured || busy}>{busy?'অপেক্ষা করুন…':authMode==='login'?'লগইন':'অ্যাকাউন্ট তৈরি'}</button></form>
           <button className="text-btn" onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'আগে অ্যাকাউন্ট আছে? লগইন করুন'}</button>
         </section>}
-        {session && <form className="composer" onSubmit={createPost}><div className="avatar">{(session.user.email || 'J')[0].toUpperCase()}</div><div className="composer-body"><textarea placeholder="আপনার মতামত বা অভিজ্ঞতা লিখুন…" value={content} onChange={e=>setContent(e.target.value)} /><div className="composer-bottom"><label className="attach"><ImagePlus size={18}/> ছবি যোগ করুন<input type="file" accept="image/*" hidden onChange={e=>uploadImage(e.target.files?.[0])}/></label><label className="visibility-select"><LockKeyhole size={14}/><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="পোস্টের গোপনীয়তা"><option value="public">পাবলিক</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select></label><button className="primary" disabled={busy || !content.trim()}>পোস্ট করুন</button></div></div></form>}
+        {session && isDeactivated && <div className="notice warning">অ্যাকাউন্ট নিষ্ক্রিয় আছে। <button type="button" className="text-btn" onClick={reactivateAccount}>আবার চালু করুন</button></div>}
+        {session && !isDeactivated && <form className="composer" onSubmit={createPost}><div className="avatar">{(session.user.email || 'J')[0].toUpperCase()}</div><div className="composer-body"><textarea placeholder="আপনার মতামত বা অভিজ্ঞতা লিখুন…" value={content} onChange={e=>setContent(e.target.value)} /><div className="composer-bottom"><label className="attach"><ImagePlus size={18}/> ছবি যোগ করুন<input type="file" accept="image/*" hidden onChange={e=>uploadImage(e.target.files?.[0])}/></label><label className="visibility-select"><LockKeyhole size={14}/><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="পোস্টের গোপনীয়তা"><option value="public">পাবলিক</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select></label><button className="primary" disabled={busy || !content.trim()}>পোস্ট করুন</button></div></div></form>}
         <div className="section-title feed-title"><h2>সর্বশেষ পোস্ট</h2><span>{session?'সাম্প্রতিক ৫০টি পোস্ট':'সাইন ইন করলে ফিড দেখতে পারবেন'}</span></div>
-        {session && posts.map(post=><article className="post" key={post.id}><div className="post-head"><div className="avatar">{(post.profiles?.display_name || post.profiles?.username || 'J')[0].toUpperCase()}</div><div><b>{post.profiles?.display_name || post.profiles?.username || 'Justice Member'}</b><small>{new Date(post.created_at).toLocaleString('bn-BD')}</small></div><span className="public-tag">পাবলিক</span></div><p className="post-content">{post.content}</p>{post.media_url && <img className="post-image" src={post.media_url} alt="Post attachment"/>}<div className="post-actions"><button onClick={()=>toggleLike(post)}><Heart size={17}/> {post.likes?.length || 0} লাইক</button><button><MessageCircle size={17}/> {post.comments?.length || 0} মন্তব্য</button></div></article>)}
-        {session && posts.length===0 && <div className="empty">এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই করুন।</div>}
+        {session && !isDeactivated && posts.map(post=><article className="post" key={post.id}><div className="post-head"><div className="avatar">{(post.profiles?.display_name || post.profiles?.username || 'J')[0].toUpperCase()}</div><div><b>{post.profiles?.display_name || post.profiles?.username || 'Justice Member'}</b><small>{new Date(post.created_at).toLocaleString('bn-BD')}</small></div><span className="public-tag">পাবলিক</span></div><p className="post-content">{post.content}</p>{post.media_url && <img className="post-image" src={post.media_url} alt="Post attachment"/>}<div className="post-actions"><button onClick={()=>toggleLike(post)}><Heart size={17}/> {post.likes?.length || 0} লাইক</button><button><MessageCircle size={17}/> {post.comments?.length || 0} মন্তব্য</button></div></article>)}
+        {session && !isDeactivated && posts.length===0 && <div className="empty">এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই করুন।</div>}
         <div className="guidelines" id="guidelines"><ShieldCheck size={20}/><div><b>দায়িত্বশীলভাবে শেয়ার করুন</b><p>অপ্রমাণিত অভিযোগকে সত্য হিসেবে উপস্থাপন করবেন না। কারও ঠিকানা, ফোন নম্বর বা ব্যক্তিগত নথি অনুমতি ছাড়া প্রকাশ করবেন না। হুমকি, হয়রানি ও ঘৃণামূলক বক্তব্য গ্রহণযোগ্য নয়।</p></div></div>
       </section>
       <aside className="right-panel"><div className="side-card"><h3>Justice ULM</h3><p>একটি কমিউনিটি-ভিত্তিক সামাজিক যোগাযোগমাধ্যম।</p><div className="stat"><b>01</b><span>নিরাপত্তা আগে</span></div><div className="stat"><b>02</b><span>সবার মত প্রকাশের অধিকার</span></div><div className="stat"><b>03</b><span>তথ্য যাচাই ও দায়িত্বশীলতা</span></div></div><div className="side-card"><h3>কমিউনিটি</h3><p>কমিউনিটি ফিচার পরবর্তী সংস্করণে যুক্ত হবে।</p></div><div className="side-card"><h3>সার্ভিস অবস্থা</h3><p className="status-line"><i/> ওয়েব অ্যাপ প্রোটোটাইপ</p><p className="muted">মেসেজিং, ভিডিও, লাইভ ও রিপোর্টিং এখনো চালু নয়।</p></div></aside>
     </main>
-    {showSettings && session && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div><form onSubmit={saveSettings}><label>আপনার নাম<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="যে নামে পরিচিত হতে চান"/></label><label>ইউজারনেম<input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} placeholder="যেমন: milon_islam"/><small>ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।</small></label><label>নিজের পরিচিতি<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="আপনার সম্পর্কে সংক্ষেপে লিখুন"/></label><div className="settings-note"><LockKeyhole size={17}/><div><b>পোস্টের ডিফল্ট গোপনীয়তা</b><p>নতুন পোস্টের জন্য কারা দেখতে পারবেন তা বেছে নিন।</p></div></div><select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">পাবলিক: সবাই দেখতে পারবেন</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'পরিবর্তন সংরক্ষণ করুন'}</button></div></form></section></div>}
+    {showSettings && session && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div><form onSubmit={saveSettings}><div className="avatar-setting">{avatarUrl ? <img src={avatarUrl} alt="প্রোফাইল ছবি"/> : <UserRound size={26}/>}<label className="avatar-upload">প্রোফাইল ছবি<input type="file" accept="image/*" hidden onChange={e=>uploadAvatar(e.target.files?.[0])}/></label></div><label>আপনার নাম<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="যে নামে পরিচিত হতে চান"/></label><label>ইউজারনেম<input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} placeholder="যেমন: milon_islam"/><small>ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।</small></label><label>নিজের পরিচিতি<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="আপনার সম্পর্কে সংক্ষেপে লিখুন"/></label><div className="settings-note"><LockKeyhole size={17}/><div><b>পোস্টের ডিফল্ট গোপনীয়তা</b><p>নতুন পোস্টের জন্য কারা দেখতে পারবেন তা বেছে নিন।</p></div></div><select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">পাবলিক: সবাই দেখতে পারবেন</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select><div className="settings-subhead">নোটিফিকেশন</div><label className="toggle-row"><input type="checkbox" checked={inAppNotifications} onChange={e=>setInAppNotifications(e.target.checked)}/> অ্যাপ নোটিফিকেশন</label><label className="toggle-row"><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/> ইমেইল নোটিফিকেশন পছন্দ</label><div className="settings-subhead">প্রাইভেসি ও নিরাপত্তা</div><p className="security-copy">পোস্টের দর্শক নিয়ন্ত্রণ করুন এবং ব্যক্তিগত তথ্য প্রকাশে সতর্ক থাকুন।</p><button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>অ্যাকাউন্ট নিষ্ক্রিয়</button><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'পরিবর্তন সংরক্ষণ করুন'}</button></div></form><form className="password-form" onSubmit={changePassword}><div className="settings-subhead">পাসওয়ার্ড পরিবর্তন</div><input type="password" minLength={8} required placeholder="নতুন পাসওয়ার্ড" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><input type="password" minLength={8} required placeholder="পাসওয়ার্ড আবার লিখুন" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/><button className="primary" disabled={busy}>পাসওয়ার্ড আপডেট</button></form></section></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
 }
