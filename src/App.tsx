@@ -6,6 +6,7 @@ import SocialHub from './SocialHub'
 import Marketplace from './Marketplace'
 import CreatorDashboard from './CreatorDashboard'
 import AdCenter from './AdCenter'
+import AdApprovalDashboard from './AdApprovalDashboard'
 
 type Profile = { id: string; display_name: string | null; username: string | null; avatar_url: string | null }
 type Comment = { id: string; user_id: string; body: string; created_at: string; profiles?: Profile }
@@ -58,6 +59,7 @@ export default function App() {
     if (label === 'Creator Dashboard' && session) { setShowSettings(false); setActiveSocialSection('Creator Dashboard'); return }
     if (label === 'Marketplace' && session) { setShowSettings(false); setActiveSocialSection('Marketplace'); return }
     if (label === 'Ad Center' && session) { setShowSettings(false); setActiveSocialSection('Ad Center'); return }
+    if (label === 'Ad Approval' && session) { setShowSettings(false); setActiveSocialSection('Ad Approval'); return }
     if (['Messages','Groups','Friends'].includes(label)) { setShowSettings(false); setActiveSocialSection(label); return }
     if (label === 'Feeds') {
       setShowSettings(false)
@@ -396,7 +398,7 @@ export default function App() {
           <div className="auth-legal-note"><LockKeyhole size={13}/> আপনার লগইন তথ্য সুরক্ষিত রাখুন।</div>
         </div>
       </>}
-      {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Suggest edits","Feeds","Instagram Lite","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","✦","▤","▮","◷","🎂","▣","◉","✎","☷","◎","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
+      {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Suggest edits","Feeds","Instagram Lite","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","✦","▤","▮","◷","🎂","▣","◉","🛡","✎","☷","◎","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>লগ আউট</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
@@ -412,7 +414,8 @@ export default function App() {
     {activeSocialSection === 'Creator Dashboard' && session && <CreatorDashboard userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
     {activeSocialSection === 'Ad Center' && session && <AdCenter userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
-    {activeSocialSection && !['Creator Dashboard','Ad Center','Marketplace'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
+    {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
+    {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Marketplace'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
     {(pageLoading || busy) && <div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>{busy ? "অনুগ্রহ করে অপেক্ষা করুন…" : loadingText}</b><small>Justice ULM</small></div></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
