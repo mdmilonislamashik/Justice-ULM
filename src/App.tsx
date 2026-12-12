@@ -4,12 +4,13 @@ import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Sea
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 type Profile = { id: string; display_name: string | null; username: string | null; avatar_url: string | null }
-type Post = { id: string; user_id: string; content: string; media_url: string | null; created_at: string; profiles?: Profile; likes?: { user_id: string }[]; comments?: { id: string }[] }
+type Post = { id: string; user_id: string; content: string; media_url: string | null; media_type?: string | null; content_hash?: string | null; declared_source?: string | null; detection_status?: string; created_at: string; profiles?: Profile; likes?: { user_id: string }[]; comments?: { id: string }[] }
 
 export default function App() {
   const [session, setSession] = useState<any>(null)
   const [posts, setPosts] = useState<Post[]>([])
   const [content, setContent] = useState('')
+  const [declaredSource, setDeclaredSource] = useState('original')
   const [busy, setBusy] = useState(false)
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
@@ -37,7 +38,7 @@ export default function App() {
   async function loadPosts() {
     if (!supabase) return
     const { data, error } = await supabase.from('posts')
-      .select('id,user_id,content,media_url,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),likes(user_id),comments(id)')
+      .select('id,user_id,content,media_url,media_type,content_hash,declared_source,detection_status,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),likes(user_id),comments(id)')
       .order('created_at', { ascending: false }).limit(50)
     if (error) setNotice(error.message)
     else setPosts((data || []) as unknown as Post[])
@@ -123,18 +124,29 @@ export default function App() {
     if (result.error) setNotice(result.error.message); else loadPosts()
   }
 
-  async function uploadImage(file?: File) {
+  async function uploadMedia(file?: File) {
     if (!supabase || !session || !file) return
-    if (!file.type.startsWith('image/')) { setNotice('শুধু ছবি আপলোড করা যাবে।'); return }
-    if (file.size > 8 * 1024 * 1024) { setNotice('ছবির আকার ৮ MB-এর কম হতে হবে।'); return }
-    setBusy(true)
-    const path = `${session.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-    const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file)
-    if (uploadError) { setBusy(false); setNotice(uploadError.message); return }
-    const { data } = supabase.storage.from('post-media').getPublicUrl(path)
-    const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim(), media_url: data.publicUrl, visibility: defaultVisibility })
-    setBusy(false)
-    if (error) setNotice(error.message); else { setContent(''); setNotice('ছবিসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts() }
+    const allowed = file.type.startsWith('image/') || file.type.startsWith('audio/') || file.type.startsWith('video/')
+    if (!allowed) { setNotice('শুধু ছবি, অডিও বা ভিডিও ফাইল আপলোড করা যাবে।'); return }
+    if (file.size > 8 * 1024 * 1024) { setNotice('ফাইলের আকার ৮ MB-এর কম হতে হবে।'); return }
+    setBusy(true); setNotice('ফাইল পরীক্ষা করা হচ্ছে…')
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+      const contentHash = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('')
+      const { data: matches, error: checkError } = await supabase.from('posts').select('id').eq('content_hash', contentHash).limit(1)
+      if (checkError) throw checkError
+      if (matches && matches.length > 0) { setNotice('সতর্কতা: একই ফাইলের হুবহু কপি Justice ULM-এ আগে পাওয়া গেছে। আপলোড বন্ধ রাখা হয়েছে।'); return }
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+      const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
+      const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file)
+      if (uploadError) throw uploadError
+      const publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
+      const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : 'video'
+      const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim(), media_url: publicUrl, media_type: mediaType, content_hash: contentHash, declared_source: declaredSource, detection_status: 'pending', visibility: defaultVisibility })
+      if (error) throw error
+      setContent(''); setNotice('ফাইল আপলোড হয়েছে। হুবহু কপি পরীক্ষা সম্পন্ন; AI-উৎস ও কপিরাইট যাচাই এখনো নিশ্চিত নয়।'); loadPosts()
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।') }
+    finally { setBusy(false) }
   }
 
   return <div className="app-shell">
@@ -160,9 +172,9 @@ export default function App() {
           <button className="text-btn" onClick={()=>setAuthMode(authMode==='login'?'signup':'login')}>{authMode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'আগে অ্যাকাউন্ট আছে? লগইন করুন'}</button>
         </section>}
         {session && isDeactivated && <div className="notice warning">অ্যাকাউন্ট নিষ্ক্রিয় আছে। <button type="button" className="text-btn" onClick={reactivateAccount}>আবার চালু করুন</button></div>}
-        {session && !isDeactivated && <form className="composer" onSubmit={createPost}><div className="avatar">{avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : (displayName || session.user.email || 'J')[0].toUpperCase()}</div><div className="composer-body"><textarea placeholder="আপনার মতামত বা অভিজ্ঞতা লিখুন…" value={content} onChange={e=>setContent(e.target.value)} /><div className="composer-bottom"><label className="attach"><ImagePlus size={18}/> ছবি যোগ করুন<input type="file" accept="image/*" hidden onChange={e=>uploadImage(e.target.files?.[0])}/></label><label className="visibility-select"><LockKeyhole size={14}/><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="পোস্টের গোপনীয়তা"><option value="public">পাবলিক</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select></label><button className="primary" disabled={busy || !content.trim()}>পোস্ট করুন</button></div></div></form>}
+        {session && !isDeactivated && <form className="composer" onSubmit={createPost}><div className="avatar">{avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : (displayName || session.user.email || 'J')[0].toUpperCase()}</div><div className="composer-body"><textarea placeholder="আপনার মতামত বা অভিজ্ঞতা লিখুন…" value={content} onChange={e=>setContent(e.target.value)} /><div className="composer-bottom"><label className="attach"><ImagePlus size={18}/> ছবি / গান / ভিডিও<input type="file" accept="image/*,audio/*,video/*" hidden onChange={e=>uploadMedia(e.target.files?.[0])}/></label><label className="visibility-select">উৎস <select value={declaredSource} onChange={e=>setDeclaredSource(e.target.value)} aria-label="কনটেন্টের ঘোষিত উৎস"><option value="original">নিজের তৈরি</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="other">অন্যান্য / অজানা</option></select></label><label className="visibility-select"><LockKeyhole size={14}/><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="পোস্টের গোপনীয়তা"><option value="public">পাবলিক</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select></label><button className="primary" disabled={busy || !content.trim()}>পোস্ট করুন</button></div></div></form>}
         <div className="section-title feed-title"><h2>সর্বশেষ পোস্ট</h2><span>{session?'সাম্প্রতিক ৫০টি পোস্ট':'সাইন ইন করলে ফিড দেখতে পারবেন'}</span></div>
-        {session && !isDeactivated && posts.map(post=><article className="post" key={post.id}><div className="post-head"><div className="avatar">{post.profiles?.avatar_url ? <img src={post.profiles.avatar_url} alt={`${post.profiles.display_name || post.profiles.username || 'ব্যবহারকারী'}-এর প্রোফাইল ছবি`} loading="lazy"/> : (post.profiles?.display_name || post.profiles?.username || 'J')[0].toUpperCase()}</div><div><b>{post.profiles?.display_name || post.profiles?.username || 'Justice Member'}</b><small>{new Date(post.created_at).toLocaleString('bn-BD')}</small></div><span className="public-tag">পাবলিক</span></div><p className="post-content">{post.content}</p>{post.media_url && <img className="post-image" src={post.media_url} alt="Post attachment"/>}<div className="post-actions"><button onClick={()=>toggleLike(post)}><Heart size={17}/> {post.likes?.length || 0} লাইক</button><button><MessageCircle size={17}/> {post.comments?.length || 0} মন্তব্য</button></div></article>)}
+        {session && !isDeactivated && posts.map(post=><article className="post" key={post.id}><div className="post-head"><div className="avatar">{post.profiles?.avatar_url ? <img src={post.profiles.avatar_url} alt={`${post.profiles.display_name || post.profiles.username || 'ব্যবহারকারী'}-এর প্রোফাইল ছবি`} loading="lazy"/> : (post.profiles?.display_name || post.profiles?.username || 'J')[0].toUpperCase()}</div><div><b>{post.profiles?.display_name || post.profiles?.username || 'Justice Member'}</b><small>{new Date(post.created_at).toLocaleString('bn-BD')}</small></div><span className="public-tag">পাবলিক</span></div><p className="post-content">{post.content}</p>{post.declared_source && <small className="detection-note">ঘোষিত উৎস: {({original:"নিজের তৈরি",facebook:"Facebook",youtube:"YouTube",tiktok:"TikTok",instagram:"Instagram",other:"অন্যান্য / অজানা"} as Record<string,string>)[post.declared_source] || "অজানা"} · {post.detection_status === "pending" ? "AI ও কপিরাইট যাচাই বাকি" : "পরীক্ষাধীন"}</small>}{post.media_url && (post.media_type === 'video' ? <video className="post-image" src={post.media_url} controls preload="metadata"/> : post.media_type === 'audio' ? <audio className="post-audio" src={post.media_url} controls preload="metadata"/> : <img className="post-image" src={post.media_url} alt="Post attachment"/>)}<div className="post-actions"><button onClick={()=>toggleLike(post)}><Heart size={17}/> {post.likes?.length || 0} লাইক</button><button><MessageCircle size={17}/> {post.comments?.length || 0} মন্তব্য</button></div></article>)}
         {session && !isDeactivated && posts.length===0 && <div className="empty">এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই করুন।</div>}
         <div className="guidelines" id="guidelines"><ShieldCheck size={20}/><div><b>দায়িত্বশীলভাবে শেয়ার করুন</b><p>অপ্রমাণিত অভিযোগকে সত্য হিসেবে উপস্থাপন করবেন না। কারও ঠিকানা, ফোন নম্বর বা ব্যক্তিগত নথি অনুমতি ছাড়া প্রকাশ করবেন না। হুমকি, হয়রানি ও ঘৃণামূলক বক্তব্য গ্রহণযোগ্য নয়।</p></div></div>
       </section>
