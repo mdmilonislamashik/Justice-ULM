@@ -42,3 +42,9 @@
 
 /* Content detection and audio/video posts */
 .post-audio{display:block;width:100%;margin:10px 0}.detection-note{display:block;color:#7b6840;background:#fbf7ec;border:1px solid #efe4c7;border-radius:7px;padding:6px 9px;font-size:11px;margin:8px 0}.composer-bottom .visibility-select{gap:4px}.composer-bottom .visibility-select select{max-width:120px}
+
+/* Per-post privacy editor */
+.post-privacy-control{margin-left:auto;display:inline-flex;align-items:center;gap:5px;background:#f3f5f8;border:1px solid #e5e9f0;border-radius:7px;padding:4px 7px;color:#68758b;font-size:11px}
+.post-privacy-control select{max-width:112px;border:0;outline:0;background:transparent;color:#53627a;font:inherit;cursor:pointer}
+.post-privacy-control select:disabled{opacity:.55;cursor:wait}
+@media(max-width:650px){.post-privacy-control{max-width:132px}.post-privacy-control select{max-width:92px}}
