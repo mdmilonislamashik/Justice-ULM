@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 import SocialHub from './SocialHub'
 import Marketplace from './Marketplace'
 import CreatorDashboard from './CreatorDashboard'
+import AdCenter from './AdCenter'
 
 type Profile = { id: string; display_name: string | null; username: string | null; avatar_url: string | null }
 type Comment = { id: string; user_id: string; body: string; created_at: string; profiles?: Profile }
@@ -56,6 +57,7 @@ export default function App() {
     if (label === 'Add account') { setShowSettings(false); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
     if (label === 'Creator Dashboard' && session) { setShowSettings(false); setActiveSocialSection('Creator Dashboard'); return }
     if (label === 'Marketplace' && session) { setShowSettings(false); setActiveSocialSection('Marketplace'); return }
+    if (label === 'Ad Center' && session) { setShowSettings(false); setActiveSocialSection('Ad Center'); return }
     if (['Messages','Groups','Friends'].includes(label)) { setShowSettings(false); setActiveSocialSection(label); return }
     if (label === 'Feeds') {
       setShowSettings(false)
@@ -409,7 +411,8 @@ export default function App() {
     {showAddAccount && <div className="modal-backdrop" onClick={() => setShowAddAccount(false)}><section className="settings-modal add-account-modal" role="dialog" aria-modal="true" aria-labelledby="add-account-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="add-account-title"><UserRound size={20}/> Add account</h2></div><button className="close-btn" onClick={() => setShowAddAccount(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div><div className="add-account-intro"><b>অন্য অ্যাকাউন্টে প্রবেশ করুন</b><p>নিচের ফর্মে অন্য Justice ULM অ্যাকাউন্টের ইমেইল ও পাসওয়ার্ড দিন। সফলভাবে লগইন হলে বর্তমান সেশনের পরিবর্তে নতুন অ্যাকাউন্টটি চালু হবে।</p></div><form className="auth-card add-account-form" onSubmit={async (e: FormEvent) => { e.preventDefault(); if (!supabase) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) { setNotice(error.message); return } setShowAddAccount(false); setEmail(''); setPassword(''); setNotice('অন্য অ্যাকাউন্টে সফলভাবে প্রবেশ করেছেন।'); }}><label className="auth-field"><span>অন্য অ্যাকাউন্টের ইমেইল</span><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="ইমেইল ঠিকানা"/></label><label className="auth-field"><span>পাসওয়ার্ড</span><input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="পাসওয়ার্ড"/></label><button className="primary auth-submit-btn" disabled={busy || !isSupabaseConfigured}>{busy?'অপেক্ষা করুন…':'অন্য অ্যাকাউন্টে লগইন করুন'} <span>→</span></button><button type="button" className="forgot-password-link" onClick={() => { setShowAddAccount(false); setShowSettings(true); setAuthMode('login') }}>পাসওয়ার্ড ভুলে গেছেন?</button>{notice && <p className="notice">{notice}</p>}</form></section></div>}
     {activeSocialSection === 'Creator Dashboard' && session && <CreatorDashboard userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
-    {activeSocialSection && activeSocialSection !== 'Creator Dashboard' && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
+    {activeSocialSection === 'Ad Center' && session && <AdCenter userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
+    {activeSocialSection && !['Creator Dashboard','Ad Center','Marketplace'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={() => setActiveSocialSection(null)} onNotice={setNotice} />}
     {(pageLoading || busy) && <div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>{busy ? "অনুগ্রহ করে অপেক্ষা করুন…" : loadingText}</b><small>Justice ULM</small></div></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
