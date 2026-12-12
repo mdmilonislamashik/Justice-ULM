@@ -261,6 +261,24 @@ export default function App() {
   }
 
   return <div className="app-shell">
+    <style>{`
+      .auth-gate{min-height:calc(100vh - 150px);display:grid;place-items:center;padding:36px 18px;background:radial-gradient(ellipse at 50% 20%,rgba(37,99,235,.10),transparent 55%)}
+      .auth-gate-card{width:min(100%,510px);padding:clamp(28px,6vw,48px);border:1px solid rgba(100,116,139,.22);border-radius:28px;background:var(--card,#fff);box-shadow:0 24px 70px rgba(15,23,42,.12);text-align:center}
+      .auth-gate-card .brand-mark{width:68px;height:68px;margin:0 auto 18px;display:grid;place-items:center;border-radius:22px;background:linear-gradient(135deg,#0f766e,#2563eb);color:#fff;box-shadow:0 10px 24px rgba(37,99,235,.22)}
+      .auth-gate-card .eyebrow{display:block;letter-spacing:.16em;font-size:11px;font-weight:800;color:#0f766e;margin-bottom:10px}
+      .auth-gate-card h1{font-size:clamp(25px,5vw,34px);line-height:1.3;margin:0 0 12px;color:var(--text,#0f172a)}
+      .auth-gate-card>p{font-size:15px;line-height:1.8;color:var(--muted,#64748b);margin:0 auto 26px;max-width:390px}
+      .auth-gate-actions{display:grid;gap:13px}
+      .auth-gate-btn{width:100%;min-height:58px;padding:0 19px;border:1px solid transparent;border-radius:15px;display:flex;align-items:center;gap:12px;font:inherit;font-size:16px;font-weight:750;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+      .auth-gate-btn:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(15,23,42,.14)}
+      .auth-gate-btn:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:3px}
+      .auth-gate-login{background:linear-gradient(110deg,#0f766e,#2563eb);color:#fff;box-shadow:0 8px 18px rgba(37,99,235,.2)}
+      .auth-gate-signup{background:#fff;color:#0f766e;border-color:rgba(15,118,110,.3)}
+      .auth-gate-arrow{margin-left:auto;font-size:22px;font-weight:500}
+      .auth-gate-footnote{display:flex;justify-content:center;align-items:center;gap:7px;margin-top:22px;color:var(--muted,#64748b);font-size:12px}
+      @media(max-width:480px){.auth-gate-card{border-radius:22px;padding:28px 20px}.auth-gate-btn{min-height:56px}}
+    `}</style>
+
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
       <div className="top-actions">{session ? <><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
@@ -309,7 +327,7 @@ export default function App() {
         <div className="guidelines" id="guidelines"><ShieldCheck size={20}/><div><b>দায়িত্বশীলভাবে শেয়ার করুন</b><p>অপ্রমাণিত অভিযোগকে সত্য হিসেবে উপস্থাপন করবেন না। কারও ঠিকানা, ফোন নম্বর বা ব্যক্তিগত নথি অনুমতি ছাড়া প্রকাশ করবেন না। হুমকি, হয়রানি ও ঘৃণামূলক বক্তব্য গ্রহণযোগ্য নয়।</p></div></div>
       </section>
       <aside className="right-panel"><div className="side-card"><h3>Justice ULM</h3><p>একটি কমিউনিটি-ভিত্তিক সামাজিক যোগাযোগমাধ্যম।</p><div className="stat"><b>01</b><span>নিরাপত্তা আগে</span></div><div className="stat"><b>02</b><span>সবার মত প্রকাশের অধিকার</span></div><div className="stat"><b>03</b><span>তথ্য যাচাই ও দায়িত্বশীলতা</span></div></div><div className="side-card"><h3>কমিউনিটি</h3><p>কমিউনিটি ফিচার পরবর্তী সংস্করণে যুক্ত হবে।</p></div><div className="side-card"><h3>সার্ভিস অবস্থা</h3><p className="status-line"><i/> ওয়েব অ্যাপ প্রোটোটাইপ</p><p className="muted">মেসেজিং, ভিডিও, লাইভ ও রিপোর্টিং এখনো চালু নয়।</p></div></aside>
-    </main> : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><button type="button" className="primary" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={18}/> লগইন করুন</button><button type="button" className="text-btn" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}>নতুন অ্যাকাউন্ট তৈরি করুন</button></div></main>}
+    <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>লগইন করুন</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>নতুন অ্যাকাউন্ট তৈরি করুন</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> আপনার অ্যাকাউন্টের নিরাপত্তা আমাদের অগ্রাধিকার</small></div></main>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
       {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><Camera size={18}/></span><span>প্রোফাইল সেটিংস</span></button> : <div className="auth-card settings-auth-card">
