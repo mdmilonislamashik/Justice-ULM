@@ -12,6 +12,8 @@ export default function App() {
   const [content, setContent] = useState('')
   const [declaredSource, setDeclaredSource] = useState('original')
   const [busy, setBusy] = useState(false)
+  const [pageLoading, setPageLoading] = useState(false)
+  const [loadingText, setLoadingText] = useState('লোড হচ্ছে…')
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,6 +29,12 @@ export default function App() {
   const [emailNotifications, setEmailNotifications] = useState(false)
   const [isDeactivated, setIsDeactivated] = useState(false)
   const [defaultVisibility, setDefaultVisibility] = useState<'public'|'followers'|'private'>(() => (localStorage.getItem('justice-ulm-visibility') as 'public'|'followers'|'private') || 'public')
+
+  function showOptionLoading(label = 'লোড হচ্ছে…') {
+    setLoadingText(label)
+    setPageLoading(true)
+    window.setTimeout(() => setPageLoading(false), 550)
+  }
 
   useEffect(() => {
     if (!supabase) return
@@ -168,14 +176,14 @@ export default function App() {
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
       <div className="top-actions"><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
-        {session && <button className="outline-btn settings-trigger" onClick={() => setShowSettings(true)}><Settings size={16}/> সেটিংস</button>}
+        {session && <button className="outline-btn settings-trigger" onClick={() => { setLoadingText("সেটিংস খুলছে…"); setPageLoading(true); window.setTimeout(() => { setShowSettings(true); setPageLoading(false) }, 350) }}><Settings size={16}/> সেটিংস</button>}
         {session ? <button className="outline-btn" onClick={() => supabase?.auth.signOut()}><LogOut size={16}/> লগআউট</button> : <a className="outline-btn" href="#account"><LogIn size={16}/> লগইন</a>}
       </div>
     </header>
     <main className="layout">
       <aside className="left-panel">
         <div className="welcome"><div className="avatar big">{session && avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : 'J'}</div><h2>ন্যায়ের পক্ষে আপনার কণ্ঠ</h2><p>Share responsibly. Speak freely. Respect everyone.</p></div>
-        <nav><a className="active" href="#feed">◉ <span>নিউজ ফিড</span></a><a href="#communities">◎ <span>কমিউনিটি</span></a><a href="#messages">✉ <span>মেসেজ</span></a><a href="#guidelines">⚖ <span>কমিউনিটি নীতিমালা</span></a></nav>
+        <nav><a className="active" href="#feed" onClick={() => showOptionLoading("নিউজ ফিড লোড হচ্ছে…")}>◉ <span>নিউজ ফিড</span></a><a href="#communities" onClick={() => showOptionLoading("কমিউনিটি লোড হচ্ছে…")}>◎ <span>কমিউনিটি</span></a><a href="#messages" onClick={() => showOptionLoading("মেসেজ লোড হচ্ছে…")}>✉ <span>মেসেজ</span></a><a href="#guidelines" onClick={() => showOptionLoading("নীতিমালা লোড হচ্ছে…")}>⚖ <span>কমিউনিটি নীতিমালা</span></a></nav>
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
       <section className="feed" id="feed">
@@ -196,6 +204,7 @@ export default function App() {
       <aside className="right-panel"><div className="side-card"><h3>Justice ULM</h3><p>একটি কমিউনিটি-ভিত্তিক সামাজিক যোগাযোগমাধ্যম।</p><div className="stat"><b>01</b><span>নিরাপত্তা আগে</span></div><div className="stat"><b>02</b><span>সবার মত প্রকাশের অধিকার</span></div><div className="stat"><b>03</b><span>তথ্য যাচাই ও দায়িত্বশীলতা</span></div></div><div className="side-card"><h3>কমিউনিটি</h3><p>কমিউনিটি ফিচার পরবর্তী সংস্করণে যুক্ত হবে।</p></div><div className="side-card"><h3>সার্ভিস অবস্থা</h3><p className="status-line"><i/> ওয়েব অ্যাপ প্রোটোটাইপ</p><p className="muted">মেসেজিং, ভিডিও, লাইভ ও রিপোর্টিং এখনো চালু নয়।</p></div></aside>
     </main>
     {showSettings && session && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div><form onSubmit={saveSettings}><div className="avatar-setting">{avatarUrl ? <img src={avatarUrl} alt="প্রোফাইল ছবি"/> : <UserRound size={26}/>}<label className="avatar-upload">প্রোফাইল ছবি<input type="file" accept="image/*" hidden onChange={e=>uploadAvatar(e.target.files?.[0])}/></label></div><label>আপনার নাম<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="যে নামে পরিচিত হতে চান"/></label><label>ইউজারনেম<input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} placeholder="যেমন: milon_islam"/><small>ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।</small></label><label>নিজের পরিচিতি<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="আপনার সম্পর্কে সংক্ষেপে লিখুন"/></label><div className="settings-note"><LockKeyhole size={17}/><div><b>পোস্টের ডিফল্ট গোপনীয়তা</b><p>নতুন পোস্টের জন্য কারা দেখতে পারবেন তা বেছে নিন।</p></div></div><select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">পাবলিক: সবাই দেখতে পারবেন</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select><div className="settings-subhead">নোটিফিকেশন</div><label className="toggle-row"><input type="checkbox" checked={inAppNotifications} onChange={e=>setInAppNotifications(e.target.checked)}/> অ্যাপ নোটিফিকেশন</label><label className="toggle-row"><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/> ইমেইল নোটিফিকেশন পছন্দ</label><div className="settings-subhead">প্রাইভেসি ও নিরাপত্তা</div><p className="security-copy">পোস্টের দর্শক নিয়ন্ত্রণ করুন এবং ব্যক্তিগত তথ্য প্রকাশে সতর্ক থাকুন।</p><button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>অ্যাকাউন্ট নিষ্ক্রিয়</button><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'পরিবর্তন সংরক্ষণ করুন'}</button></div></form><form className="password-form" onSubmit={changePassword}><div className="settings-subhead">পাসওয়ার্ড পরিবর্তন</div><input type="password" minLength={8} required placeholder="নতুন পাসওয়ার্ড" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><input type="password" minLength={8} required placeholder="পাসওয়ার্ড আবার লিখুন" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/><button className="primary" disabled={busy}>পাসওয়ার্ড আপডেট</button></form></section></div>}
+    {(pageLoading || busy) && <div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>{busy ? "অনুগ্রহ করে অপেক্ষা করুন…" : loadingText}</b><small>Justice ULM</small></div></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
 }
