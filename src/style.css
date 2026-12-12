@@ -100,7 +100,8 @@
 @media(max-width:650px){.law-library{padding:15px}.law-heading h2{font-size:19px}.law-item{align-items:flex-start;flex-direction:column}.law-item>a{white-space:normal}.law-secondary-link{margin:12px 0 0 10px}}
 
 
-/* Top navigation shortcut to the law library */
-.law-top-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border-radius:10px;background:#e8b957;color:#17253b;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap}
+/* Icon-only top navigation shortcut to the law library */
+.law-top-btn{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:11px;background:#e8b957;color:#17253b;text-decoration:none;flex:0 0 auto}
 .law-top-btn:hover{background:#f3ca75}
-@media(max-width:650px){.law-top-btn{font-size:11px;padding:8px 9px;gap:5px}.top-actions{gap:5px}}
+.law-top-btn:focus-visible{outline:3px solid #f3ca75;outline-offset:3px}
+@media(max-width:650px){.law-top-btn{width:36px;height:36px}.top-actions{gap:5px}}
