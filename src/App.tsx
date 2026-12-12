@@ -95,7 +95,7 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    const { data: listener } = supabase.auth.onAuthStateChange((event, s) => { setSession(s); if (event === 'SIGNED_IN' && s) { setShowSettings(false); setShowProfileSettings(false); setNotice('লগইন সফল হয়েছে। স্বাগতম!') } })
     return () => listener.subscription.unsubscribe()
   }, [])
 
@@ -179,6 +179,7 @@ export default function App() {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (error) setNotice(error.message)
+    else { setShowSettings(false); setShowProfileSettings(false); setEmail(''); setPassword(''); setNotice('লগইন সফল হয়েছে। স্বাগতম!') }
   }
 
   async function createPost(e: FormEvent) {
