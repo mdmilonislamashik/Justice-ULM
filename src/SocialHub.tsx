@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { X, Users, MessageCircle, UserPlus, Search, Send, Plus, Lock, Paperclip, Pencil, Trash2, FileText, Image as ImageIcon, Video, Music, Smile } from 'lucide-react'
+import { X, Users, MessageCircle, UserPlus, Search, Send, Plus, Lock, Paperclip, Pencil, Trash2, FileText } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Person={id:string;display_name:string|null;username:string|null;avatar_url:string|null}
@@ -35,6 +35,7 @@ export default function SocialHub({section,userId,onClose,onNotice}:{section:str
  }
  useEffect(()=>{refresh()},[userId])
  useEffect(()=>{if(!supabase||!conversation)return;const load=async()=>{const {data,error}=await supabase!.from('messages').select('id,sender_id,body,created_at,edited_at,media_path,media_type,file_name').eq('conversation_id',conversation).order('created_at').limit(200);if(error)onNotice(error.message);else setMessages((data||[]) as Msg[])};load();const ch=supabase.channel('chat-'+conversation).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+conversation},load).on('presence',{event:'sync'},()=>setOnlineUsers(Object.keys(ch.presenceState()))).subscribe(async status=>{if(status==='SUBSCRIBED')await ch.track({user_id:userId,online_at:new Date().toISOString()})});return()=>{supabase?.removeChannel(ch);setOnlineUsers([])}},[conversation])
+ useEffect(()=>{if(!supabase)return;let live=true;Promise.all(messages.filter(m=>m.media_path).map(async m=>{const {data}=await supabase!.storage.from('chat-attachments').createSignedUrl(m.media_path!,3600);return [m.id,data?.signedUrl||''] as const})).then(rows=>{if(live)setSignedMedia(Object.fromEntries(rows))});return()=>{live=false}},[messages])
  useEffect(()=>{if(!supabase||!activeGroup)return;supabase.from('group_posts').select('id,body,created_at,user_id').eq('group_id',activeGroup).order('created_at',{ascending:false}).limit(100).then(({data,error})=>{if(error)onNotice(error.message);else setGroupPosts(data||[])})},[activeGroup])
  async function requestFriend(id:string){if(!supabase)return;const {error}=await supabase.from('friend_requests').insert({sender_id:userId,recipient_id:id});if(error)onNotice(error.message);else{onNotice('বন্ধুত্বের অনুরোধ পাঠানো হয়েছে।');refresh()}}
  async function answer(id:string,status:'accepted'|'declined'){if(!supabase)return;const {error}=await supabase.from('friend_requests').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error)onNotice(error.message);else refresh()}
