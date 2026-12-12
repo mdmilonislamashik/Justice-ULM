@@ -11,7 +11,7 @@ import AdApprovalDashboard from './AdApprovalDashboard'
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Suggest edits","Feeds","Instagram Lite","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
-  const slug = window.location.hash.replace(/^#\\/?/, '').split('?')[0]
+  const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
   return MENU_ITEMS.find(item => routeSlug(item) === slug) || null
 }
 
