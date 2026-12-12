@@ -109,3 +109,14 @@
 /* Keep the legal library collapsed until the Justice ULM logo is tapped */
 .law-library.is-hidden{display:none}
 .law-library.is-open{display:block;scroll-margin-top:92px}
+
+
+/* Facebook-style quick menu buttons inside account settings */
+.settings-menu-section{margin:0 0 20px;padding:14px;background:#f7f9fc;border:1px solid #e7ecf3;border-radius:14px}
+.settings-menu-section>.settings-subhead{border:0;padding:0;margin:0 0 11px;font-size:15px}
+.settings-menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.settings-menu-btn{min-width:0;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:9px 5px;border:1px solid #e3e9f1;border-radius:10px;background:#fff;color:#34445c;font:inherit;font-size:11px;line-height:1.25;text-align:center;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.settings-menu-btn:hover{background:#edf3fb;border-color:#b9c9dd;transform:translateY(-1px)}
+.settings-menu-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:8px;background:#edf2f8;color:#24466d;font-size:17px;font-weight:700}
+.settings-profile-form{scroll-margin-top:12px}
+@media(max-width:420px){.settings-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-menu-btn{min-height:62px;font-size:12px}}
