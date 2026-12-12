@@ -39,3 +39,6 @@
 .avatar{overflow:hidden}
 .avatar img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .avatar.big img{width:100%;height:100%;object-fit:cover}
+
+/* Content detection and audio/video posts */
+.post-audio{display:block;width:100%;margin:10px 0}.detection-note{display:block;color:#7b6840;background:#fbf7ec;border:1px solid #efe4c7;border-radius:7px;padding:6px 9px;font-size:11px;margin:8px 0}.composer-bottom .visibility-select{gap:4px}.composer-bottom .visibility-select select{max-width:120px}
