@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "অ্যাকাউন্ট তৈরির নিরাপত্তা যাচাই সম্পন্ন হয়নি। পরে আবার চেষ্টা করুন।" }, 500);
   }
 
-  const { data, error } = await publicClient.auth.signUp({ email, password });
+  const { data, error } = await publicClient.auth.signUp({ email, password, options: { data: { registration_claim_id: claim.id } } });
   if (error || !data.user) {
     await admin.from("registration_claims").delete().eq("id", claim.id);
     return json({ error: error?.message ?? "অ্যাকাউন্ট তৈরি করা যায়নি।" }, 400);
