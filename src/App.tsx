@@ -26,7 +26,7 @@ export default function App() {
   async function loadPosts() {
     if (!supabase) return
     const { data, error } = await supabase.from('posts')
-      .select('id,user_id,content,media_url,created_at,profiles(id,display_name,username,avatar_url),likes(user_id),comments(id)')
+      .select('id,user_id,content,media_url,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),likes(user_id),comments(id)')
       .eq('visibility', 'public').order('created_at', { ascending: false }).limit(50)
     if (error) setNotice(error.message)
     else setPosts((data || []) as unknown as Post[])
