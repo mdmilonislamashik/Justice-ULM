@@ -209,3 +209,7 @@
 .profile-page-heading>.close-btn{grid-column:2;grid-row:1}
 .profile-settings-page .profile-settings-content{margin:0;padding:0;border:0;animation:none}
 @media(max-width:650px){.profile-page-backdrop{padding:0}.profile-settings-page{width:100%;height:100dvh;max-height:100dvh;padding:18px;border-radius:0;border:0}.profile-page-heading h2{font-size:19px}}
+
+
+/* Keep the profile settings shortcut visible in the mobile header */
+.top-actions .icon-btn[aria-label="প্রোফাইল সেটিংস"]{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:8px;border-color:#65748a;background:#26364d;color:#fff}
