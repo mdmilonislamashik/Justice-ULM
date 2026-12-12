@@ -165,14 +165,41 @@ export default function App() {
     })
   }, [session])
 
+  async function findAvailableUsername(baseName: string) {
+    if (!supabase || !session) return null
+    const base = baseName.toLowerCase().replace(/[^a-z0-9_.]/g, '').replace(/^[._]+|[._]+$/g, '').slice(0, 20) || 'justiceuser'
+    for (let i = 0; i < 30; i++) {
+      const candidate = i === 0 ? base : `${base}${Math.floor(100 + Math.random() * 900)}`
+      const { data, error } = await supabase.from('profiles').select('id').ilike('username', candidate).neq('id', session.user.id).maybeSingle()
+      if (error) { setNotice(error.message); return null }
+      if (!data) return candidate
+    }
+    return `${base}${Date.now().toString().slice(-6)}`
+  }
+
+  async function suggestUniqueUsername() {
+    const base = displayName || session?.user?.email?.split('@')[0] || 'justiceuser'
+    const suggestion = await findAvailableUsername(base)
+    if (suggestion) { setUsername(suggestion); setNotice('আপনার জন্য একটি ইউনিক ইউজারনেম সাজেস্ট করা হয়েছে।') }
+  }
+
   async function saveSettings(e: FormEvent) {
     e.preventDefault()
     if (!supabase || !session) return
     setBusy(true); setNotice('')
-    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: username.trim().replace(/^@/, '') || null, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() })
+    let finalUsername = username.trim().replace(/^@/, '').toLowerCase()
+    if (!finalUsername) {
+      const suggestion = await findAvailableUsername(displayName || session.user.email?.split('@')[0] || 'justiceuser')
+      if (!suggestion) { setBusy(false); return }
+      finalUsername = suggestion
+      setUsername(finalUsername)
+    }
+    if (!/^[a-z0-9_.]{3,30}$/.test(finalUsername)) { setBusy(false); setNotice('ইউজারনেম ৩-৩০ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।'); return }
+    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() })
     if (!error) { const { error: prefError } = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() }); if (prefError) setNotice(prefError.message) }
     setBusy(false)
-    if (error) setNotice(error.message)
+    if (error?.code === '23505') setNotice('এই ইউজারনেমটি অন্য অ্যাকাউন্ট ব্যবহার করছে। নতুন একটি ইউজারনেম সাজেস্ট করুন।')
+    else if (error) setNotice(error.message)
     else { localStorage.setItem('justice-ulm-visibility', defaultVisibility); localStorage.setItem('justice-ulm-language', preferredLanguage); localStorage.setItem('justice-ulm-region', preferredRegion); document.documentElement.lang = preferredLanguage; setNotice('আপনার সেটিংস সংরক্ষণ হয়েছে।'); setShowSettings(false) }
   }
 
@@ -421,7 +448,7 @@ export default function App() {
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
       <div className="profile-page-heading"><button type="button" className="profile-back-btn" onClick={() => { setShowProfileSettings(false); setShowSettings(true) }}>‹ <span>সেটিংসে ফিরুন</span></button><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="profile-settings-title"><UserRound size={21}/> প্রোফাইল সেটিংস</h2></div><button type="button" className="close-btn" onClick={() => setShowProfileSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
       <div className="profile-settings-content">
-        <form className="settings-profile-form" onSubmit={saveSettings}><div className="settings-subhead">প্রোফাইল তথ্য</div><div className="avatar-setting"><div className="avatar-preview">{avatarUrl ? <img src={avatarUrl} alt="প্রোফাইল ছবি"/> : <UserRound size={30}/>}</div><div className="avatar-identity"><strong>{displayName.trim() || "আপনার নাম"}</strong><span>প্রোফাইল ছবি ও নাম</span><label className="avatar-upload">ছবি পরিবর্তন করুন<input type="file" accept="image/*" hidden onChange={e=>uploadAvatar(e.target.files?.[0])}/></label></div></div><label>আপনার নাম<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="যে নামে পরিচিত হতে চান"/></label><label>ইউজারনেম<input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} placeholder="যেমন: milon_islam"/><small>ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।</small></label><label>নিজের পরিচিতি<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="আপনার সম্পর্কে সংক্ষেপে লিখুন"/></label><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'প্রোফাইল সংরক্ষণ করুন'}</button></div></form>
+        <form className="settings-profile-form" onSubmit={saveSettings}><div className="settings-subhead">প্রোফাইল তথ্য</div><div className="avatar-setting"><div className="avatar-preview">{avatarUrl ? <img src={avatarUrl} alt="প্রোফাইল ছবি"/> : <UserRound size={30}/>}</div><div className="avatar-identity"><strong>{displayName.trim() || "আপনার নাম"}</strong><span>প্রোফাইল ছবি ও নাম</span><label className="avatar-upload">ছবি পরিবর্তন করুন<input type="file" accept="image/*" hidden onChange={e=>uploadAvatar(e.target.files?.[0])}/></label></div></div><label>আপনার নাম<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="যে নামে পরিচিত হতে চান"/></label><label>ইউজারনেম<input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} minLength={3} placeholder="যেমন: milon_islam"/><small>৩-৩০ অক্ষর। ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।</small><button type="button" className="forgot-password-link" onClick={suggestUniqueUsername} disabled={busy}>ইউনিক ইউজারনেম অটো সাজেস্ট করুন</button></label><label>নিজের পরিচিতি<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="আপনার সম্পর্কে সংক্ষেপে লিখুন"/></label><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'প্রোফাইল সংরক্ষণ করুন'}</button></div></form>
         <form className="settings-preferences-form" onSubmit={saveSettings}><div className="settings-subhead">পোস্টের ডিফল্ট গোপনীয়তা</div><p className="security-copy">নতুন পোস্টের জন্য কারা দেখতে পারবেন তা বেছে নিন।</p><select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">পাবলিক: সবাই দেখতে পারবেন</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select><div className="settings-subhead">ভাষা ও অঞ্চল</div><label>ইন্টারফেসের ভাষা<select className="settings-visibility" value={preferredLanguage} onChange={e=>setPreferredLanguage(e.target.value as 'bn'|'en')}><option value="bn">বাংলা</option><option value="en">English</option></select><small>আপনার ভাষার পছন্দ সংরক্ষণ করুন।</small></label><label>অঞ্চল / দেশ<select className="settings-visibility" value={preferredRegion} onChange={e=>setPreferredRegion(e.target.value)}><option value="BD">বাংলাদেশ</option><option value="IN">ভারত</option><option value="GLOBAL">আন্তর্জাতিক</option></select></label><div className="settings-subhead">নোটিফিকেশন</div><label className="toggle-row"><input type="checkbox" checked={inAppNotifications} onChange={e=>setInAppNotifications(e.target.checked)}/> অ্যাপ নোটিফিকেশন</label><label className="toggle-row"><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/> ইমেইল নোটিফিকেশন পছন্দ</label><div className="settings-subhead">প্রাইভেসি ও নিরাপত্তা</div><p className="security-copy">পোস্টের দর্শক নিয়ন্ত্রণ করুন এবং ব্যক্তিগত তথ্য প্রকাশে সতর্ক থাকুন।</p><button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>অ্যাকাউন্ট নিষ্ক্রিয়</button><div className="settings-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>বাতিল</button><button className="primary" disabled={busy}>{busy?'সংরক্ষণ হচ্ছে…':'পরিবর্তন সংরক্ষণ করুন'}</button></div></form>
         {showSecuritySettings && <section className="settings-security-section"><div className="settings-subhead">Settings &amp; privacy</div><p className="security-copy">আপনার অ্যাকাউন্টের নিরাপত্তা ও পাসওয়ার্ড পরিচালনা করুন।</p><form className="password-form" onSubmit={changePassword}><div className="settings-subhead">পাসওয়ার্ড পরিবর্তন</div><input type="password" minLength={8} required autoComplete="new-password" placeholder="নতুন পাসওয়ার্ড" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><input type="password" minLength={8} required autoComplete="new-password" placeholder="পাসওয়ার্ড আবার লিখুন" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/><button className="primary" disabled={busy}>{busy?'অনুগ্রহ করে অপেক্ষা করুন…':'পাসওয়ার্ড আপডেট'}</button></form><button type="button" className="forgot-password-link" disabled={busy} onClick={() => requestPasswordReset(session?.user.email || '')}>Forgot password?</button>{notice && <p className="notice">{notice}</p>}</section>}
       </div>
