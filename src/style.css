@@ -246,6 +246,9 @@
 .settings-auth-card .auth-field input:focus{border-color:#557da7;box-shadow:0 0 0 3px #426b951a;background:#fff}
 .auth-submit-btn{width:100%;min-height:51px;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:11px;background:linear-gradient(110deg,#173653,#245b78);box-shadow:0 8px 18px #193d5a26;font-size:15px}
 .auth-submit-btn span{font-size:20px;font-weight:400}
+.forgot-password-link{display:inline-flex;align-items:center;justify-content:center;margin:10px auto 0;padding:7px 10px;border:0;background:transparent;color:#245b78;font:inherit;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.forgot-password-link:disabled{opacity:.55;cursor:not-allowed}
+.settings-security-section{scroll-margin-top:24px}
 .auth-switch{margin-top:20px;text-align:center;color:#748196;font-size:13px}
 .auth-switch button{border:0;background:none;color:#1c5878;font:inherit;font-weight:750;cursor:pointer;padding:3px}
 .auth-legal-note{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:22px;color:#8994a4;font-size:11px}
