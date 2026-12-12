@@ -99,3 +99,8 @@
 .law-empty{padding:12px;background:#fbf7ed;border-radius:8px;color:#806c43}
 @media(max-width:650px){.law-library{padding:15px}.law-heading h2{font-size:19px}.law-item{align-items:flex-start;flex-direction:column}.law-item>a{white-space:normal}.law-secondary-link{margin:12px 0 0 10px}}
 
+
+
+/* Language and region preferences in account settings */
+.settings-modal label select.settings-visibility{width:100%;margin-top:7px;padding:11px 12px;border:1px solid #d9e0e8;border-radius:10px;background:#fff;color:#17253b;font:inherit}
+.settings-modal label small{display:block;margin-top:5px;color:#687789;font-size:12px;line-height:1.5}
