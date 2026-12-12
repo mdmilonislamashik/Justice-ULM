@@ -43,7 +43,7 @@ export default function App() {
   const [preferredRegion, setPreferredRegion] = useState(() => localStorage.getItem('justice-ulm-region') || 'BD')
 
   function showOptionLoading(label = 'লোড হচ্ছে…') {
-    setLoadingText(label)
+    setLoadingText(translate(label, preferredLanguage))
     setPageLoading(true)
     window.setTimeout(() => setPageLoading(false), 550)
   }
