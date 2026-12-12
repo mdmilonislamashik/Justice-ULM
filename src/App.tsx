@@ -113,6 +113,7 @@ export default function App() {
       } else if (event === 'SIGNED_IN' && s) {
         setShowSettings(false)
         setShowProfileSettings(false)
+        setShowAddAccount(false)
         setNotice('লগইন সফল হয়েছে। স্বাগতম!')
       }
     })
