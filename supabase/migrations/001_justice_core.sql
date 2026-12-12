@@ -16,6 +16,10 @@ create table if not exists public.posts (
   user_id uuid not null references public.profiles(id) on delete cascade,
   content text not null default '',
   media_url text,
+  content_hash text,
+  media_type text,
+  declared_source text,
+  detection_status text not null default 'pending',
   visibility text not null default 'public' check (visibility in ('public','followers','private')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -47,6 +51,7 @@ create table if not exists public.follows (
 
 create index if not exists posts_created_at_idx on public.posts(created_at desc);
 create index if not exists posts_user_id_idx on public.posts(user_id);
+create index if not exists posts_content_hash_idx on public.posts(content_hash) where content_hash is not null;
 create index if not exists comments_post_id_idx on public.comments(post_id);
 
 create or replace function public.handle_new_user()
@@ -93,7 +98,7 @@ create policy "Users can unfollow as themselves" on public.follows for delete us
 
 -- Public image bucket with per-user upload folder.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('post-media', 'post-media', true, 8388608, array['image/jpeg','image/png','image/webp','image/gif'])
+values ('post-media', 'post-media', true, 8388608, array['image/jpeg','image/png','image/webp','image/gif','audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/webm','video/mp4','video/webm','video/quicktime'])
 on conflict (id) do nothing;
 
 create policy "Public can view post media" on storage.objects
