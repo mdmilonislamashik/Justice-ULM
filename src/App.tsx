@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Globe2, Settings, X, UserRound, LockKeyhole } from 'lucide-react'
+import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Globe2, Settings, X, UserRound, LockKeyhole, Camera } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import SocialHub from './SocialHub'
 
@@ -252,6 +252,7 @@ export default function App() {
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
       <div className="top-actions"><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button type="button" className="icon-btn" aria-label="সেটিংস" title="সেটিংস" onClick={() => { if (session) setShowSettings(true); else { setNotice("অ্যাকাউন্ট সেটিংস দেখতে আগে লগইন করুন।"); document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "center" }); } }}><Settings size={19}/></button><button className="lang"><Globe2 size={16}/> বাংলা / EN</button>
+        <button type="button" className="icon-btn" aria-label="প্রোফাইল সেটিংস" title="প্রোফাইল সেটিংস" onClick={() => { if (session) setShowProfileSettings(true); else { setNotice("প্রোফাইল সেটিংস দেখতে আগে লগইন করুন।"); document.getElementById("account")?.scrollIntoView({ behavior: "smooth", block: "center" }); } }}><Camera size={19}/></button>
         {session ? <button className="outline-btn" onClick={() => supabase?.auth.signOut()}><LogOut size={16}/> লগআউট</button> : <a className="outline-btn" href="#account"><LogIn size={16}/> লগইন</a>}
       </div>
     </header>
