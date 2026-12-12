@@ -161,12 +161,24 @@ export default function App() {
     e.preventDefault()
     if (!supabase) return
     setBusy(true); setNotice('')
-    const result = authMode === 'signup'
-      ? await supabase.auth.signUp({ email, password })
-      : await supabase.auth.signInWithPassword({ email, password })
+    if (authMode === 'signup') {
+      let deviceId = localStorage.getItem('justice-ulm-device-id')
+      if (!deviceId) {
+        deviceId = crypto.randomUUID()
+        localStorage.setItem('justice-ulm-device-id', deviceId)
+      }
+      const { data, error } = await supabase.functions.invoke('register-account', {
+        body: { email, password, deviceId },
+      })
+      setBusy(false)
+      if (error) setNotice(error.message)
+      else if (!data?.success) setNotice(data?.error || 'অ্যাকাউন্ট তৈরি করা যায়নি।')
+      else setNotice(data.message || 'অ্যাকাউন্ট তৈরির অনুরোধ সফল। ইমেইল যাচাই করতে হবে।')
+      return
+    }
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
-    if (result.error) setNotice(result.error.message)
-    else if (authMode === 'signup') setNotice('অ্যাকাউন্ট তৈরির অনুরোধ সফল। ইমেইল যাচাই করতে হতে পারে।')
+    if (error) setNotice(error.message)
   }
 
   async function createPost(e: FormEvent) {
