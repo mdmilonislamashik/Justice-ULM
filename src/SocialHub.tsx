@@ -15,7 +15,8 @@ export default function SocialHub({section,userId,onClose,onNotice}:{section:str
  const [groups,setGroups]=useState<Group[]>([]),[joined,setJoined]=useState<string[]>([]),[chats,setChats]=useState<Chat[]>([])
  const [conversation,setConversation]=useState<string|null>(null),[messages,setMessages]=useState<Msg[]>([])
  const [query,setQuery]=useState(''),[draft,setDraft]=useState(''),[groupTitle,setGroupTitle]=useState(''),[groupDescription,setGroupDescription]=useState(''),[privacy,setPrivacy]=useState<'public'|'private'>('public'),[activeGroup,setActiveGroup]=useState<string|null>(null),[groupPost,setGroupPost]=useState(''),[groupPosts,setGroupPosts]=useState<any[]>([])
- const [loading,setLoading]=useState(false)\n const [chatSearch,setChatSearch]=useState(''),[messageSearch,setMessageSearch]=useState(''),[editingId,setEditingId]=useState<string|null>(null),[editDraft,setEditDraft]=useState(''),[selectedFile,setSelectedFile]=useState<File|null>(null),[signedMedia,setSignedMedia]=useState<Record<string,string>>({}),[onlineUsers,setOnlineUsers]=useState<string[]>([])
+ const [loading,setLoading]=useState(false)
+ const [chatSearch,setChatSearch]=useState(''),[messageSearch,setMessageSearch]=useState(''),[editingId,setEditingId]=useState<string|null>(null),[editDraft,setEditDraft]=useState(''),[selectedFile,setSelectedFile]=useState<File|null>(null),[signedMedia,setSignedMedia]=useState<Record<string,string>>({}),[onlineUsers,setOnlineUsers]=useState<string[]>([])
  async function refresh(){
   if(!supabase)return;setLoading(true)
   const [p,r,g,c,j]=await Promise.all([
