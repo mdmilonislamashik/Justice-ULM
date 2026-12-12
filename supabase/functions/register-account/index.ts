@@ -59,7 +59,6 @@ Deno.serve(async (req: Request) => {
   const deviceHash = await hash(deviceId, serviceKey);
 
   const { data: claim, error: claimError } = await admin
-    .schema("private")
     .from("registration_claims")
     .insert({ ip_hash: ipHash, device_hash: deviceHash })
     .select("id")
@@ -74,19 +73,18 @@ Deno.serve(async (req: Request) => {
 
   const { data, error } = await publicClient.auth.signUp({ email, password });
   if (error || !data.user) {
-    await admin.schema("private").from("registration_claims").delete().eq("id", claim.id);
+    await admin.from("registration_claims").delete().eq("id", claim.id);
     return json({ error: error?.message ?? "অ্যাকাউন্ট তৈরি করা যায়নি।" }, 400);
   }
 
   const { error: linkError } = await admin
-    .schema("private")
     .from("registration_claims")
     .update({ user_id: data.user.id })
     .eq("id", claim.id);
 
   if (linkError) {
     await admin.auth.admin.deleteUser(data.user.id);
-    await admin.schema("private").from("registration_claims").delete().eq("id", claim.id);
+    await admin.from("registration_claims").delete().eq("id", claim.id);
     return json({ error: "অ্যাকাউন্ট নিরাপদভাবে সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।" }, 500);
   }
 
