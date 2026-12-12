@@ -150,3 +150,10 @@
 .group-post{border:1px solid #e8edf3;border-radius:12px;padding:13px;margin:9px 0}.group-post p{margin:0 0 8px;font-size:13px;white-space:pre-wrap}.group-post small{font-size:10px;color:#8591a2}
 .back-link{border:0;background:none;color:#34587f;padding:5px 0;cursor:pointer}.private-label{display:flex;align-items:center;gap:5px;font-size:11px;color:#7b8798}.socialhub-loading{text-align:center;padding:7px;color:#8b96a5;font-size:12px}
 @media(max-width:650px){.socialhub-backdrop{padding:0}.socialhub{height:100dvh;border-radius:0}.socialhub-head{padding:15px 17px}.socialhub-content{padding:13px}.messages-layout{grid-template-columns:110px minmax(0,1fr);gap:8px}.conversation-list{padding:5px}.conversation-list button{font-size:10px;padding:9px 5px}.chat-panel{min-height:360px}.socialhub-row{padding:9px}.socialhub-row button{font-size:10px;padding:8px}.socialhub-tabs{padding:9px;gap:3px}.socialhub-tabs button{padding:9px 8px;font-size:11px}}
+
+
+/* Dedicated profile settings shortcut */
+.profile-icon{width:42px;height:42px;padding:4px;display:grid;place-items:center;border-radius:50%;overflow:hidden;border:1px solid #65748a;background:#26364d;color:#fff}
+.profile-icon img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.profile-settings-modal{width:min(100%,460px)}
+@media(max-width:650px){.icon-btn.profile-icon{display:grid;width:38px;height:38px;padding:3px}}
