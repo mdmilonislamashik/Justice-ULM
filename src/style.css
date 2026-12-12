@@ -21,3 +21,16 @@
 .settings-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:5px}
 .cancel-btn{border:1px solid #dce2eb;background:#fff;color:#58657a;border-radius:9px;padding:10px 16px;font:inherit;cursor:pointer}
 @media(max-width:650px){.settings-trigger{font-size:0;padding:8px}.settings-trigger svg{width:18px;height:18px}.composer-bottom{flex-wrap:wrap;gap:9px}.visibility-select select{max-width:112px}.settings-modal{padding:18px}.settings-heading h2{font-size:18px}}
+
+
+/* Extended account settings */
+.avatar-setting{display:flex;align-items:center;gap:14px;padding:12px;background:#f5f7fa;border-radius:12px;color:#52627a}
+.avatar-setting img{width:58px;height:58px;border-radius:50%;object-fit:cover}
+.avatar-upload{display:inline-flex!important;width:max-content;align-items:center;background:#e8eef7;color:#29476e!important;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:12px!important}
+.settings-subhead{font-size:14px;font-weight:700;color:#263a57;border-top:1px solid #edf0f4;padding-top:12px;margin-top:5px}
+.toggle-row{display:flex;align-items:center;gap:10px;font-size:13px;color:#536176}
+.toggle-row input{width:17px;height:17px;accent-color:#25466f}
+.security-copy{font-size:12px;line-height:1.6;color:#778397;margin:0}
+.danger-btn{justify-self:start;border:1px solid #efc9c9;background:#fff5f5;color:#a33b3b;border-radius:9px;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}
+.password-form{display:grid;gap:9px;border-top:1px solid #e9edf3;margin-top:18px;padding-top:15px}
+.password-form input{width:100%;border:1px solid #dfe4ec;border-radius:9px;padding:11px 12px;font:inherit;font-size:14px}
