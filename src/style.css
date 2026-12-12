@@ -176,3 +176,22 @@
 .profile-settings-content .settings-subhead{margin-top:6px}
 .profile-settings-content .settings-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 @keyframes profile-reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+
+/* Collapsible profile-led account settings */
+.profile-settings-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:13px 15px;margin:0 0 14px;border:1px solid #dfe7f1;border-radius:13px;background:#f6f9fd;color:#243a57;text-align:left;cursor:pointer;transition:background .18s,border-color .18s}
+.profile-settings-toggle:hover,.profile-settings-toggle.expanded{background:#edf4fc;border-color:#b9cce2}
+.profile-settings-avatar{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#e2eaf4;color:#2a4b70}
+.profile-settings-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-settings-toggle-copy{display:flex;flex:1;flex-direction:column;gap:3px}
+.profile-settings-toggle-copy b{font-size:14px}
+.profile-settings-toggle-copy small{font-size:11px;color:#7b899b}
+.profile-settings-chevron{font-size:21px;color:#496584}
+.profile-settings-content{display:grid;gap:16px;padding:15px;margin:0 0 17px;border:1px solid #e4eaf2;border-radius:14px;background:#fff;animation:profile-reveal .2s ease-out}
+.profile-settings-content .settings-profile-form,.profile-settings-content .settings-preferences-form{display:grid;gap:11px}
+.profile-settings-content .settings-profile-form label,.profile-settings-content .settings-preferences-form label{display:grid;gap:6px;font-size:12px;color:#536176}
+.profile-settings-content input:not([type=checkbox]),.profile-settings-content textarea{width:100%;border:1px solid #dfe5ee;border-radius:9px;padding:10px 12px;font:inherit;font-size:13px}
+.profile-settings-content textarea{min-height:78px;resize:vertical}
+.profile-settings-content .avatar-setting{margin-bottom:2px}
+.profile-settings-content .settings-subhead{margin-top:6px}
+.profile-settings-content .settings-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@keyframes profile-reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
