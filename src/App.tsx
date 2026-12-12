@@ -44,11 +44,12 @@ export default function App() {
   }
   useEffect(() => {
     if (!session || !supabase) return
+    const client = supabase
     loadPosts()
-    supabase.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle().then(async ({ data, error }) => {
+    client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle().then(async ({ data, error }) => {
       if (error) setNotice(error.message)
       if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false) }
-      const { data: prefs } = await supabase.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
+      const { data: prefs } = await client.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
       if (prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
     })
   }, [session])
