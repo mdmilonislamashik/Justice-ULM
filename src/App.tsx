@@ -249,6 +249,27 @@ export default function App() {
     })
   }, [session?.user?.id, postCollection])
 
+  async function ensureKycForPublishing(): Promise<boolean> {
+    if (!supabase || !session) return false
+    const { data, error } = await supabase
+      .from('kyc_submissions')
+      .select('status')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+    if (error) {
+      setNotice('KYC অবস্থা যাচাই করা যায়নি। আবার চেষ্টা করুন: ' + error.message)
+      return false
+    }
+    const status = data?.status || 'unverified'
+    setKycStatus(status)
+    if (status === 'approved') return true
+    setShowKycPanel(true)
+    setNotice(status === 'pending_review'
+      ? 'আপনার KYC আবেদন পর্যালোচনাধীন। অনুমোদন না হওয়া পর্যন্ত পোস্ট ও ফাইল আপলোড করা যাবে না।'
+      : 'পোস্ট প্রকাশ বা ফাইল আপলোড করার আগে পরিচয় যাচাই (KYC) সম্পন্ন করুন।')
+    return false
+  }
+
   async function loadPosts() {
     if (!supabase) return
     let query = supabase.from('posts')
@@ -416,6 +437,7 @@ export default function App() {
     e.preventDefault()
     if (!supabase || !session || (!content.trim() && !selectedAttachment)) return
     if (selectedAttachment) { await uploadMedia(selectedAttachment); return }
+    if (!(await ensureKycForPublishing())) return
     setBusy(true)
     const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim(), visibility: defaultVisibility, declared_source: declaredSource })
     setBusy(false)
@@ -568,6 +590,7 @@ export default function App() {
 
   async function uploadMedia(file?: File) {
     if (!supabase || !session || !file) return
+    if (!(await ensureKycForPublishing())) return
     const extension = file.name.split('.').pop()?.toLowerCase() || ''
     const blockedExtensions = ['exe','dll','msi','msp','com','bat','cmd','scr','ps1','psm1','sh','bash','zsh','vbs','vbe','js','mjs','cjs','jse','wsf','wsh','jar','apk','aab','appx','dmg','iso','hta','reg','lnk','url','php','phtml','asp','aspx','jsp','svg']
     if (blockedExtensions.includes(extension)) { setNotice('নিরাপত্তার কারণে executable, script ও installable ফাইল আপলোড করা যাবে না।'); return }
@@ -594,13 +617,9 @@ export default function App() {
     finally { setBusy(false) }
   }
 
-  if (session && kycStatus !== 'approved') {
-    return <div className="app-shell"><KYCVerification userId={session.user.id} onVerified={() => setKycStatus('approved')} onLogout={() => supabase?.auth.signOut()} /></div>
-  }
-
   return <div className="app-shell">
     <style>{`
-      .kyc-home-modal{width:min(96vw,760px);max-height:92vh;overflow-y:auto}.kyc-home-modal .kyc-shell{min-height:0;padding:14px 0;background:transparent}.kyc-home-modal .kyc-card{width:100%;max-width:none;box-shadow:none}.kyc-home-btn{display:inline-flex;align-items:center;gap:7px;font-weight:750}
+      .kyc-home-modal{width:min(96vw,760px);max-height:92vh;overflow-y:auto}.kyc-home-modal .kyc-shell{min-height:0;padding:14px 0;background:transparent}.kyc-home-modal .kyc-card{width:100%;max-width:none;box-shadow:none}
       .auth-gate{min-height:calc(100vh - 150px);display:grid;place-items:center;padding:36px 18px;background:radial-gradient(ellipse at 50% 20%,rgba(37,99,235,.10),transparent 55%)}
       .auth-gate-card{width:min(100%,510px);padding:clamp(28px,6vw,48px);border:1px solid rgba(100,116,139,.22);border-radius:28px;background:var(--card,#fff);box-shadow:0 24px 70px rgba(15,23,42,.12);text-align:center}
       .auth-gate-card .brand-mark{width:68px;height:68px;margin:0 auto 18px;display:grid;place-items:center;border-radius:22px;background:linear-gradient(135deg,#0f766e,#2563eb);color:#fff;box-shadow:0 10px 24px rgba(37,99,235,.22)}
@@ -633,7 +652,7 @@ export default function App() {
 
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
-      <div className="top-actions">{session ? <><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button type="button" className="lang kyc-home-btn" onClick={() => setShowKycPanel(true)} aria-label="KYC পরিচয় যাচাই" title="KYC পরিচয় যাচাই"><ShieldCheck size={17}/> KYC</button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
+      <div className="top-actions">{session ? <><button className="icon-btn" aria-label="Search"><Search size={19}/></button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
     </header>
     {session ? <main className="layout">
       <aside className="left-panel">
