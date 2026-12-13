@@ -1710,3 +1710,12 @@ body {
 .chat-reply-preview{display:block;margin:0 0 6px;padding:5px 8px;border-left:3px solid #3689b9;border-radius:5px;background:rgba(90,145,185,.1);color:#52677d;font-size:11px}
 .chat-reply-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-top:1px solid #dce5ef;background:#f2f7fc;color:#304a64;font-size:12px}
 .chat-reply-bar button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+
+
+/* Conversation identity: public profile names and avatars only */
+.conversation-person{display:inline-flex;align-items:center;gap:9px;min-width:0}
+.conversation-person img,.chat-sender-profile img{width:34px;height:34px;min-width:34px;border-radius:50%;object-fit:cover;background:#e7edf4;border:1px solid rgba(100,120,145,.25)}
+.chat-title .conversation-person img{width:38px;height:38px;min-width:38px}
+.chat-sender-profile{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:12px;font-weight:650;color:#516174}
+.chat-sender-profile img{width:25px;height:25px;min-width:25px}
+.chat-message-search{display:none!important}
