@@ -161,7 +161,7 @@ export default function App() {
       if (profileError) throw profileError
       if (!profile) { setNotice('এই ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি।'); return }
       setViewedProfile(profile as Profile & { bio?: string | null })
-      let query = supabase.from('posts').select('id,user_id,content,media_url,media_type,visibility,created_at').eq('user_id', userId).is('archived_at', null).is('trashed_at', null).order('created_at', { ascending: false }).limit(30)
+      let query = supabase.from('posts').select('id,user_id,content,media_url,media_type,visibility,created_at').eq('user_id', userId).is('archived_at', null).is('trashed_at', null).order('created_at', { ascending: false }).limit(1000)
       if (userId !== session?.user?.id) query = query.eq('visibility', 'public')
       const { data: profilePosts, error: postsError } = await query
       if (postsError) throw postsError
@@ -180,10 +180,10 @@ export default function App() {
     const pattern = '%' + term + '%'
     try {
       const [postRes, profileRes, productRes, groupRes, commentRes] = await Promise.all([
-        supabase.from('posts').select('id,user_id,content,media_url,visibility,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)').ilike('content', pattern).order('created_at', { ascending: false }).limit(40),
+        supabase.from('posts').select('id,user_id,content,media_url,visibility,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)').ilike('content', pattern).order('created_at', { ascending: false }).limit(1000),
         supabase.from('profiles').select('id,display_name,username,avatar_url,bio').or('display_name.ilike.' + pattern + ',username.ilike.' + pattern + ',bio.ilike.' + pattern).limit(30),
         supabase.from('marketplace_products').select('id,title,description,category,location,price,status').or('title.ilike.' + pattern + ',description.ilike.' + pattern + ',category.ilike.' + pattern + ',location.ilike.' + pattern).eq('status', 'active').limit(30),
-        supabase.from('community_groups').select('id,title,description,privacy').or('title.ilike.' + pattern + ',description.ilike.' + pattern).limit(20),
+        supabase.from('community_groups').select('id,title,description,privacy').or('title.ilike.' + pattern + ',description.ilike.' + pattern).limit(1000),
         supabase.from('comments').select('id,post_id,body,created_at').ilike('body', pattern).order('created_at', { ascending: false }).limit(30)
       ])
       const results:any[] = []
