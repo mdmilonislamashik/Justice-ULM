@@ -39,9 +39,10 @@ function writeTranslateCookie(language: string) {
   else document.cookie = "googtrans=/bn/" + language + "; path=/; max-age=31536000; SameSite=Lax";
 }
 
-export default function LanguageSelector() {
+export default function LanguageSelector({ mode = "control" }: { mode?: "engine" | "control" }) {
   const [language, setLanguage] = useState("en");
   useEffect(() => {
+    if (mode !== "engine") return;
     const initial = readLanguage();
     setLanguage(initial);
     if (!cookieLanguage() && initial !== "bn") writeTranslateCookie(initial);
@@ -57,7 +58,7 @@ export default function LanguageSelector() {
       script.async = true;
       document.head.appendChild(script);
     } else if (window.google?.translate?.TranslateElement) window.googleTranslateElementInit();
-  }, []);
+  }, [mode]);
   function changeLanguage(next: string) {
     if (!LANGUAGES.some(item => item.code === next)) return;
     localStorage.setItem("justice-ulm-site-language", next);
@@ -65,6 +66,7 @@ export default function LanguageSelector() {
     setLanguage(next);
     window.location.reload();
   }
+  if (mode === "engine") return <div id="google_translate_element" className="google-translate-engine" aria-hidden="true" />;
   return (
     <div className="settings-language-control">
       <span aria-hidden="true">🌐</span>
@@ -72,7 +74,6 @@ export default function LanguageSelector() {
       <select id="justice-site-language" value={language} onChange={event => changeLanguage(event.target.value)}>
         {LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
       </select>
-      <div id="google_translate_element" className="google-translate-engine" aria-hidden="true" />
     </div>
   );
 }
