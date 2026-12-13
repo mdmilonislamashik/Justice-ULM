@@ -42,7 +42,7 @@ with check (
   auth.uid() = user_id
   and exists (
     select 1 from public.community_groups g
-    where g.id = group_id and g.privacy = 'public'
+    where g.id = group_members.group_id and g.privacy = 'public'
   )
 );
 
