@@ -33,7 +33,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   async function load() {
     if(!supabase)return
     setLoading(true)
-    const [own,admin]=await Promise.all([
+    const client = supabase\n    const [own,admin]=await Promise.all([
       supabase.from('kyc_submissions').select('*').eq('user_id',userId).maybeSingle(),
       supabase.rpc('is_ad_center_admin')
     ])
@@ -49,7 +49,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
         setRows(items)
         const paths=items.flatMap(x=>[x.nid_front_path,x.nid_back_path,x.selfie_path])
         const pairs=await Promise.all(paths.map(async path=>{
-          const {data:signed}=await supabase.storage.from(bucket).createSignedUrl(path,300)
+          const {data:signed}=await client.storage.from(bucket).createSignedUrl(path,300)
           return [path,signed?.signedUrl||''] as const
         }))
         setUrls(Object.fromEntries(pairs))
