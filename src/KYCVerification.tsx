@@ -1,44 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
-import { ShieldCheck, Upload, CheckCircle2, XCircle, LogOut, Eye, RefreshCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ShieldCheck, CheckCircle2, XCircle, LogOut, RefreshCw } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Submission = {
   id: string
   user_id: string
-  nid_front_path: string
-  nid_back_path: string
-  selfie_path: string
+  nid_front_path: string|null
+  nid_back_path: string|null
+  selfie_path: string|null
   status: 'pending_review'|'approved'|'rejected'
   review_note: string|null
   submitted_at: string
 }
 
-const bucket = 'kyc-documents'
-const validFile = (file: File) => ['image/jpeg','image/png','image/webp'].includes(file.type) && file.size <= 5*1024*1024
-
 export default function KYCVerification({userId,onVerified,onLogout}:{userId:string;onVerified:()=>void;onLogout:()=>void}) {
-  const [front,setFront]=useState<File|null>(null)
-  const [back,setBack]=useState<File|null>(null)
-  const [selfie,setSelfie]=useState<File|null>(null)
   const [status,setStatus]=useState<Submission|null>(null)
   const [isAdmin,setIsAdmin]=useState(false)
   const [adminView,setAdminView]=useState(true)
   const [rows,setRows]=useState<Submission[]>([])
-  const [urls,setUrls]=useState<Record<string,string>>({})
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [note,setNote]=useState('')
   const [reviewNotes,setReviewNotes]=useState<Record<string,string>>({})
   const [busyId,setBusyId]=useState('')
-  const [cameraOpen,setCameraOpen]=useState(false)
-  const [cameraError,setCameraError]=useState('')
-  const videoRef=useRef<HTMLVideoElement|null>(null)
-  const streamRef=useRef<MediaStream|null>(null)
 
   async function load() {
     if(!supabase)return
     setLoading(true)
-    const client = supabase
     const [own,admin]=await Promise.all([
       supabase.from('kyc_submissions').select('*').eq('user_id',userId).maybeSingle(),
       supabase.rpc('is_ad_center_admin')
@@ -53,69 +41,20 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
       else {
         const items=(data||[]) as Submission[]
         setRows(items)
-        const paths=items.flatMap(x=>[x.nid_front_path,x.nid_back_path,x.selfie_path])
-        const pairs=await Promise.all(paths.map(async path=>{
-          const {data:signed}=await client.storage.from(bucket).createSignedUrl(path,300)
-          return [path,signed?.signedUrl||''] as const
-        }))
-        setUrls(Object.fromEntries(pairs))
       }
     }
     setLoading(false)
   }
   useEffect(()=>{load()},[userId])
-  useEffect(()=>{
-    if(!cameraOpen)return
-    let cancelled=false
-    navigator.mediaDevices?.getUserMedia({video:{facingMode:'user'},audio:false})
-      .then(stream=>{
-        if(cancelled){stream.getTracks().forEach(track=>track.stop());return}
-        streamRef.current=stream
-        if(videoRef.current)videoRef.current.srcObject=stream
-        setCameraError('')
-      })
-      .catch(()=>setCameraError('ক্যামেরা চালু করা যায়নি। ব্রাউজারের Camera permission দিন অথবা নিচের বিকল্পে সেলফি ছবি আপলোড করুন।'))
-    return ()=>{
-      cancelled=true
-      streamRef.current?.getTracks().forEach(track=>track.stop())
-      streamRef.current=null
-    }
-  },[cameraOpen])
-  function captureSelfie(){
-    const video=videoRef.current
-    if(!video||!video.videoWidth||!video.videoHeight){setCameraError('ক্যামেরার ছবি প্রস্তুত হয়নি। আবার চেষ্টা করুন।');return}
-    const canvas=document.createElement('canvas')
-    canvas.width=video.videoWidth;canvas.height=video.videoHeight
-    const context=canvas.getContext('2d')
-    if(!context){setCameraError('ছবি তৈরি করা যায়নি।');return}
-    context.drawImage(video,0,0,canvas.width,canvas.height)
-    canvas.toBlob(blob=>{
-      if(!blob){setCameraError('সেলফি সংরক্ষণ করা যায়নি।');return}
-      setSelfie(new File([blob],'kyc-selfie.jpg',{type:'image/jpeg'}))
-      setCameraOpen(false);setCameraError('')
-    },'image/jpeg',0.9)
-  }
-
   async function submit(e:React.FormEvent) {
     e.preventDefault()
-    if(!supabase||!front||!back||!selfie)return
-    if(![front,back,selfie].every(validFile)){setNote('প্রতিটি ছবি JPG, PNG বা WEBP হতে হবে এবং ৫ MB-এর মধ্যে রাখতে হবে।');return}
+    if(!supabase)return
     setSaving(true);setNote('')
-    const stamp=crypto.randomUUID()
-    const files=[['nid-front',front],['nid-back',back],['selfie',selfie]] as const
-    const paths:string[]=[]
-    for(const [kind,file] of files){
-      const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg'
-      const path=userId+'/'+stamp+'-'+kind+'.'+ext
-      const {error}=await supabase.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false})
-      if(error){setSaving(false);setNote('নিরাপদ আপলোড ব্যর্থ হয়েছে: '+error.message);return}
-      paths.push(path)
-    }
-    const payload={user_id:userId,nid_front_path:paths[0],nid_back_path:paths[1],selfie_path:paths[2],status:'pending_review',review_note:null,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
+    const payload={user_id:userId,nid_front_path:null,nid_back_path:null,selfie_path:null,status:'pending_review',review_note:null,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
     const {error}=await supabase.from('kyc_submissions').upsert(payload,{onConflict:'user_id'})
     setSaving(false)
     if(error){setNote('আবেদন জমা হয়নি: '+error.message);return}
-    setFront(null);setBack(null);setSelfie(null);setNote('আপনার KYC আবেদন জমা হয়েছে। অ্যাডমিন যাচাই না করা পর্যন্ত অ্যাকাউন্ট সীমিত থাকবে।')
+    setNote('আপনার ভেরিফিকেশন আবেদন জমা হয়েছে। অ্যাডমিন পর্যালোচনা করে সিদ্ধান্ত জানাবেন।')
     await load()
   }
 
@@ -137,13 +76,12 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   if(isAdmin && adminView)return <section className="kyc-shell"><div className="kyc-card kyc-admin">
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>পরিচয় যাচাই অ্যাডমিন</span></div></div>
     <h1>ম্যানুয়াল KYC পর্যালোচনা</h1>
-    <p>ব্যবহারকারীর NID-এর দুই পাশ ও সেলফি মিলিয়ে যাচাই করুন। প্রমাণ ছাড়া অনুমোদন দেবেন না।</p>
+    <p>ব্যবহারকারীর ভেরিফিকেশন আবেদন পর্যালোচনা করে অনুমোদন বা বাতিল করুন।</p>
     <button className="kyc-primary" onClick={()=>setAdminView(false)}>নিজের KYC আবেদন / সেলফি ক্যাপচার খুলুন</button>
     <button className="kyc-logout" onClick={onVerified}>অ্যাডমিন হিসেবে প্ল্যাটফর্মে প্রবেশ করুন</button>
     {rows.length===0?<p>এখনো কোনো আবেদন জমা পড়েনি।</p>:rows.map(row=><article className="kyc-review-row" key={row.id}>
       <div className="kyc-review-head"><b>{row.user_id}</b><span className={'kyc-status '+row.status}>{row.status==='pending_review'?'পর্যালোচনাধীন':row.status==='approved'?'অনুমোদিত':'বাতিল'}</span></div>
       <small>জমা: {new Date(row.submitted_at).toLocaleString('bn-BD')}</small>
-      <div className="kyc-images">{[['NID সামনে',row.nid_front_path],['NID পেছনে',row.nid_back_path],['সেলফি',row.selfie_path]].map(([label,path])=><a key={path} href={urls[path]} target="_blank" rel="noreferrer"><img src={urls[path]} alt={label}/><span><Eye size={14}/>{label}</span></a>)}</div>
       {row.review_note&&<p className="kyc-review-note">আগের নোট: {row.review_note}</p>}
       {row.status==='pending_review'&&<><textarea value={reviewNotes[row.id]||''} onChange={e=>setReviewNotes(v=>({...v,[row.id]:e.target.value}))} placeholder="ঐচ্ছিক পর্যালোচনা নোট / বাতিলের কারণ"/><div className="kyc-review-actions"><button disabled={busyId===row.id} onClick={()=>review(row,'rejected')} className="kyc-reject"><XCircle size={16}/> বাতিল</button><button disabled={busyId===row.id} onClick={()=>review(row,'approved')} className="kyc-approve"><CheckCircle2 size={16}/> অনুমোদন</button></div></>}
     </article>)}
@@ -164,22 +102,18 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     `}</style>
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>নিরাপদ অ্যাকাউন্ট যাচাই</span></div></div>
     <h1>পরিচয় যাচাই (KYC)</h1>
-    <p>Justice ULM-এ পোস্ট প্রকাশ বা ছবি, অডিও, ভিডিও ও অন্যান্য অনুমোদিত ফাইল আপলোড করার আগে পরিচয় যাচাই সম্পন্ন করতে হবে। ফিড দেখা ও অন্যান্য সাধারণ অ্যাকাউন্ট ব্যবহার চালু থাকবে। আপনার নথি ব্যক্তিগত স্টোরেজে রাখা হবে এবং শুধু অনুমোদিত যাচাইকারী দেখতে পারবেন।</p>
+    <p>Justice ULM-এ পোস্ট প্রকাশ বা ছবি, অডিও, ভিডিও ও অন্যান্য অনুমোদিত ফাইল আপলোডের আগে ভেরিফিকেশন আবেদন জমা দিতে হবে। কোনো NID কার্ড, NID নম্বর বা সেলফি আপলোডের প্রয়োজন নেই। অ্যাডমিন আবেদন পর্যালোচনা করে অনুমোদন দিলে পোস্ট ও ফাইল আপলোড চালু হবে।</p>
     {isAdmin&&<button type="button" className="kyc-logout" onClick={()=>setAdminView(true)}>অ্যাডমিন পর্যালোচনায় ফিরে যান</button>}
     {!isAdmin&&status?.status==='approved'?<div className="kyc-success"><CheckCircle2/> আপনার পরিচয় যাচাই সম্পন্ন হয়েছে। <button onClick={onVerified}>প্ল্যাটফর্মে প্রবেশ করুন</button></div>:!isAdmin&&status?.status==='pending_review'?<div className="kyc-pending"><RefreshCw/> আপনার আবেদন পর্যালোচনাধীন। অ্যাডমিন অনুমোদন না দেওয়া পর্যন্ত পোস্ট প্রকাশ ও ফাইল আপলোড বন্ধ থাকবে।</div>:<form onSubmit={submit} className="kyc-form">
-      {status?.status==='rejected'&&<div className="kyc-rejected"><b>আগের আবেদনটি অনুমোদিত হয়নি।</b><span>{status.review_note||'সঠিক ও স্পষ্ট ছবি দিয়ে আবার আবেদন করুন।'}</span></div>}
-      <label>NID কার্ডের সামনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setFront(e.target.files?.[0]||null)}/><small>{front?.name||'পরিষ্কার ছবি, সর্বোচ্চ ৫ MB'}</small></label>
-      <label>NID কার্ডের পেছনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setBack(e.target.files?.[0]||null)}/><small>{back?.name||'সব লেখা যেন স্পষ্ট দেখা যায়'}</small></label>
-      <div className="kyc-selfie-capture"><b>ধাপ ৩: আপনার সেলফি তুলুন</b><p>ক্যামেরার দিকে সরাসরি তাকিয়ে পরিষ্কার ছবি তুলুন। মুখে মাস্ক বা সানগ্লাস রাখবেন না।</p>
-        {selfie&&<div className="kyc-selfie-ready"><CheckCircle2 size={17}/> সেলফি ছবি প্রস্তুত: {selfie.name}</div>}
-        {cameraOpen?<div className="kyc-camera-box"><video ref={videoRef} autoPlay playsInline muted/><button type="button" className="kyc-primary" onClick={captureSelfie}>ছবি তুলুন</button><button type="button" className="kyc-logout" onClick={()=>setCameraOpen(false)}>ক্যামেরা বন্ধ করুন</button></div>:<button type="button" className="kyc-primary" onClick={()=>{setCameraError('');setCameraOpen(true)}}>ক্যামেরা চালু করে সেলফি তুলুন</button>}
-        {cameraError&&<p className="kyc-note">{cameraError}</p>}
-        <label className="kyc-selfie-fallback">ক্যামেরা কাজ না করলে সেলফি আপলোড করুন<input required={!selfie} type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e=>setSelfie(e.target.files?.[0]||null)}/></label>
+      {status?.status==='rejected'&&<div className="kyc-rejected"><b>আগের আবেদনটি অনুমোদিত হয়নি।</b><span>{status.review_note||'আপনি আবার ভেরিফিকেশন আবেদন জমা দিতে পারেন।'}</span></div>}
+      <div className="kyc-selfie-capture">
+        <b>ভেরিফিকেশন আবেদন</b>
+        <p>নিচের বাটনে চাপ দিয়ে আবেদন জমা দিন। এই ধাপে NID কার্ডের ছবি, NID নম্বর, সেলফি বা অন্য কোনো ব্যক্তিগত নথি দিতে হবে না। আবেদনটি অ্যাডমিন ম্যানুয়ালি পর্যালোচনা করবেন।</p>
       </div>
-      <label className="kyc-consent"><input type="checkbox" required/> আমি নিশ্চিত করছি যে নথিগুলো আমার নিজের এবং পরিচয় যাচাইয়ের জন্য এগুলো ব্যবহারে সম্মতি দিচ্ছি।</label>
-      <button className="kyc-primary" disabled={saving}>{saving?'নিরাপদে জমা হচ্ছে…':'KYC আবেদন জমা দিন'}</button>
+      <label className="kyc-consent"><input type="checkbox" required/> আমি ভেরিফিকেশন আবেদন জমা দিতে সম্মত এবং অ্যাপের নিয়ম মেনে চলব।</label>
+      <button className="kyc-primary" disabled={saving}>{saving?'আবেদন জমা হচ্ছে…':'ভেরিফিকেশন আবেদন জমা দিন'}</button>
     </form>}
-    <div className="kyc-privacy"><b>গোপনীয়তা ও সীমাবদ্ধতা</b><p>এটি ম্যানুয়াল যাচাই। সেলফি লাইভনেস বা সরকারি NID ডাটাবেসের স্বয়ংক্রিয় যাচাই নয়। ওয়েবসাইট আপনার ফিঙ্গারপ্রিন্টের ছবি/ডেটা সংগ্রহ করে না। ডিভাইসের বায়োমেট্রিক সুবিধা ভবিষ্যতে Passkey দিয়ে যুক্ত করা যেতে পারে।</p></div>
+    <div className="kyc-privacy"><b>গোপনীয়তা ও সীমাবদ্ধতা</b><p>এটি অ্যাডমিনের ম্যানুয়াল আবেদন পর্যালোচনা। এই প্রক্রিয়ায় NID বা বায়োমেট্রিক তথ্য সংগ্রহ করা হয় না।</p></div>
     {note&&<p className="kyc-note">{note}</p>}
     <button className="kyc-logout" onClick={onLogout}><LogOut size={16}/> লগআউট</button>
   </div></section>
