@@ -465,6 +465,19 @@ export default function App() {
       .auth-gate-arrow{margin-left:auto;font-size:22px;font-weight:500}
       .auth-gate-footnote{display:flex;justify-content:center;align-items:center;gap:7px;margin-top:22px;color:var(--muted,#64748b);font-size:12px}
       @media(max-width:480px){.auth-gate-card{border-radius:22px;padding:28px 20px}.auth-gate-btn{min-height:56px}}
+      /* 3D vertical post action list */
+      .post-options{position:relative;z-index:8}
+      .post-options>summary{width:38px;height:38px;display:grid;place-items:center;border-radius:13px;cursor:pointer;color:#334155;background:linear-gradient(145deg,#fff,#dce5f1);border:1px solid rgba(148,163,184,.55);box-shadow:5px 5px 10px rgba(15,23,42,.16),-3px -3px 8px rgba(255,255,255,.95);list-style:none;transition:transform .18s ease,box-shadow .18s ease}
+      .post-options>summary::-webkit-details-marker{display:none}
+      .post-options[open]>summary{transform:translateY(2px);box-shadow:inset 3px 3px 7px rgba(15,23,42,.16),inset -2px -2px 6px rgba(255,255,255,.9)}
+      .post-options-menu{position:absolute;right:0;top:46px;width:min(270px,82vw);padding:11px;display:grid;grid-template-columns:1fr;gap:8px;border:1px solid rgba(148,163,184,.3);border-radius:19px;background:linear-gradient(145deg,#f8fbff,#e5edf8);box-shadow:12px 16px 28px rgba(15,23,42,.24),-5px -5px 14px rgba(255,255,255,.95);z-index:30}
+      .post-options-menu button{width:100%;min-height:45px;padding:10px 13px;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid rgba(148,163,184,.32);border-radius:13px;background:linear-gradient(145deg,#fff,#e8eef7);color:#1e293b;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:4px 5px 9px rgba(15,23,42,.13),-2px -2px 6px rgba(255,255,255,.95);transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+      .post-options-menu button svg{flex:0 0 18px;color:#2563eb;filter:drop-shadow(1px 2px 1px rgba(37,99,235,.18))}
+      .post-options-menu button:hover{transform:translateY(-2px);filter:brightness(1.02);box-shadow:6px 8px 13px rgba(15,23,42,.17),-2px -2px 7px rgba(255,255,255,.95)}
+      .post-options-menu button:active{transform:translateY(1px);box-shadow:inset 3px 3px 6px rgba(15,23,42,.14),inset -2px -2px 5px rgba(255,255,255,.9)}
+      .post-options-menu button.danger{color:#b91c1c;background:linear-gradient(145deg,#fff7f7,#fee2e2);border-color:rgba(220,38,38,.2)}
+      .post-options-menu button.danger svg{color:#dc2626}
+      @media(max-width:520px){.post-options-menu{width:min(255px,84vw);right:-4px;padding:9px;gap:7px}.post-options-menu button{min-height:43px;font-size:13px}}
     `}</style>
 
     <header className="topbar">
