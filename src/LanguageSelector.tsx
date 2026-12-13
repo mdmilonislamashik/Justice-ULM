@@ -50,6 +50,53 @@ function writeTranslateCookie(language: string) {
   document.cookie = "googtrans=/bn/" + language + "; path=/; max-age=31536000; SameSite=Lax";
 }
 
+function suppressGoogleTranslatePopups() {
+  const styleId = "justice-hide-google-translate-popups";
+  if (!document.getElementById(styleId)) {
+    const style = document.createElement("style");
+    style.id = styleId;
+    style.textContent = `
+      #goog-gt-tt,
+      .goog-te-balloon-frame,
+      iframe.goog-te-balloon-frame,
+      .goog-te-menu-frame,
+      iframe.goog-te-menu-frame,
+      .goog-te-ftab,
+      .goog-te-banner-frame,
+      iframe[class*="goog-te"],
+      [id^="goog-gt-"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+      html, body { top: 0 !important; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  const removePopups = () => {
+    document.querySelectorAll(
+      "#goog-gt-tt, .goog-te-balloon-frame, iframe.goog-te-balloon-frame, " +
+      ".goog-te-menu-frame, iframe.goog-te-menu-frame, .goog-te-ftab, " +
+      ".goog-te-banner-frame, iframe[class*='goog-te'], [id^='goog-gt-']"
+    ).forEach(element => {
+      if (element.id !== "google_translate_element" && !element.closest("#google_translate_element")) {
+        element.remove();
+      }
+    });
+  };
+
+  removePopups();
+  if (!document.documentElement.dataset.justiceTranslatePopupGuard) {
+    document.documentElement.dataset.justiceTranslatePopupGuard = "true";
+    const observer = new MutationObserver(removePopups);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
+}
+
 function mountGoogleTranslate() {
   if (!window.google?.translate?.TranslateElement) return;
   const target = document.getElementById("google_translate_element");
@@ -77,6 +124,7 @@ export default function LanguageSelector({ mode = "control" }: { mode?: "engine"
     localStorage.setItem(LANGUAGE_STORAGE_KEY, initial);
     localStorage.setItem("justice-ulm-language", initial === "en" ? "en" : "bn");
     document.documentElement.lang = initial;
+    suppressGoogleTranslatePopups();
 
     // The saved preference is authoritative. An old Google cookie must not
     // silently force English when the user has not selected English.
