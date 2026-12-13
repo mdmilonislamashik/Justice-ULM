@@ -7,6 +7,7 @@ on:
     paths:
       - 'capacitor.config.ts'
       - '.github/workflows/android-apk.yml'
+      - 'assets/justice-ulm-icon.png.base64'
       - 'package.json'
       - 'src/**'
       - 'index.html'
@@ -32,11 +33,18 @@ jobs:
       - name: Build web app
         run: npm run build
 
-      - name: Install Capacitor
-        run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+      - name: Install Capacitor and icon generator
+        run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/assets
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Generate ULM Justice launcher icons
+        run: |
+          mkdir -p assets
+          base64 --decode assets/justice-ulm-icon.png.base64 > assets/icon.png
+          file assets/icon.png
+          npx capacitor-assets generate --android
 
       - name: Sync Android project
         run: npx cap sync android
