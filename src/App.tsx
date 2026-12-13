@@ -173,33 +173,46 @@ export default function App() {
   }
   const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'ভাষা', detail: 'বাংলা ও English' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
   async function runGlobalSearch(value = globalSearchQuery) {
-    const term = value.trim().replace(/[,%()]/g, ' ').replace(/\s+/g, ' ').slice(0, 100)
-    if (!term) { setGlobalSearchResults([]); setGlobalSearchError('সার্চ করার জন্য কিছু লিখুন।'); return }
+    const tokens = [...new Set(value.toLocaleLowerCase().trim().split(/\\s+/).map(x=>x.replace(/[^\\p{L}\\p{N}_-]/gu,'')).filter(x=>x.length>=2))].slice(0,8)
+    if (!tokens.length) { setGlobalSearchResults([]); setGlobalSearchError('কমপক্ষে ২টি অক্ষর লিখুন।'); return }
     if (!supabase || !session) { setGlobalSearchError('সার্চ করতে লগইন করুন।'); return }
     setGlobalSearchLoading(true); setGlobalSearchError('')
-    const pattern = '%' + term + '%'
+    const filter = (fields:string[]) => tokens.flatMap(token=>fields.map(field=>field+'.ilike.%'+token+'%')).join(',')
+    const matches = (value:string) => tokens.filter(token=>value.toLocaleLowerCase().includes(token)).length
     try {
       const [postRes, profileRes, productRes, groupRes, commentRes] = await Promise.all([
-        supabase.from('posts').select('id,user_id,content,media_url,visibility,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)').ilike('content', pattern).order('created_at', { ascending: false }).limit(1000),
-        supabase.from('profiles').select('id,display_name,username,avatar_url,bio').or('display_name.ilike.' + pattern + ',username.ilike.' + pattern + ',bio.ilike.' + pattern).limit(30),
-        supabase.from('marketplace_products').select('id,title,description,category,location,price,status').or('title.ilike.' + pattern + ',description.ilike.' + pattern + ',category.ilike.' + pattern + ',location.ilike.' + pattern).eq('status', 'active').limit(30),
-        supabase.from('community_groups').select('id,title,description,privacy').or('title.ilike.' + pattern + ',description.ilike.' + pattern).limit(1000),
-        supabase.from('comments').select('id,post_id,body,created_at').ilike('body', pattern).order('created_at', { ascending: false }).limit(30)
+        supabase.from('posts').select('id,user_id,content,media_url,visibility,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)').or(filter(['content'])).order('created_at', { ascending: false }).limit(100),
+        supabase.from('profiles').select('id,display_name,username,avatar_url,bio').or(filter(['display_name','username','bio'])).limit(100),
+        supabase.from('marketplace_products').select('id,title,description,category,location,price,status').or(filter(['title','description','category','location'])).eq('status', 'active').limit(100),
+        supabase.from('community_groups').select('id,title,description,privacy').or(filter(['title','description'])).limit(100),
+        supabase.from('comments').select('id,post_id,body,created_at').or(filter(['body'])).order('created_at', { ascending: false }).limit(100)
       ])
       const results:any[] = []
-      for (const p of postRes.data || []) results.push({ kind:'post', id:p.id, title:(p.content || 'মিডিয়া পোস্ট').slice(0,110), detail:'পোস্ট · '+new Date(p.created_at).toLocaleDateString('bn-BD'), post:p })
-      for (const p of profileRes.data || []) results.push({ kind:'profile', id:p.id, title:p.display_name || p.username || 'ব্যবহারকারী', detail:'@'+(p.username || 'user')+' · ব্যবহারকারী', profile:p })
-      for (const p of productRes.data || []) results.push({ kind:'product', id:p.id, title:p.title, detail:'Marketplace · '+p.category+' · ৳'+Number(p.price || 0).toLocaleString('en-BD'), product:p })
-      for (const g of groupRes.data || []) results.push({ kind:'group', id:g.id, title:g.title, detail:'গ্রুপ · '+(g.description || 'কমিউনিটি'), group:g })
-      for (const c of commentRes.data || []) results.push({ kind:'comment', id:c.id, title:(c.body || '').slice(0,100), detail:'মন্তব্য · পোস্টে যেতে চাপ দিন', postId:c.post_id })
-      for (const x of searchableSettings.filter(x => (x.label+' '+x.detail).toLocaleLowerCase().includes(term.toLocaleLowerCase()))) results.push({ kind:'setting', id:x.label, title:x.label, detail:x.detail })
+      for (const p of postRes.data || []) results.push({ kind:'post', id:p.id, title:(p.content || 'মিডিয়া পোস্ট').slice(0,110), detail:'পোস্ট · '+new Date(p.created_at).toLocaleDateString('bn-BD'), post:p, score:matches(p.content || '') })
+      for (const p of profileRes.data || []) results.push({ kind:'profile', id:p.id, title:p.display_name || p.username || 'ব্যবহারকারী', detail:'@'+(p.username || 'user')+' · ব্যবহারকারী', profile:p, score:matches([p.display_name,p.username,p.bio].filter(Boolean).join(' ')) })
+      for (const p of productRes.data || []) results.push({ kind:'product', id:p.id, title:p.title, detail:'Marketplace · '+p.category+' · ৳'+Number(p.price || 0).toLocaleString('en-BD'), product:p, score:matches([p.title,p.description,p.category,p.location].filter(Boolean).join(' ')) })
+      for (const g of groupRes.data || []) results.push({ kind:'group', id:g.id, title:g.title, detail:'গ্রুপ · '+(g.description || 'কমিউনিটি'), group:g, score:matches([g.title,g.description].filter(Boolean).join(' ')) })
+      for (const c of commentRes.data || []) results.push({ kind:'comment', id:c.id, title:(c.body || '').slice(0,100), detail:'মন্তব্য · পোস্টে যেতে চাপ দিন', postId:c.post_id, score:matches(c.body || '') })
+      for (const x of searchableSettings) {
+        const score=matches(x.label+' '+x.detail)
+        if(score) results.push({ kind:'setting', id:x.label, title:x.label, detail:x.detail, score })
+      }
+      results.sort((a,b)=>b.score-a.score)
       setGlobalSearchResults(results)
-      if (!results.length) setGlobalSearchError('কোনো ফলাফল পাওয়া যায়নি। অন্য শব্দ দিয়ে চেষ্টা করুন।')
+      if (!results.length) setGlobalSearchError('কোনো মিল পাওয়া যায়নি। অন্য বানান বা শব্দ দিয়ে চেষ্টা করুন।')
       const firstError = [postRes.error, profileRes.error, productRes.error, groupRes.error, commentRes.error].find(Boolean)
       if (firstError && !results.length) setGlobalSearchError('কিছু তথ্য সার্চ করা যায়নি: '+firstError.message)
     } catch (error:any) { setGlobalSearchError(error?.message || 'সার্চ সম্পন্ন করা যায়নি।') }
     finally { setGlobalSearchLoading(false) }
   }
+
+  useEffect(() => {
+    if (!showGlobalSearch) return
+    const query=globalSearchQuery.trim()
+    if(query.replace(/\\s/g,'').length<2) { setGlobalSearchResults([]); setGlobalSearchError('২টি অক্ষর লিখলেই সাজেশন আসবে।'); return }
+    const timer=window.setTimeout(()=>{ runGlobalSearch(query) },350)
+    return ()=>window.clearTimeout(timer)
+  }, [globalSearchQuery,showGlobalSearch,session])
   function openGlobalSearchResult(item:any) {
     setShowGlobalSearch(false)
     if (item.kind === 'profile') { openUserProfile(item.id); return }
@@ -850,7 +863,7 @@ export default function App() {
     {(initialLoading || busy || routeLoading) && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>{initialLoading ? 'Justice ULM প্রস্তুত হচ্ছে…' : routeLoading ? 'পেজ খোলা হচ্ছে…' : 'অনুগ্রহ করে অপেক্ষা করুন…'}</b><small>JUSTICE ULM</small></div></div>}
     {showGlobalSearch && <div className="modal-backdrop global-search-backdrop" onClick={()=>setShowGlobalSearch(false)}><section role="dialog" aria-modal="true" aria-label="Global Search" onClick={e=>e.stopPropagation()} style={{width:"min(680px,94vw)",maxHeight:"86vh",overflow:"hidden",display:"flex",flexDirection:"column",background:"var(--surface,#fff)",color:"var(--text,#172033)",borderRadius:20,border:"1px solid var(--border,#e5e7eb)",boxShadow:"0 24px 80px rgba(0,0,0,.28)"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 20px",borderBottom:"1px solid var(--border,#e5e7eb)"}}><div><small style={{letterSpacing:1,color:"var(--muted,#667085)"}}>JUSTICE ULM</small><h2 style={{margin:"4px 0 0",fontSize:21}}>সবকিছু সার্চ করুন</h2></div><button type="button" className="close-btn" onClick={()=>setShowGlobalSearch(false)} aria-label="বন্ধ করুন"><X size={20}/></button></header>
-      <form onSubmit={e=>{e.preventDefault();runGlobalSearch()}} style={{display:"flex",gap:8,padding:16,borderBottom:"1px solid var(--border,#e5e7eb)"}}><div style={{display:"flex",alignItems:"center",gap:9,flex:1,minWidth:0,padding:"0 12px",border:"1px solid var(--border,#d0d5dd)",borderRadius:12}}><Search size={18}/><input autoFocus value={globalSearchQuery} onChange={e=>setGlobalSearchQuery(e.target.value)} placeholder="পোস্ট, ব্যক্তি, পণ্য, গ্রুপ, সেটিংস খুঁজুন…" style={{width:"100%",border:0,outline:0,padding:"13px 0",background:"transparent",color:"inherit"}}/></div><button className="primary" disabled={globalSearchLoading} type="submit">{globalSearchLoading?"খুঁজছে…":"সার্চ"}</button></form>
+      <form onSubmit={e=>{e.preventDefault();runGlobalSearch()}} style={{display:"flex",gap:8,padding:16,borderBottom:"1px solid var(--border,#e5e7eb)"}}><div style={{display:"flex",alignItems:"center",gap:9,flex:1,minWidth:0,padding:"0 12px",border:"1px solid var(--border,#d0d5dd)",borderRadius:12}}><Search size={18}/><input autoFocus value={globalSearchQuery} onChange={e=>setGlobalSearchQuery(e.target.value)} placeholder="২টি অক্ষর লিখুন: নাম, পোস্ট, পণ্য, গ্রুপ…" style={{width:"100%",border:0,outline:0,padding:"13px 0",background:"transparent",color:"inherit"}}/></div><button className="primary" disabled={globalSearchLoading} type="submit">{globalSearchLoading?"খুঁজছে…":"সার্চ"}</button></form>
       <div style={{overflowY:"auto",padding:"8px 14px 16px"}}>{globalSearchLoading && <p style={{padding:12}}>সার্চ করা হচ্ছে…</p>}{!globalSearchLoading && globalSearchError && <p role="status" style={{padding:12,color:"var(--muted,#667085)"}}>{globalSearchError}</p>}{globalSearchResults.map((item:any)=><button type="button" key={item.kind+"-"+item.id} onClick={()=>openGlobalSearchResult(item)} style={{display:"flex",alignItems:"flex-start",gap:12,width:"100%",textAlign:"left",padding:"13px 10px",border:0,borderBottom:"1px solid var(--border,#edf0f3)",background:"transparent",color:"inherit",cursor:"pointer",borderRadius:10}}><span style={{width:36,height:36,flex:"0 0 36px",display:"grid",placeItems:"center",borderRadius:11,background:"var(--soft,#f2f4f7)",fontSize:17}}>{item.kind==="post"?"▤":item.kind==="profile"?"♙":item.kind==="product"?"▣":item.kind==="group"?"♧":item.kind==="comment"?"☷":"⚙"}</span><span style={{minWidth:0,display:"grid",gap:4}}><b style={{fontSize:14,overflowWrap:"anywhere"}}>{item.title}</b><small style={{color:"var(--muted,#667085)",lineHeight:1.45}}>{item.detail}</small></span></button>)}{!globalSearchLoading && globalSearchResults.length>0 && <small style={{display:"block",padding:"12px 8px",color:"var(--muted,#667085)"}}>ফলাফলগুলো আপনার অ্যাকাউন্টের অনুমতি ও গোপনীয়তা নীতির মধ্যে থাকা তথ্য থেকে দেখানো হয়েছে।</small>}</div>
     </section></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
