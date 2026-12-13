@@ -22,6 +22,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   const [selfie,setSelfie]=useState<File|null>(null)
   const [status,setStatus]=useState<Submission|null>(null)
   const [isAdmin,setIsAdmin]=useState(false)
+  const [adminView,setAdminView]=useState(true)
   const [rows,setRows]=useState<Submission[]>([])
   const [urls,setUrls]=useState<Record<string,string>>({})
   const [loading,setLoading]=useState(true)
@@ -133,11 +134,12 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   }
 
   if(loading)return <section className="kyc-shell"><div className="kyc-card">KYC তথ্য লোড হচ্ছে…</div></section>
-  if(isAdmin)return <section className="kyc-shell"><div className="kyc-card kyc-admin">
+  if(isAdmin && adminView)return <section className="kyc-shell"><div className="kyc-card kyc-admin">
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>পরিচয় যাচাই অ্যাডমিন</span></div></div>
     <h1>ম্যানুয়াল KYC পর্যালোচনা</h1>
     <p>ব্যবহারকারীর NID-এর দুই পাশ ও সেলফি মিলিয়ে যাচাই করুন। প্রমাণ ছাড়া অনুমোদন দেবেন না।</p>
-    <button className="kyc-primary" onClick={onVerified}>অ্যাডমিন হিসেবে প্ল্যাটফর্মে প্রবেশ করুন</button>
+    <button className="kyc-primary" onClick={()=>setAdminView(false)}>নিজের KYC আবেদন / সেলফি ক্যাপচার খুলুন</button>
+    <button className="kyc-logout" onClick={onVerified}>অ্যাডমিন হিসেবে প্ল্যাটফর্মে প্রবেশ করুন</button>
     {rows.length===0?<p>এখনো কোনো আবেদন জমা পড়েনি।</p>:rows.map(row=><article className="kyc-review-row" key={row.id}>
       <div className="kyc-review-head"><b>{row.user_id}</b><span className={'kyc-status '+row.status}>{row.status==='pending_review'?'পর্যালোচনাধীন':row.status==='approved'?'অনুমোদিত':'বাতিল'}</span></div>
       <small>জমা: {new Date(row.submitted_at).toLocaleString('bn-BD')}</small>
@@ -163,7 +165,8 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>নিরাপদ অ্যাকাউন্ট যাচাই</span></div></div>
     <h1>পরিচয় যাচাই (KYC)</h1>
     <p>Justice ULM-এর পোস্ট, মেসেজ ও Marketplace ব্যবহারের আগে পরিচয় যাচাই সম্পন্ন করতে হবে। আপনার নথি ব্যক্তিগত স্টোরেজে রাখা হবে এবং শুধু অনুমোদিত যাচাইকারী দেখতে পারবেন।</p>
-    {status?.status==='approved'?<div className="kyc-success"><CheckCircle2/> আপনার পরিচয় যাচাই সম্পন্ন হয়েছে। <button onClick={onVerified}>প্ল্যাটফর্মে প্রবেশ করুন</button></div>:status?.status==='pending_review'?<div className="kyc-pending"><RefreshCw/> আপনার আবেদন পর্যালোচনাধীন। অ্যাডমিন অনুমোদন না দেওয়া পর্যন্ত সামাজিক ফিচার বন্ধ থাকবে।</div>:<form onSubmit={submit} className="kyc-form">
+    {isAdmin&&<button type="button" className="kyc-logout" onClick={()=>setAdminView(true)}>অ্যাডমিন পর্যালোচনায় ফিরে যান</button>}
+    {!isAdmin&&status?.status==='approved'?<div className="kyc-success"><CheckCircle2/> আপনার পরিচয় যাচাই সম্পন্ন হয়েছে। <button onClick={onVerified}>প্ল্যাটফর্মে প্রবেশ করুন</button></div>:!isAdmin&&status?.status==='pending_review'?<div className="kyc-pending"><RefreshCw/> আপনার আবেদন পর্যালোচনাধীন। অ্যাডমিন অনুমোদন না দেওয়া পর্যন্ত সামাজিক ফিচার বন্ধ থাকবে।</div>:<form onSubmit={submit} className="kyc-form">
       {status?.status==='rejected'&&<div className="kyc-rejected"><b>আগের আবেদনটি অনুমোদিত হয়নি।</b><span>{status.review_note||'সঠিক ও স্পষ্ট ছবি দিয়ে আবার আবেদন করুন।'}</span></div>}
       <label>NID কার্ডের সামনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setFront(e.target.files?.[0]||null)}/><small>{front?.name||'পরিষ্কার ছবি, সর্বোচ্চ ৫ MB'}</small></label>
       <label>NID কার্ডের পেছনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setBack(e.target.files?.[0]||null)}/><small>{back?.name||'সব লেখা যেন স্পষ্ট দেখা যায়'}</small></label>
