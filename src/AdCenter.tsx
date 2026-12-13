@@ -55,7 +55,20 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
     setLoading(false)
   }
 
-  useEffect(() => { loadCampaigns() }, [userId])
+  useEffect(() => {
+    loadCampaigns()
+    const raw = sessionStorage.getItem('justice-ulm-ad-prefill')
+    if (raw) {
+      try {
+        const draft = JSON.parse(raw) as { title?: string; description?: string; creative_url?: string }
+        setTitle(draft.title || '')
+        setDescription(draft.description || '')
+        setCreativeUrl(draft.creative_url || '')
+        setShowForm(true)
+      } catch { /* ignore invalid one-time draft */ }
+      sessionStorage.removeItem('justice-ulm-ad-prefill')
+    }
+  }, [userId])
 
   async function submitCampaign(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
