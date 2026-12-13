@@ -6,7 +6,7 @@ import SocialHub from './SocialHub'
 import Marketplace from './Marketplace'
 import CreatorDashboard from './CreatorDashboard'
 import AdCenter from './AdCenter'
-import AdApprovalDashboard from './AdApprovalDashboard'
+import AdApprovalDashboard from './AdApprovalDashboard'\nimport KYCVerification from './KYCVerification'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -25,7 +25,7 @@ const reverseTranslations: Record<string, string> = Object.fromEntries(Object.en
 function translate(value: string, language: 'bn'|'en') { return language === 'en' ? (translations[value] || value) : (reverseTranslations[value] || value) }
 
 export default function App() {
-  const [session, setSession] = useState<any>(null)
+  const [session, setSession] = useState<any>(null)\n  const [kycStatus, setKycStatus] = useState<string | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
   const [content, setContent] = useState('')
   const [lawSearch, setLawSearch] = useState('')
@@ -142,8 +142,20 @@ export default function App() {
         setNotice('লগইন সফল হয়েছে। স্বাগতম!')
       }
     })
-    return () => listener.subscription.unsubscribe()
+    if (session && kycStatus !== 'approved') {
+    return <div className="app-shell"><KYCVerification userId={session.user.id} onVerified={() => setKycStatus('approved')} onLogout={() => supabase?.auth.signOut()} /></div>
+  }
+
+  return () => listener.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!session || !supabase) { setKycStatus(null); return }
+    setKycStatus('loading')
+    supabase.from('kyc_submissions').select('status').eq('user_id', session.user.id).maybeSingle().then(({ data, error }) => {
+      setKycStatus(error ? 'unverified' : (data?.status || 'unverified'))
+    })
+  }, [session?.user?.id])
 
   async function loadPosts() {
     if (!supabase) return
