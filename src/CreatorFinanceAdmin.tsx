@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
-type Finance = { batches:any[]; withdrawals:any[]; total_creator_earnings:number; total_paid:number };
-const box:React.CSSProperties={border:"1px solid var(--border,#e5e7eb)",borderRadius:12,padding:13,background:"var(--surface,#fff)"};
-const input:React.CSSProperties={width:"100%",padding:10,border:"1px solid var(--border,#d0d5dd)",borderRadius:8,background:"var(--surface,#fff)",color:"inherit",font:"inherit"};
-const btn:React.CSSProperties={border:0,borderRadius:8,padding:"8px 11px",background:"var(--accent,#1d4ed8)",color:"#fff",fontWeight:700,cursor:"pointer"};
+type Finance = { batches:any[]; applications:any[]; withdrawals:any[]; total_creator_earnings:number; total_paid:number; total_platform_revenue:number };
+const box:CSSProperties={border:"1px solid var(--border,#e5e7eb)",borderRadius:12,padding:13,background:"var(--surface,#fff)"};
+const input:CSSProperties={width:"100%",padding:10,border:"1px solid var(--border,#d0d5dd)",borderRadius:8,background:"var(--surface,#fff)",color:"inherit",font:"inherit"};
+const btn:CSSProperties={border:0,borderRadius:8,padding:"8px 11px",background:"var(--accent,#1d4ed8)",color:"#fff",fontWeight:700,cursor:"pointer"};
 const money=(n:number)=>"৳"+Number(n||0).toLocaleString("bn-BD",{minimumFractionDigits:2,maximumFractionDigits:2});
 const status=(s:string)=>({pending_review:"পর্যালোচনাধীন",approved:"অনুমোদিত",paid:"পরিশোধিত",rejected:"বাতিল"} as Record<string,string>)[s]||s;
 
 export default function CreatorFinanceAdmin({onNotice}:{onNotice:(s:string)=>void}) {
- const [data,setData]=useState<Finance>({batches:[],withdrawals:[],total_creator_earnings:0,total_paid:0});
+ const [data,setData]=useState<Finance>({batches:[],applications:[],withdrawals:[],total_creator_earnings:0,total_paid:0,total_platform_revenue:0});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [gross,setGross]=useState(""),[share,setShare]=useState("70"),[start,setStart]=useState(""),[end,setEnd]=useState(""),[reference,setReference]=useState(""),[note,setNote]=useState("");
  const load=useCallback(async()=>{
@@ -32,9 +33,10 @@ export default function CreatorFinanceAdmin({onNotice}:{onNotice:(s:string)=>voi
  return <section style={{display:"grid",gap:12}}>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:9}}>
    <article style={box}><small>ক্রিয়েটরদের মোট ক্রেডিট</small><h2 style={{margin:"5px 0"}}>{money(data.total_creator_earnings)}</h2></article>
-   <article style={box}><small>মোট পরিশোধ</small><h2 style={{margin:"5px 0"}}>{money(data.total_paid)}</h2></article>
+   <article style={box}><small>মোট পরিশোধ</small><h2 style={{margin:"5px 0"}}>{money(data.total_paid)}</h2></article><article style={box}><small>Justice ULM-এর বিজ্ঞাপন আয়</small><h2 style={{margin:"5px 0"}}>{money(data.total_platform_revenue)}</h2></article>
    <article style={box}><small>অপেক্ষমাণ উত্তোলন</small><h2 style={{margin:"5px 0"}}>{data.withdrawals.filter(w=>w.status==="pending_review").length}</h2></article>
   </div>
+  <section style={box}><h3 style={{marginTop:0}}>ক্রিয়েটর মনিটাইজেশন আবেদন</h3>{data.applications.length?data.applications.map(a=><article key={a.id} style={{padding:"10px 0",borderBottom:"1px solid var(--border,#e5e7eb)"}}><b>{a.creator?.display_name||a.creator?.username||a.user_id}</b><div style={{fontSize:12,color:"var(--muted,#667085)"}}>ফলোয়ার: {a.follower_count_at_apply} · ওয়াচ টাইম: {a.watch_hours_30d_at_apply} ঘণ্টা · {status(a.status)}</div><small>{new Date(a.submitted_at).toLocaleString("bn-BD")}</small>{a.review_note&&<p>{a.review_note}</p>}{["pending_review","rejected"].includes(a.status)&&<div style={{display:"flex",gap:7,marginTop:8,flexWrap:"wrap"}}><button style={btn} disabled={busy} onClick={()=>void act({action:"admin_review_monetization",application_id:a.id,decision:"approved"})}>অনুমোদন</button><button style={{...btn,background:"#b42318"}} disabled={busy} onClick={()=>{const note=window.prompt("বাতিলের কারণ লিখুন:")||"";if(note)void act({action:"admin_review_monetization",application_id:a.id,decision:"rejected",note})}}>বাতিল</button></div>}</article>):<p>এখনো কোনো মনিটাইজেশন আবেদন নেই।</p>}</section>
   <form style={{...box,display:"grid",gap:9}} onSubmit={e=>{e.preventDefault();void act({action:"admin_distribute_revenue",gross_amount:Number(gross),creator_share_pct:Number(share),period_start:start,period_end:end,reference,note})}}>
    <h3 style={{margin:0}}>যাচাইকৃত বিজ্ঞাপন আয় বণ্টন</h3>
    <p style={{fontSize:12,color:"var(--muted,#667085)",margin:0}}>বিজ্ঞাপন নেটওয়ার্ক/স্পনসর থেকে বাস্তবে পাওয়া অর্থই লিখুন। অনুমোদিত ক্রিয়েটরদের নির্বাচিত সময়ের বৈধ ওয়াচ-টাইম অনুপাতে ক্রিয়েটর অংশ ভাগ হবে। অবশিষ্ট অংশ Justice ULM-এর প্ল্যাটফর্ম আয়।</p>
