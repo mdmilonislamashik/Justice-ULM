@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import type { SyntheticEvent } from 'react'
 import { supabase } from './lib/supabase'
 
 export default function TrackedVideo({ postId, userId, src, className }: { postId: string; userId: string; src: string; className?: string }) {
@@ -14,7 +15,7 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
     if (error) console.warn('Watch-time event was not recorded:', error.message)
   }
 
-  function handlePlay(event: React.SyntheticEvent<HTMLVideoElement>) {
+  function handlePlay(event: SyntheticEvent<HTMLVideoElement>) {
     lastPosition.current = event.currentTarget.currentTime
     lastFlush.current = Date.now()
   }
