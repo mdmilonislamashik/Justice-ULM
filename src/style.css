@@ -725,3 +725,24 @@
 @keyframes publishSpin{to{transform:rotate(360deg)}}
 @media(max-width:650px){.composer-3d{grid-template-columns:36px minmax(0,1fr);gap:11px;padding:15px}.composer-profile{width:36px;height:36px;border-radius:12px}.composer-topline{display:block}.composer-status{margin-top:9px}.composer-topline h3{font-size:15px}.composer-toolbar{align-items:stretch}.composer-tool,.composer-field{flex:1 1 calc(50% - 6px);justify-content:space-between}.composer-field select{max-width:100px}.publish-3d{flex:1 1 100%;margin-left:0}.composer-footnote{line-height:1.5}}
 @media(prefers-reduced-motion:reduce){.composer-3d,.publish-3d,.publish-spinner{animation:none!important;transition:none!important}}
+
+
+/* Twenty-reaction picker */
+.post-reaction-area{position:relative;margin-top:8px}
+.post-reaction-summary{min-height:23px;display:flex;align-items:center;gap:3px;padding:0 2px 7px;color:#718096}
+.post-reaction-summary>span{font-size:16px;line-height:1}
+.post-reaction-summary small{margin-left:4px;font-size:10px;color:#8793a2}
+.post-reaction-area .post-actions{display:flex;align-items:center;gap:18px;padding-top:8px;border-top:1px solid #edf1f5}
+.post-reaction-area .post-actions button,.post-reaction-area .post-actions>span{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:5px 9px;border:0;border-radius:9px;background:transparent;color:#53657a;font-size:12px;font-weight:750;cursor:pointer}
+.post-reaction-area .post-actions button:hover{background:#f0f6f8;color:#176e79}
+.reaction-trigger>span{font-size:19px;line-height:1}
+.reaction-picker{position:absolute;z-index:12;left:0;bottom:calc(100% - 2px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:min(360px,100%);padding:10px;border:1px solid #e0e8ef;border-radius:16px;background:rgba(255,255,255,.98);box-shadow:0 14px 36px rgba(21,43,67,.17);backdrop-filter:blur(12px);animation:reactionPop .16s ease-out both}
+.reaction-option{min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;border:1px solid transparent;border-radius:10px;background:#f8fafc;color:#4b5c70;cursor:pointer;transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.reaction-option span{font-size:24px;line-height:1.15;transition:transform .15s ease}
+.reaction-option small{font-size:9px;white-space:nowrap}
+.reaction-option:hover{transform:translateY(-2px);background:#eef7f7;border-color:#c9e2df}
+.reaction-option:hover span{transform:scale(1.18)}
+.reaction-option.selected{background:#e8f5f3;border-color:#6eb4aa;box-shadow:inset 0 0 0 1px rgba(30,125,113,.12)}
+@keyframes reactionPop{from{opacity:0;transform:translateY(5px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:420px){.reaction-picker{grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.reaction-option{min-height:54px}.reaction-option span{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.reaction-picker,.reaction-option,.reaction-option span{animation:none!important;transition:none!important}}
