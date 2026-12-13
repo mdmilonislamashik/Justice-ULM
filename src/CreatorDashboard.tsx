@@ -24,7 +24,8 @@ export default function CreatorDashboard({userId,onClose,onNotice}:{userId:strin
   const [p,fr,fg,ms]=await Promise.all([
    supabase.from('posts').select('id,content,media_url,media_type,visibility,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(200),
    supabase.from('follows').select('follower_id').eq('following_id',userId),
-   supabase.from('follows').select('following_id').eq('follower_id',userId)
+   supabase.from('follows').select('following_id').eq('follower_id',userId),
+   supabase.rpc('get_creator_monetization_status')
   ])
   if(p.error)onNotice(p.error.message)
   const rows=(p.data||[]) as CreatorPost[];setPosts(rows)
