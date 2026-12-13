@@ -679,3 +679,49 @@
 @keyframes publishBreath{0%,100%{box-shadow:0 3px 0 #b7d3df,0 8px 16px rgba(21,94,117,.20),inset 0 1px 0 rgba(255,255,255,.35)}50%{box-shadow:0 3px 0 #b7d3df,0 10px 21px rgba(21,94,117,.31),inset 0 1px 0 rgba(255,255,255,.4)}}
 @media(max-width:650px){.composer-3d{gap:10px;padding:14px}.composer-toolbar{align-items:stretch}.attach-3d,.composer-select,.publish-3d{flex:1 1 calc(50% - 8px);min-width:0}.composer-select select{max-width:100px}.publish-3d{margin-left:0;flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.composer-3d,.composer-heading-icon,.publish-3d{animation:none!important;transition:none!important}}
+
+
+/* Justice ULM refined publishing studio */
+.composer-3d{display:grid;grid-template-columns:46px minmax(0,1fr);gap:16px;padding:22px 24px 18px;border:1px solid #e2e8f0;border-radius:20px;background:#fff;box-shadow:0 8px 30px rgba(15,35,65,.055);animation:studioIn .42s ease-out both;transition:border-color .2s ease,box-shadow .2s ease}
+.composer-3d:focus-within{transform:none;border-color:#b8c9df;box-shadow:0 12px 34px rgba(15,35,65,.09)}
+.composer-profile{width:46px;height:46px;overflow:hidden;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#12314e,#286b79);color:#fff;font-size:18px;font-weight:800;box-shadow:0 5px 12px rgba(18,49,78,.17)}
+.composer-profile img{width:100%;height:100%;object-fit:cover}
+.composer-body{min-width:0;display:flex;flex-direction:column;gap:14px}
+.composer-topline{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.composer-kicker{font-size:9px;letter-spacing:1.7px;font-weight:850;color:#0e827e}
+.composer-topline h3{margin:4px 0 3px;color:#142b43;font-size:17px;line-height:1.35;font-weight:800}
+.composer-topline p{margin:0;color:#7b8797;font-size:12px;line-height:1.5}
+.composer-status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 9px;border:1px solid #e1eee9;border-radius:20px;background:#f5faf8;color:#477264;font-size:10px;font-weight:700}
+.composer-status i{width:6px;height:6px;border-radius:50%;background:#28a17b;box-shadow:0 0 0 3px rgba(40,161,123,.12)}
+.composer-3d .composer-textarea{width:100%;min-height:112px;resize:vertical;padding:15px 16px;border:1px solid #e6ebf1;border-radius:13px;background:#fbfcfe;color:#203247;font:inherit;font-size:14px;line-height:1.7;box-shadow:none;transition:border-color .2s ease,background .2s ease,box-shadow .2s ease}
+.composer-3d .composer-textarea::placeholder{color:#a1aab6}
+.composer-3d .composer-textarea:focus{outline:none;border-color:#80b5b3;background:#fff;box-shadow:0 0 0 4px rgba(15,130,126,.08)}
+.composer-divider{height:1px;background:#edf0f4}
+.composer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:9px;border:0;padding:0}
+.composer-tool,.composer-field{min-height:40px;display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid #e2e8ef;border-radius:10px;background:#fff;color:#526479;font-size:11px;font-weight:750;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.composer-tool{cursor:pointer}
+.composer-tool:hover{background:#f5fafb;border-color:#b9d5d2;transform:translateY(-1px)}
+.composer-field{gap:7px;background:#f8fafc}
+.composer-field>span{color:#8995a4;font-size:10px;font-weight:700}
+.composer-field select{max-width:118px;border:0;outline:0;background:transparent;color:#263b52;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.publish-3d{margin-left:auto;min-width:142px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border:1px solid #0f6e6a;border-bottom:2px solid #0a5552;border-radius:11px;background:linear-gradient(135deg,#137f79,#145e70);color:#fff;font-size:12px;font-weight:800;box-shadow:0 5px 12px rgba(19,127,121,.17);animation:none;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+.publish-3d:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 8px 18px rgba(19,127,121,.24)}
+.publish-3d:active:not(:disabled){transform:translateY(1px);box-shadow:0 2px 5px rgba(19,127,121,.16)}
+.publish-3d:disabled{opacity:.48;cursor:not-allowed}
+.composer-footnote{color:#a0a9b5;font-size:10px;letter-spacing:.1px}
+.selected-file-card{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid #dce9e8;border-radius:12px;background:#f7fbfa;color:#226c69}
+.selected-file-card>span{min-width:0;flex:1;display:grid;gap:3px}
+.selected-file-card b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#30465b;font-size:12px}
+.selected-file-card small{color:#83919e;font-size:10px}
+.selected-file-card button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:#eaf2f1;color:#607b7a;cursor:pointer}
+.publish-spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:publishSpin .7s linear infinite}
+.post-file-card{display:flex;align-items:center;gap:12px;margin:12px 0;padding:14px;border:1px solid #e0e8ef;border-radius:13px;background:linear-gradient(120deg,#fbfdff,#f5f8fc);color:#38536e;text-decoration:none;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.post-file-card:hover{transform:translateY(-1px);border-color:#a9c4d5;box-shadow:0 7px 18px rgba(28,58,84,.08)}
+.post-file-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:11px;background:#e8f0f8;color:#3d6c91}
+.post-file-meta{min-width:0;flex:1;display:grid;gap:4px}
+.post-file-meta b{overflow-wrap:anywhere;color:#263e56;font-size:12px}
+.post-file-meta small{color:#8290a0;font-size:10px}
+@keyframes studioIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes publishSpin{to{transform:rotate(360deg)}}
+@media(max-width:650px){.composer-3d{grid-template-columns:36px minmax(0,1fr);gap:11px;padding:15px}.composer-profile{width:36px;height:36px;border-radius:12px}.composer-topline{display:block}.composer-status{margin-top:9px}.composer-topline h3{font-size:15px}.composer-toolbar{align-items:stretch}.composer-tool,.composer-field{flex:1 1 calc(50% - 6px);justify-content:space-between}.composer-field select{max-width:100px}.publish-3d{flex:1 1 100%;margin-left:0}.composer-footnote{line-height:1.5}}
+@media(prefers-reduced-motion:reduce){.composer-3d,.publish-3d,.publish-spinner{animation:none!important;transition:none!important}}
