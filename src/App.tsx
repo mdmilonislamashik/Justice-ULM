@@ -272,26 +272,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    document.documentElement.lang = preferredLanguage
-    const root = document.querySelector('.app-shell')
-    if (!root) return
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    let node: Node | null
-    while ((node = walker.nextNode())) {
-      if (node.parentElement?.closest('.post-content, .comment-body p, .composer textarea, .comment-form input')) continue
-      const raw = node.nodeValue || ''
-      const trimmed = raw.trim()
-      if (!trimmed) continue
-      const translated = translate(trimmed, preferredLanguage)
-      if (translated !== trimmed) node.nodeValue = raw.replace(trimmed, translated)
-    }
-    root.querySelectorAll<HTMLElement>('input[placeholder], textarea[placeholder], [aria-label], [title], img[alt]').forEach(el => {
-      for (const attr of ['placeholder', 'aria-label', 'title', 'alt']) {
-        const value = el.getAttribute(attr)
-        if (value) { const next = translate(value, preferredLanguage); if (next !== value) el.setAttribute(attr, next) }
-      }
-    })
-  })
+    // Google Translate owns full-page translation. Avoid mutating React text
+    // nodes here, which caused translated text to flip back on re-render.
+    document.documentElement.lang = localStorage.getItem('justice-ulm-site-language') || preferredLanguage
+  }, [preferredLanguage])
 
   useEffect(() => {
     if (!supabase) { setAuthInitialized(true); setInitialLoading(false); return }
