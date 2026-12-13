@@ -44,13 +44,20 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
   function toggleAllVisibleKyc(){setSelectedKyc(old=>allVisibleKycSelected?old.filter(id=>!visibleKycIds.includes(id)):[...new Set([...old,...visibleKycIds])]);}
   async function bulkKyc(action:"approved"|"rejected"|"delete"){
     const ids=selectedKyc.filter(id=>data.verifications.some(v=>v.id===id));
-    if(!ids.length)return;
-    if(action==="delete"&&!permanentConfirm(`${ids.length}টি ফেস ভেরিফিকেশন আবেদন`))return;
-    if(action!=="delete"&&!window.confirm(`${ids.length}টি আবেদন ${action==="approved"?"Approve":"Reject"} করবেন?`))return;
-    await act({action:action==="delete"?"kyc_bulk_delete":"kyc_bulk_review",submissionIds:ids,decision:action==="delete"?undefined:action,note:""});
-    setSelectedKyc([]);
+    if(!ids.length||!supabase||busy)return;
+    if(action==="delete"&&!permanentConfirm(ids.length+"টি ফেস ভেরিফিকেশন আবেদন"))return;
+    if(action!=="delete"&&!window.confirm(ids.length+"টি আবেদন "+(action==="approved"?"Approve":"Reject")+" করবেন?"))return;
+    setBusy(true);setMessage("");
+    let succeeded=0;let failed=0;
+    for(const id of ids){
+      const payload=action==="delete"?{action:"kyc_delete",submissionId:id}:{action:"kyc_review",submissionId:id,decision:action,note:notes[id]??data.verifications.find(v=>v.id===id)?.review_note??""};
+      const {data:result,error}=await supabase.functions.invoke("admin-control",{body:payload});
+      if(error||!result?.success)failed++;else succeeded++;
+    }
+    setBusy(false);setSelectedKyc([]);
+    const summary=succeeded+"টি সম্পন্ন হয়েছে"+(failed?", "+failed+"টি ব্যর্থ হয়েছে":"")+". ";
+    setMessage(summary);onNotice(summary);await load();
   }
-
   async function act(payload:Row){
     if(!supabase||busy)return;
     setBusy(true);setMessage("");
