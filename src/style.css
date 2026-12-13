@@ -465,3 +465,61 @@
 .feature-route-card small{display:block;color:#64748b;line-height:1.7}
 .feature-route-card>button{margin-top:22px;border:0;border-radius:13px;padding:12px 18px;background:linear-gradient(110deg,#0f766e,#2563eb);color:#fff;font:inherit;font-weight:750;cursor:pointer;box-shadow:0 8px 18px rgba(37,99,235,.2)}
 @media(max-width:520px){.feature-route-page{padding:14px}.feature-route-card{border-radius:20px;padding:28px 20px}}
+
+
+/* Raised 3D treatment for every account-menu option */
+.settings-menu-btn{
+  position:relative;
+  border:1px solid #cbd6e4;
+  border-bottom:3px solid #aebed1;
+  border-radius:13px;
+  background:linear-gradient(155deg,#ffffff 0%,#f2f6fb 100%);
+  box-shadow:0 3px 0 #d8e1ec,0 7px 13px rgba(28,48,78,.10),inset 0 1px 0 rgba(255,255,255,.95);
+  transform:translateY(0);
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.settings-menu-btn:hover{
+  background:linear-gradient(155deg,#ffffff 0%,#e8f0fb 100%);
+  border-color:#9eb3ce;
+  box-shadow:0 5px 0 #c5d3e4,0 11px 18px rgba(28,48,78,.16),inset 0 1px 0 #fff;
+  transform:translateY(-2px);
+}
+.settings-menu-btn:active{
+  transform:translateY(2px);
+  border-bottom-width:1px;
+  box-shadow:0 1px 0 #c5d3e4,0 2px 5px rgba(28,48,78,.12),inset 0 2px 5px rgba(28,48,78,.08);
+}
+.settings-menu-icon{
+  border:1px solid #d6e0ed;
+  background:linear-gradient(145deg,#fff,#e4ebf5);
+  box-shadow:0 2px 0 #cbd7e6,0 3px 6px rgba(28,48,78,.12),inset 0 1px 0 #fff;
+}
+.profile-settings-entry{width:100%;flex-direction:row;justify-content:flex-start;min-height:58px;padding:12px 16px;font-size:13px;font-weight:700}
+.account-logout-btn{
+  width:min(260px,100%);
+  min-height:54px;
+  margin:18px auto 4px;
+  flex-direction:row;
+  justify-content:center;
+  gap:11px;
+  padding:12px 22px;
+  border-color:#d7b6b6;
+  border-bottom-color:#b77e7e;
+  background:linear-gradient(145deg,#fffafa 0%,#fbe8e8 100%);
+  color:#9d3030;
+  font-size:14px;
+  font-weight:800;
+  box-shadow:0 3px 0 #e6caca,0 8px 15px rgba(120,35,35,.12),inset 0 1px 0 #fff;
+}
+.account-logout-btn .settings-menu-icon{
+  background:linear-gradient(145deg,#fff,#f6dddd);
+  border-color:#edcaca;
+  color:#a33333;
+  box-shadow:0 2px 0 #e2c0c0,0 3px 6px rgba(120,35,35,.12),inset 0 1px 0 #fff;
+}
+.account-logout-btn:hover{
+  background:linear-gradient(145deg,#fff7f7,#f5dada);
+  border-color:#ce9999;
+  box-shadow:0 5px 0 #e1bebe,0 11px 18px rgba(120,35,35,.17);
+}
+.account-logout-btn:active{box-shadow:0 1px 0 #e1bebe,0 2px 5px rgba(120,35,35,.12)}
