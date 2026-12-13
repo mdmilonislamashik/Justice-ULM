@@ -740,9 +740,10 @@ export default function App() {
       @media(max-width:520px){.post-options-menu{width:min(255px,84vw);right:-4px;padding:9px;gap:7px}.post-options-menu button{min-height:43px;font-size:13px}}
     `}</style>
 
+    <LanguageSelector/>
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
-      <div className="top-actions"><LanguageSelector/>{session ? <><button type="button" className="icon-btn" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/></button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
+      <div className="top-actions">{session ? <><button type="button" className="icon-btn" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/></button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
     </header>
     {session ? <main className="layout">
       <aside className="left-panel">
