@@ -523,3 +523,73 @@
   box-shadow:0 5px 0 #e1bebe,0 11px 18px rgba(120,35,35,.17);
 }
 .account-logout-btn:active{box-shadow:0 1px 0 #e1bebe,0 2px 5px rgba(120,35,35,.12)}
+
+
+/* Animated Justice ULM hero banner */
+.hero{position:relative;isolation:isolate}
+.hero>div:first-child{animation:justiceHeroEnter .9s cubic-bezier(.2,.75,.25,1) both}
+.hero .eyebrow{display:inline-block;animation:justiceKickerGlow 3.2s ease-in-out infinite}
+.hero h1{animation:justiceTitleFloat 4.8s ease-in-out infinite}
+.hero h1 em{display:inline-block;text-shadow:0 0 16px rgba(244,198,109,.22);animation:justiceAccentPulse 2.8s ease-in-out infinite}
+.hero p{animation:justiceCopyFloat 5.2s ease-in-out infinite}
+.hero-icon{animation:justiceScaleFloat 4s ease-in-out infinite;transform-origin:center}
+@keyframes justiceHeroEnter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes justiceKickerGlow{0%,100%{text-shadow:0 0 0 rgba(233,189,102,0)}50%{text-shadow:0 0 12px rgba(233,189,102,.75)}}
+@keyframes justiceTitleFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes justiceAccentPulse{0%,100%{color:#f4c66d;text-shadow:0 0 5px rgba(244,198,109,.15)}50%{color:#ffe2a0;text-shadow:0 0 19px rgba(244,198,109,.55)}}
+@keyframes justiceCopyFloat{0%,100%{transform:translateX(0);opacity:.9}50%{transform:translateX(4px);opacity:1}}
+@keyframes justiceScaleFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-9px) rotate(3deg)}}
+
+/* 3D privacy selectors and privacy action buttons */
+.settings-modal label select.settings-visibility,
+.profile-settings-content .settings-visibility{
+  appearance:none;
+  border:1px solid #b9c9dc;
+  border-bottom:4px solid #9aafc8;
+  border-radius:13px;
+  padding:12px 42px 12px 14px;
+  color:#1e3553;
+  font-weight:700;
+  background:linear-gradient(145deg,#fff 0%,#edf3fa 100%);
+  box-shadow:0 3px 0 #d4dfec,0 7px 13px rgba(24,48,79,.11),inset 0 1px 0 #fff;
+  cursor:pointer;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.settings-modal label select.settings-visibility:hover,
+.profile-settings-content .settings-visibility:hover{
+  transform:translateY(-2px);
+  border-color:#91aac8;
+  box-shadow:0 5px 0 #c5d4e5,0 10px 17px rgba(24,48,79,.15),inset 0 1px 0 #fff;
+}
+.settings-modal label select.settings-visibility:active,
+.profile-settings-content .settings-visibility:active{
+  transform:translateY(2px);
+  border-bottom-width:1px;
+  box-shadow:0 1px 0 #c5d4e5,0 2px 5px rgba(24,48,79,.12),inset 0 2px 5px rgba(24,48,79,.08);
+}
+.post-privacy-control{
+  border:1px solid #c8d5e4;
+  border-bottom:3px solid #aebfd3;
+  border-radius:11px;
+  background:linear-gradient(145deg,#fff,#eaf0f8);
+  box-shadow:0 2px 0 #d6e0ec,0 5px 9px rgba(24,48,79,.10),inset 0 1px 0 #fff;
+}
+.post-privacy-control select{
+  padding:4px 3px;
+  font-weight:700;
+}
+.danger-btn{
+  border:1px solid #e5bcbc;
+  border-bottom:4px solid #c98f8f;
+  border-radius:12px;
+  background:linear-gradient(145deg,#fffafa,#fbe5e5);
+  box-shadow:0 3px 0 #efd0d0,0 7px 12px rgba(130,35,35,.10),inset 0 1px 0 #fff;
+  font-weight:750;
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.danger-btn:hover{transform:translateY(-2px);box-shadow:0 5px 0 #e4bebe,0 10px 16px rgba(130,35,35,.14)}
+.danger-btn:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #e4bebe,0 2px 5px rgba(130,35,35,.12)}
+@media(prefers-reduced-motion:reduce){
+  .hero>div:first-child,.hero .eyebrow,.hero h1,.hero h1 em,.hero p,.hero-icon{animation:none!important}
+  .settings-modal label select.settings-visibility,.profile-settings-content .settings-visibility,.danger-btn{transition:none}
+}
