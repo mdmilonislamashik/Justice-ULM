@@ -27,6 +27,7 @@ export default function LanguageSelector() {
     document.documentElement.dir = "ltr";
     localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
     localStorage.setItem("justice-ulm-language", language);
+    window.dispatchEvent(new CustomEvent("justice-language-change", { detail: language }));
   }, [language]);
 
   function changeLanguage(next: string) {
