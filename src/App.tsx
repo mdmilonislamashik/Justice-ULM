@@ -311,11 +311,16 @@ export default function App() {
     }
     if (!/^[a-z0-9_.]{3,30}$/.test(finalUsername)) { setBusy(false); setNotice('ইউজারনেম ৩-৩০ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।'); return }
     const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() })
-    if (!error) { const { error: prefError } = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() }); if (prefError) setNotice(prefError.message) }
+    let prefError: any = null
+    if (!error) {
+      const result = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() })
+      prefError = result.error
+    }
     setBusy(false)
     if (error?.code === '23505') setNotice('এই ইউজারনেমটি অন্য অ্যাকাউন্ট ব্যবহার করছে। নতুন একটি ইউজারনেম সাজেস্ট করুন।')
     else if (error) setNotice(error.message)
-    else { localStorage.setItem('justice-ulm-visibility', defaultVisibility); localStorage.setItem('justice-ulm-language', preferredLanguage); localStorage.setItem('justice-ulm-region', preferredRegion); document.documentElement.lang = preferredLanguage; setNotice('আপনার সেটিংস সংরক্ষণ হয়েছে।'); setShowSettings(false) }
+    else if (prefError) setNotice('প্রোফাইল সংরক্ষিত হয়েছে, তবে নোটিফিকেশন সেটিংস সংরক্ষণ হয়নি: ' + prefError.message)
+    else { localStorage.setItem('justice-ulm-visibility', defaultVisibility); localStorage.setItem('justice-ulm-language', preferredLanguage); localStorage.setItem('justice-ulm-region', preferredRegion); document.documentElement.lang = preferredLanguage; setNotice('আপনার সেটিংস সংরক্ষণ হয়েছে।'); setShowProfileSettings(false) }
   }
 
   async function uploadAvatar(file?: File) {
