@@ -156,15 +156,14 @@ export default function App() {
     supabase.from('kyc_submissions').select('status').eq('user_id', session.user.id).maybeSingle().then(({ data, error }) => {
       setKycStatus(error ? 'unverified' : (data?.status || 'unverified'))
     })
-  }, [session?.user?.id])
+  }, [session?.user?.id, postCollection])
 
   async function loadPosts() {
     if (!supabase) return
     let query = supabase.from('posts')
       .select('id,user_id,content,media_url,visibility,media_type,content_hash,declared_source,detection_status,is_ai_content,tagged_user_ids,archived_at,trashed_at,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),likes(user_id),comments(id,body,user_id,created_at,profiles!comments_user_id_fkey(id,display_name,username,avatar_url))')
-      .eq('user_id', session?.user?.id || '')
-    if (postCollection === 'archive') query = query.not('archived_at', 'is', null).is('trashed_at', null)
-    else if (postCollection === 'trash') query = query.not('trashed_at', 'is', null)
+    if (postCollection === 'archive') query = query.eq('user_id', session?.user?.id || '').not('archived_at', 'is', null).is('trashed_at', null)
+    else if (postCollection === 'trash') query = query.eq('user_id', session?.user?.id || '').not('trashed_at', 'is', null)
     else query = query.is('archived_at', null).is('trashed_at', null)
     const { data, error } = await query.order('created_at', { ascending: false }).limit(100)
     if (error) setNotice(error.message)
