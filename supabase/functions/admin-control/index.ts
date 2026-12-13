@@ -227,6 +227,18 @@ Deno.serve(async (req: Request) => {
       return reply({ success: true, message: action === "comment_soft_delete" ? "মন্তব্য Trash-এ পাঠানো হয়েছে।" : action === "comment_restore" ? "মন্তব্য Restore করা হয়েছে।" : "মন্তব্য স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
     }
 
+    if (action === "audit_delete") {
+      const auditId = String(body.auditId || "");
+      if (!validUuid(auditId)) return reply({ success: false, error: "Activity Log ID সঠিক নয়।" }, 400);
+      const { data: row, error: readError } = await admin.from("admin_audit_logs").select("id,entity_type,entity_id,target_user_id").eq("id", auditId).maybeSingle();
+      if (readError) throw readError;
+      if (!row) return reply({ success: false, error: "Activity Log রেকর্ডটি পাওয়া যায়নি।" }, 404);
+      const { error } = await admin.from("admin_audit_logs").delete().eq("id", auditId);
+      if (error) throw error;
+      await log("audit_log", auditId, "audit_delete", row.target_user_id, { deleted_entity_type: row.entity_type, deleted_entity_id: row.entity_id });
+      return reply({ success: true, message: "Activity Log রেকর্ড মুছে ফেলা হয়েছে।" });
+    }
+
     if (action === "kyc_review") {
       const submissionId = String(body.submissionId || "");
       const decision = String(body.decision || "");
