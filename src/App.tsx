@@ -10,7 +10,7 @@ import AdApprovalDashboard from './AdApprovalDashboard'
 import KYCVerification from './KYCVerification'
 import Memories from './Memories'
 
-const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
+const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
@@ -571,7 +571,7 @@ export default function App() {
           <div className="auth-legal-note"><LockKeyhole size={13}/> আপনার লগইন তথ্য সুরক্ষিত রাখুন।</div>
         </div>
       </>}
-      {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","✦","▤","▮","◷","🎂","▣","◉","🛡","☷","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
+      {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","▤","▮","◷","🎂","▣","◉","🛡","☷","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>লগ আউট</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
