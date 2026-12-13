@@ -748,12 +748,11 @@
 @media(prefers-reduced-motion:reduce){.reaction-picker,.reaction-option,.reaction-option span{animation:none!important;transition:none!important}}
 
 
-/* Align source and audience controls in the publishing toolbar */
-.composer-3d .composer-toolbar{display:grid;grid-template-columns:minmax(130px,auto) minmax(160px,1fr) minmax(160px,1fr) auto;align-items:stretch;gap:10px}
-.composer-3d .composer-toolbar>.composer-tool{min-width:0;justify-content:center;white-space:nowrap}
-.composer-3d .composer-toolbar>.composer-field{width:100%;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding:8px 12px}
-.composer-3d .composer-toolbar>.composer-field>span{white-space:nowrap}
-.composer-3d .composer-toolbar>.composer-field select{width:100%;max-width:none;min-width:0;text-align:right;text-overflow:ellipsis}
-.composer-3d .composer-toolbar>.publish-3d{min-width:142px;margin:0;white-space:nowrap}
-@media(max-width:760px){.composer-3d .composer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.composer-3d .composer-toolbar>.composer-tool{grid-column:1/-1;min-height:42px}.composer-3d .composer-toolbar>.publish-3d{grid-column:1/-1;width:100%;min-width:0}}
-@media(max-width:420px){.composer-3d .composer-toolbar{grid-template-columns:minmax(0,1fr)}.composer-3d .composer-toolbar>.composer-tool,.composer-3d .composer-toolbar>.publish-3d{grid-column:1}.composer-3d .composer-toolbar>.composer-field{min-height:44px}}
+/* Stable post composer layout: attachment, source/audience pair, publish */
+.composer-3d .composer-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;width:100%}
+.composer-3d .composer-toolbar>.composer-tool{grid-column:1/-1;width:100%;min-width:0;min-height:44px;justify-content:center;white-space:nowrap}
+.composer-3d .composer-toolbar>.composer-field{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;width:100%;min-width:0;min-height:66px;box-sizing:border-box;padding:9px 12px}
+.composer-3d .composer-toolbar>.composer-field>span{display:block;white-space:nowrap;text-align:left;color:#748397;font-size:10px;line-height:1.2}
+.composer-3d .composer-toolbar>.composer-field select{display:block;width:100%;max-width:none;min-width:0;height:26px;margin:0;padding:0 22px 0 0;border:0;outline:0;background:transparent;color:#263b52;font:inherit;font-size:12px;font-weight:800;text-align:left;text-overflow:ellipsis;cursor:pointer}
+.composer-3d .composer-toolbar>.publish-3d{grid-column:1/-1;width:100%;min-width:0;min-height:44px;margin:0;white-space:nowrap}
+@media(max-width:420px){.composer-3d .composer-toolbar{grid-template-columns:minmax(0,1fr);gap:8px}.composer-3d .composer-toolbar>.composer-field{min-height:58px}.composer-3d .composer-toolbar>.composer-tool,.composer-3d .composer-toolbar>.publish-3d{grid-column:1}}
