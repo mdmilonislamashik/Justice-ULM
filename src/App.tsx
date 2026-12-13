@@ -6,7 +6,8 @@ import SocialHub from './SocialHub'
 import Marketplace from './Marketplace'
 import CreatorDashboard from './CreatorDashboard'
 import AdCenter from './AdCenter'
-import AdApprovalDashboard from './AdApprovalDashboard'\nimport KYCVerification from './KYCVerification'
+import AdApprovalDashboard from './AdApprovalDashboard'
+import KYCVerification from './KYCVerification'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Meta AI","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -25,7 +26,8 @@ const reverseTranslations: Record<string, string> = Object.fromEntries(Object.en
 function translate(value: string, language: 'bn'|'en') { return language === 'en' ? (translations[value] || value) : (reverseTranslations[value] || value) }
 
 export default function App() {
-  const [session, setSession] = useState<any>(null)\n  const [kycStatus, setKycStatus] = useState<string | null>(null)
+  const [session, setSession] = useState<any>(null)
+  const [kycStatus, setKycStatus] = useState<string | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
   const [content, setContent] = useState('')
   const [lawSearch, setLawSearch] = useState('')
