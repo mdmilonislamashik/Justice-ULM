@@ -1,0 +1,266 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+
+const reply = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+const getObjectPath = (bucket: string, value: string | null | undefined) => {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const marker = `/storage/v1/object/`;
+    const at = url.pathname.indexOf(marker);
+    if (at >= 0) {
+      const tail = url.pathname.slice(at + marker.length);
+      const parts = tail.split("/");
+      if (["public", "sign", "authenticated"].includes(parts[0])) parts.shift();
+      if (parts[0] === bucket) return decodeURIComponent(parts.slice(1).join("/"));
+    }
+  } catch {
+    if (!value.startsWith("http")) return value.replace(/^\/+/, "");
+  }
+  return null;
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ success: false, error: "অনুমোদিত পদ্ধতি নয়।" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const authorization = req.headers.get("Authorization") || "";
+  if (!url || !anon || !service) return reply({ success: false, error: "সার্ভার কনফিগারেশন সম্পূর্ণ নয়।" }, 503);
+  if (!authorization.startsWith("Bearer ")) return reply({ success: false, error: "লগইন সেশন প্রয়োজন।" }, 401);
+
+  const caller = createClient(url, anon, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const admin = createClient(url, service, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: authData, error: authError } = await caller.auth.getUser();
+  if (authError || !authData.user) return reply({ success: false, error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
+  const actorId = authData.user.id;
+  const { data: allowed, error: roleError } = await caller.rpc("is_ad_center_admin");
+  if (roleError || allowed !== true) return reply({ success: false, error: "এই কাজের জন্য Admin অনুমতি প্রয়োজন।" }, 403);
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); }
+  catch { return reply({ success: false, error: "অনুরোধের তথ্য সঠিক নয়।" }, 400); }
+
+  const action = String(body.action || "");
+  const targetId = String(body.userId || body.targetId || "");
+  const validUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  const log = async (entityType: string, entityId: string | null, actionName: string, targetUserId: string | null, details: Record<string, unknown> = {}) => {
+    const { error } = await admin.from("admin_audit_logs").insert({
+      actor_id: actorId, target_user_id: targetUserId, entity_type: entityType,
+      entity_id: entityId, action: actionName, details,
+    });
+    if (error) console.error("audit log write failed", error.message);
+  };
+  const removeObject = async (bucket: string, path: string | null) => {
+    if (!path) return;
+    const { error } = await admin.storage.from(bucket).remove([path]);
+    if (error) console.error("storage cleanup failed", bucket, error.message);
+  };
+
+  try {
+    if (action === "list") {
+      const [profilesRes, postsRes, commentsRes, kycRes, auditRes] = await Promise.all([
+        admin.from("profiles").select("id,username,display_name,avatar_url,is_active,admin_deleted_at,admin_banned_until,admin_ban_reason,created_at").order("created_at", { ascending: false }).limit(500),
+        admin.from("posts").select("id,user_id,content,media_url,created_at,trashed_at,profiles!posts_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
+        admin.from("comments").select("id,user_id,post_id,body,created_at,trashed_at,profiles!comments_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
+        admin.from("kyc_submissions").select("id,user_id,selfie_path,status,review_note,submitted_at,reviewed_at").order("submitted_at", { ascending: false }).limit(200),
+        admin.from("admin_audit_logs").select("id,actor_id,target_user_id,entity_type,entity_id,action,details,created_at").order("created_at", { ascending: false }).limit(100),
+      ]);
+      for (const result of [profilesRes, postsRes, commentsRes, kycRes, auditRes]) {
+        if (result.error) throw result.error;
+      }
+
+      const authUsers: Record<string, any> = {};
+      for (let page = 1; page <= 5; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+        if (error) throw error;
+        for (const item of data.users) authUsers[item.id] = item;
+        if (data.users.length < 200) break;
+      }
+      const kycRows = await Promise.all((kycRes.data || []).map(async (row: any) => {
+        const { data } = row.selfie_path
+          ? await admin.storage.from("kyc-documents").createSignedUrl(row.selfie_path, 600)
+          : { data: null };
+        return { ...row, selfie_url: data?.signedUrl || null };
+      }));
+      const users = (profilesRes.data || []).map((profile: any) => {
+        const authUser = authUsers[profile.id];
+        return {
+          ...profile,
+          email: authUser?.email || "",
+          last_sign_in_at: authUser?.last_sign_in_at || null,
+          confirmed_at: authUser?.email_confirmed_at || null,
+        };
+      });
+      return reply({
+        success: true,
+        users,
+        posts: postsRes.data || [],
+        comments: commentsRes.data || [],
+        verifications: kycRows,
+        audit: auditRes.data || [],
+      });
+    }
+
+    if (action === "soft_delete_user" || action === "restore_user" || action === "ban_user" || action === "unban_user" || action === "permanent_delete_user") {
+      if (!validUuid(targetId)) return reply({ success: false, error: "ব্যবহারকারীর ID সঠিক নয়।" }, 400);
+      if (targetId === actorId) return reply({ success: false, error: "নিজের Admin অ্যাকাউন্ট থেকে এই কাজটি করা যাবে না।" }, 400);
+      const { data: targetIsAdmin, error: adminCheckError } = await admin.rpc("admin_control_is_admin", { p_user_id: targetId });
+      if (adminCheckError) throw adminCheckError;
+      if (targetIsAdmin) return reply({ success: false, error: "অন্য Admin অ্যাকাউন্ট মুছে ফেলা বা নিয়ন্ত্রণ করা যাবে না।" }, 403);
+
+      if (action === "soft_delete_user") {
+        const { error } = await admin.from("profiles").update({ admin_deleted_at: new Date().toISOString() }).eq("id", targetId);
+        if (error) throw error;
+        await log("user", targetId, action, targetId);
+        return reply({ success: true, message: "অ্যাকাউন্ট Trash-এ রাখা হয়েছে। Restore করা যাবে।" });
+      }
+      if (action === "restore_user") {
+        const { error } = await admin.from("profiles").update({ admin_deleted_at: null }).eq("id", targetId);
+        if (error) throw error;
+        await log("user", targetId, action, targetId);
+        return reply({ success: true, message: "অ্যাকাউন্ট Restore করা হয়েছে।" });
+      }
+      if (action === "ban_user") {
+        const hours = Number(body.durationHours);
+        if (!Number.isFinite(hours) || hours < 1 || hours > 876000) return reply({ success: false, error: "ব্যানের সময় ১ ঘণ্টা থেকে ১০০ বছরের মধ্যে দিন।" }, 400);
+        const reason = String(body.reason || "").trim().slice(0, 500);
+        const until = new Date(Date.now() + hours * 3600000).toISOString();
+        const { error } = await admin.from("profiles").update({ admin_banned_until: until, admin_ban_reason: reason || null }).eq("id", targetId);
+        if (error) throw error;
+        await log("user", targetId, action, targetId, { duration_hours: hours, reason });
+        return reply({ success: true, message: "ব্যবহারকারীকে নির্ধারিত সময়ের জন্য ব্যান করা হয়েছে।" });
+      }
+      if (action === "unban_user") {
+        const { error } = await admin.from("profiles").update({ admin_banned_until: null, admin_ban_reason: null }).eq("id", targetId);
+        if (error) throw error;
+        await log("user", targetId, action, targetId);
+        return reply({ success: true, message: "ব্যবহারকারীর ব্যান তুলে নেওয়া হয়েছে।" });
+      }
+
+      const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
+      if (deleteError) throw deleteError;
+
+      const buckets = ["post-media", "marketplace-images", "kyc-documents", "chat-attachments"];
+      for (const bucket of buckets) {
+        const paths: string[] = [];
+        const walk = async (prefix: string, depth: number) => {
+          if (depth > 5) return;
+          const { data, error } = await admin.storage.from(bucket).list(prefix, { limit: 1000 });
+          if (error) { console.error("storage list failed", bucket, error.message); return; }
+          for (const item of data || []) {
+            const path = prefix ? prefix + "/" + item.name : item.name;
+            if (item.id) {
+              const parts = path.split("/");
+              const owned = bucket === "chat-attachments" ? parts.includes(targetId) : parts[0] === targetId;
+              if (owned) paths.push(path);
+            } else {
+              await walk(path, depth + 1);
+            }
+          }
+        };
+        await walk("", 0);
+        for (let i = 0; i < paths.length; i += 100) {
+          const { error } = await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
+          if (error) console.error("storage removal failed", bucket, error.message);
+        }
+      }
+      await log("user", targetId, action, targetId, { account_deleted: true });
+      return reply({ success: true, message: "অ্যাকাউন্ট ও সংশ্লিষ্ট ডেটা স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+    }
+
+    if (action === "post_soft_delete" || action === "post_restore" || action === "post_permanent_delete") {
+      const postId = String(body.postId || "");
+      if (!validUuid(postId)) return reply({ success: false, error: "পোস্টের ID সঠিক নয়।" }, 400);
+      const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url").eq("id", postId).maybeSingle();
+      if (postError) throw postError;
+      if (!post) return reply({ success: false, error: "পোস্টটি পাওয়া যায়নি।" }, 404);
+      if (action === "post_soft_delete") {
+        const { error } = await admin.from("posts").update({ trashed_at: new Date().toISOString() }).eq("id", postId);
+        if (error) throw error;
+      } else if (action === "post_restore") {
+        const { error } = await admin.from("posts").update({ trashed_at: null, archived_at: null }).eq("id", postId);
+        if (error) throw error;
+      } else {
+        await removeObject("post-media", getObjectPath("post-media", post.media_url));
+        const { error } = await admin.from("posts").delete().eq("id", postId);
+        if (error) throw error;
+      }
+      await log("post", postId, action, post.user_id);
+      return reply({ success: true, message: action === "post_soft_delete" ? "পোস্ট Trash-এ পাঠানো হয়েছে।" : action === "post_restore" ? "পোস্ট Restore করা হয়েছে।" : "পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+    }
+
+    if (action === "comment_soft_delete" || action === "comment_restore" || action === "comment_permanent_delete") {
+      const commentId = String(body.commentId || "");
+      if (!validUuid(commentId)) return reply({ success: false, error: "মন্তব্যের ID সঠিক নয়।" }, 400);
+      const { data: comment, error: commentError } = await admin.from("comments").select("id,user_id").eq("id", commentId).maybeSingle();
+      if (commentError) throw commentError;
+      if (!comment) return reply({ success: false, error: "মন্তব্যটি পাওয়া যায়নি।" }, 404);
+      if (action === "comment_soft_delete") {
+        const { error } = await admin.from("comments").update({ trashed_at: new Date().toISOString() }).eq("id", commentId);
+        if (error) throw error;
+      } else if (action === "comment_restore") {
+        const { error } = await admin.from("comments").update({ trashed_at: null }).eq("id", commentId);
+        if (error) throw error;
+      } else {
+        const { error } = await admin.from("comments").delete().eq("id", commentId);
+        if (error) throw error;
+      }
+      await log("comment", commentId, action, comment.user_id);
+      return reply({ success: true, message: action === "comment_soft_delete" ? "মন্তব্য Trash-এ পাঠানো হয়েছে।" : action === "comment_restore" ? "মন্তব্য Restore করা হয়েছে।" : "মন্তব্য স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+    }
+
+    if (action === "kyc_review") {
+      const submissionId = String(body.submissionId || "");
+      const decision = String(body.decision || "");
+      if (!validUuid(submissionId) || !["approved", "rejected"].includes(decision)) return reply({ success: false, error: "ভেরিফিকেশন সিদ্ধান্ত সঠিক নয়।" }, 400);
+      const { data: row, error: rowError } = await admin.from("kyc_submissions").select("user_id").eq("id", submissionId).maybeSingle();
+      if (rowError) throw rowError;
+      if (!row) return reply({ success: false, error: "আবেদনটি পাওয়া যায়নি।" }, 404);
+      const { error } = await admin.from("kyc_submissions").update({
+        status: decision,
+        review_note: String(body.note || "").trim().slice(0, 1000) || null,
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: actorId,
+      }).eq("id", submissionId);
+      if (error) throw error;
+      await log("verification", submissionId, "kyc_" + decision, row.user_id);
+      return reply({ success: true, message: decision === "approved" ? "ফেস ভেরিফিকেশন অনুমোদিত হয়েছে।" : "আবেদনটি বাতিল করা হয়েছে।" });
+    }
+
+    if (action === "kyc_delete") {
+      const submissionId = String(body.submissionId || "");
+      if (!validUuid(submissionId)) return reply({ success: false, error: "আবেদনের ID সঠিক নয়।" }, 400);
+      const { data: row, error: rowError } = await admin.from("kyc_submissions").select("user_id,selfie_path").eq("id", submissionId).maybeSingle();
+      if (rowError) throw rowError;
+      if (!row) return reply({ success: false, error: "আবেদনটি পাওয়া যায়নি।" }, 404);
+      await removeObject("kyc-documents", row.selfie_path);
+      const { error } = await admin.from("kyc_submissions").delete().eq("id", submissionId);
+      if (error) throw error;
+      await log("verification", submissionId, action, row.user_id);
+      return reply({ success: true, message: "ভেরিফিকেশন আবেদন মুছে ফেলা হয়েছে।" });
+    }
+
+    return reply({ success: false, error: "এই Admin কাজটি চেনা যায়নি।" }, 400);
+  } catch (error) {
+    console.error("admin-control error", error);
+    return reply({ success: false, error: error instanceof Error ? error.message : "Admin কাজটি সম্পন্ন করা যায়নি।" }, 500);
+  }
+});
