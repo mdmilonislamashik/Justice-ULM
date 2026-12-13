@@ -56,14 +56,21 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
           p = Path('android/app/build.gradle')
-          s = p.read_text()
-          s, c1 = re.subn(r'(?m)^(\\s*versionCode\\s+)\\d+', r'\\g<1>10', s, count=1)
-          s, c2 = re.subn(r'(?m)^(\\s*versionName\\s+)[\"\\'][^\"\\']*[\"\\']', r'\\g<1>\"10.0\"', s, count=1)
-          if c1 != 1 or c2 != 1:
-              raise SystemExit(f'Could not safely set Android version: versionCode={c1}, versionName={c2}')
-          p.write_text(s)
+          lines = p.read_text().splitlines()
+          code_count = name_count = 0
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              indent = line[:len(line) - len(line.lstrip())]
+              if stripped.startswith('versionCode '):
+                  lines[i] = indent + 'versionCode 10'
+                  code_count += 1
+              elif stripped.startswith('versionName '):
+                  lines[i] = indent + 'versionName "10.0"'
+                  name_count += 1
+          if code_count != 1 or name_count != 1:
+              raise SystemExit(f'Could not safely set Android version: versionCode={code_count}, versionName={name_count}')
+          p.write_text('\n'.join(lines) + '\n')
           print('Android versionCode=10, versionName=10.0')
           PY
 
