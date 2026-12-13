@@ -1351,3 +1351,13 @@ footer{padding:24px 16px 30px}
   .primary-navigation .home-navigation-link:not(.active) .nav-icon,
   .primary-navigation .profile-navigation-link:not(.active) .nav-icon{color:inherit!important;filter:none!important}
 }
+
+
+/* Language selector is contained inside Account Settings, not over the header controls. */
+.settings-language-control{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px 10px;padding:12px 14px;margin:8px 0 14px;border:1px solid var(--border,#e5e7eb);border-radius:13px;background:var(--surface,#fff);color:var(--text,#172033)}
+.settings-language-control>span{grid-row:1;grid-column:1;font-size:18px}
+.settings-language-control>label{grid-row:1;grid-column:2;font-size:13px;font-weight:700}
+.settings-language-control>select{grid-row:2;grid-column:1/-1;width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--border,#d0d5dd);border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit}
+.google-translate-engine{position:fixed!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+.goog-te-banner-frame,.skiptranslate iframe{display:none!important}
+body{top:0!important}
