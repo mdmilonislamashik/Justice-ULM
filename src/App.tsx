@@ -9,8 +9,9 @@ import AdCenter from './AdCenter'
 import AdApprovalDashboard from './AdApprovalDashboard'
 import KYCVerification from './KYCVerification'
 import Memories from './Memories'
+import AdminControlPanel from './AdminControlPanel'
 
-const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
+const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
@@ -91,6 +92,7 @@ export default function App() {
     return () => document.removeEventListener('click', handleGlobalTap, true)
   }, [])
   const [session, setSession] = useState<any>(null)
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
   const [kycStatus, setKycStatus] = useState<string | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
   const [reactionPickerPostId, setReactionPickerPostId] = useState<string | null>(null)
@@ -304,6 +306,15 @@ export default function App() {
     })
   return () => { mounted = false; listener.subscription.unsubscribe() }
   }, [])
+
+  useEffect(() => {
+    if (!session || !supabase) { setIsPlatformAdmin(false); return }
+    let active = true
+    supabase.rpc('is_ad_center_admin').then(({ data, error }) => {
+      if (active) setIsPlatformAdmin(!error && data === true)
+    })
+    return () => { active = false }
+  }, [session?.user?.id])
 
   useEffect(() => {
     if (!session || !supabase) { setKycStatus(null); return }
@@ -806,7 +817,7 @@ export default function App() {
           <div className="auth-legal-note"><LockKeyhole size={13}/> আপনার লগইন তথ্য সুরক্ষিত রাখুন।</div>
         </div>
       </>}
-      {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"].map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","▤","▮","◷","🎂","▣","◉","🛡","☷","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
+      {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{MENU_ITEMS.filter(item => item !== "Admin Control" || isPlatformAdmin).map((item, index) => <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon">{["▦","✉","👥","♙","▶","▣","▤","▮","◷","🎂","▣","◉","🛡","🛠","☷","⚙","?","＋"][index]}</span><span>{item}</span></button>)}</div></div>}
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>লগ আউট</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
@@ -858,8 +869,10 @@ export default function App() {
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
     {activeSocialSection === 'Ad Center' && session && <AdCenter userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
+    {activeSocialSection === 'Admin Control' && session && <AdminControlPanel userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
+
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
-    {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
+    {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
     {(initialLoading || busy || routeLoading) && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>{initialLoading ? 'Justice ULM প্রস্তুত হচ্ছে…' : routeLoading ? 'পেজ খোলা হচ্ছে…' : 'অনুগ্রহ করে অপেক্ষা করুন…'}</b><small>JUSTICE ULM</small></div></div>}
     {showGlobalSearch && <div className="modal-backdrop global-search-backdrop" onClick={()=>setShowGlobalSearch(false)}><section role="dialog" aria-modal="true" aria-label="Global Search" onClick={e=>e.stopPropagation()} style={{width:"min(680px,94vw)",maxHeight:"86vh",overflow:"hidden",display:"flex",flexDirection:"column",background:"var(--surface,#fff)",color:"var(--text,#172033)",borderRadius:20,border:"1px solid var(--border,#e5e7eb)",boxShadow:"0 24px 80px rgba(0,0,0,.28)"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 20px",borderBottom:"1px solid var(--border,#e5e7eb)"}}><div><small style={{letterSpacing:1,color:"var(--muted,#667085)"}}>JUSTICE ULM</small><h2 style={{margin:"4px 0 0",fontSize:21}}>সবকিছু সার্চ করুন</h2></div><button type="button" className="close-btn" onClick={()=>setShowGlobalSearch(false)} aria-label="বন্ধ করুন"><X size={20}/></button></header>
