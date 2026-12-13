@@ -272,9 +272,8 @@ export default function App() {
   }
 
   useEffect(() => {
-    // Google Translate owns full-page translation. Avoid mutating React text
-    // nodes here, which caused translated text to flip back on re-render.
-    document.documentElement.lang = localStorage.getItem('justice-ulm-site-language') || preferredLanguage
+    document.documentElement.lang = preferredLanguage
+    document.documentElement.dir = 'ltr'
   }, [preferredLanguage])
 
   useEffect(() => {
