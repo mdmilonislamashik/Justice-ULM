@@ -24,7 +24,7 @@ function formatFileScanSummary(scan?: FileScan | null): string | null {
   const formatValue = raw.detected_format || raw.format || raw.mime_type
   const format = typeof formatValue === 'string' && !['unknown', 'application/octet-stream'].includes(formatValue.toLowerCase()) ? formatValue : ''
   const rawSize = raw.size_bytes ?? raw.file_size_bytes ?? raw.size
-  const size = rawSize === null || rawSize === undefined || (typeof rawSize === 'string' && rawSize.trim() === '') ? NaN : Number(rawSize)
+  const size = rawSize === null || rawSize === undefined ? NaN : Number(rawSize)
   const parts: string[] = []
   if (format) parts.push(format)
   if (Number.isFinite(size) && size >= 0) parts.push((size / (1024 * 1024)).toFixed(2) + ' MB')
