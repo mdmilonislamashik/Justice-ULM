@@ -1416,3 +1416,85 @@ body{top:0!important}
  .top-actions .icon-btn.search-trigger svg,
  .top-actions .icon-btn.settings-trigger svg{width:18px!important;height:18px!important;min-width:18px!important;flex-basis:18px!important}
 }
+
+
+/* Mobile header and messaging navigation visibility fix */
+@media (max-width: 650px) {
+  .topbar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    overflow: visible !important;
+  }
+  .topbar .brand {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    gap: 7px !important;
+    font-size: 16px !important;
+  }
+  .topbar .brand-mark {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .topbar .brand small { display: none !important; }
+  .topbar .top-actions {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    min-width: max-content !important;
+    margin-left: auto !important;
+  }
+  .topbar .top-actions .search-trigger,
+  .topbar .top-actions .settings-trigger {
+    display: inline-flex !important;
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    overflow: visible !important;
+  }
+  .topbar .top-actions .search-trigger span,
+  .topbar .top-actions .settings-trigger span { display: none !important; }
+  .topbar .top-actions .search-trigger svg,
+  .topbar .top-actions .settings-trigger svg {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 19px !important;
+    height: 19px !important;
+    flex: 0 0 19px !important;
+  }
+  .primary-navigation {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  .primary-navigation a:nth-of-type(6) {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  .primary-navigation a[aria-label="মেসেজ"] .nav-icon {
+    display: grid !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    place-items: center !important;
+    width: 22px !important;
+    height: 22px !important;
+    color: #315987 !important;
+  }
+  .primary-navigation a[aria-label="মেসেজ"] .nav-icon svg {
+    display: block !important;
+    width: 20px !important;
+    height: 20px !important;
+  }
+}
