@@ -144,10 +144,6 @@ export default function App() {
         setNotice('লগইন সফল হয়েছে। স্বাগতম!')
       }
     })
-    if (session && kycStatus !== 'approved') {
-    return <div className="app-shell"><KYCVerification userId={session.user.id} onVerified={() => setKycStatus('approved')} onLogout={() => supabase?.auth.signOut()} /></div>
-  }
-
   return () => listener.subscription.unsubscribe()
   }, [])
 
@@ -360,6 +356,10 @@ export default function App() {
       setContent(''); setNotice('ফাইল আপলোড হয়েছে। হুবহু কপি পরীক্ষা সম্পন্ন; AI-উৎস ও কপিরাইট যাচাই এখনো নিশ্চিত নয়।'); loadPosts()
     } catch (error) { setNotice(error instanceof Error ? error.message : 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।') }
     finally { setBusy(false) }
+  }
+
+  if (session && kycStatus !== 'approved') {
+    return <div className="app-shell"><KYCVerification userId={session.user.id} onVerified={() => setKycStatus('approved')} onLogout={() => supabase?.auth.signOut()} /></div>
   }
 
   return <div className="app-shell">
