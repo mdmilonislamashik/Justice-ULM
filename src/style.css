@@ -649,3 +649,7 @@
 .comment-reply-btn:hover{background:#edf4fc;border-color:#a9bfd9}
 .comment-reply-form{margin-left:38px}
 .comment-reply-form input{background:#fbfdff}
+
+
+.post-author-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.post-author-line .post-visibility-status{margin-top:0;padding:3px 8px;font-size:10px}
