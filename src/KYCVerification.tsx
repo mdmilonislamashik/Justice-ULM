@@ -162,7 +162,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     `}</style>
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>নিরাপদ অ্যাকাউন্ট যাচাই</span></div></div>
     <h1>ফেস ভেরিফিকেশন</h1>
-    <p>Justice ULM-এ পোস্ট প্রকাশ ও অনুমোদিত ফাইল আপলোডের আগে শুধু নিজের মুখের পরিষ্কার ছবি দিয়ে ফেস ভেরিফিকেশন আবেদন জমা দিন। NID কার্ড, NID নম্বর বা অন্য কোনো পরিচয়পত্র লাগবে না। আপনার ছবি ব্যক্তিগত স্টোরেজে রাখা হবে এবং শুধু অনুমোদিত যাচাইকারী দেখতে পারবেন।</p>
+    <p>Justice ULM-এর কিছু সংরক্ষিত সুবিধা ব্যবহারের আগে পরিচয় যাচাই প্রয়োজন হতে পারে। সাধারণ পোস্ট, ছবি ও ভিডিও প্রকাশের জন্য KYC অনুমোদন বাধ্যতামূলক নয়। শুধু নিজের মুখের পরিষ্কার ছবি দিয়ে আবেদন জমা দিন। NID কার্ড, NID নম্বর বা অন্য কোনো পরিচয়পত্র লাগবে না। আপনার ছবি ব্যক্তিগত স্টোরেজে রাখা হবে এবং শুধু অনুমোদিত যাচাইকারী দেখতে পারবেন।</p>
     {isAdmin&&<button type="button" className="kyc-logout" onClick={()=>setAdminView(true)}>অ্যাডমিন পর্যালোচনায় ফিরে যান</button>}
     {!isAdmin&&status?.status==='approved'?<div className="kyc-success"><CheckCircle2/> আপনার পরিচয় যাচাই সম্পন্ন হয়েছে। <button onClick={onVerified}>প্ল্যাটফর্মে প্রবেশ করুন</button></div>:!isAdmin&&status?.status==='pending_review'?<div className="kyc-pending"><RefreshCw/> আপনার আবেদন পর্যালোচনাধীন। অ্যাডমিন অনুমোদন না দেওয়া পর্যন্ত সামাজিক ফিচার বন্ধ থাকবে।</div>:<form onSubmit={submit} className="kyc-form">
       {status?.status==='rejected'&&<div className="kyc-rejected"><b>আগের আবেদনটি অনুমোদিত হয়নি।</b><span>{status.review_note||'পরিষ্কার মুখের ছবি দিয়ে আবার আবেদন করুন।'}</span></div>}
