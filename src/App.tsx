@@ -172,7 +172,7 @@ export default function App() {
       const taggedIds = [...new Set(rows.flatMap(post => post.tagged_user_ids || []))]
       if (taggedIds.length) {
         const { data: taggedProfiles } = await supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', taggedIds)
-        const profileMap = new Map((taggedProfiles || []).map((profile: Profile) => [profile.id, profile]))
+        const profileMap = new Map<string, Profile>((taggedProfiles || []).map((profile: Profile) => [profile.id, profile] as [string, Profile]))
         setPosts(rows.map(post => ({ ...post, tagged_profiles: (post.tagged_user_ids || []).map(id => profileMap.get(id)).filter(Boolean) as Profile[] })))
       } else setPosts(rows)
     }
