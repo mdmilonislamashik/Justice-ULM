@@ -122,7 +122,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
       {status?.status==='rejected'&&<div className="kyc-rejected"><b>আগের আবেদনটি অনুমোদিত হয়নি।</b><span>{status.review_note||'সঠিক ও স্পষ্ট ছবি দিয়ে আবার আবেদন করুন।'}</span></div>}
       <label>NID কার্ডের সামনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setFront(e.target.files?.[0]||null)}/><small>{front?.name||'পরিষ্কার ছবি, সর্বোচ্চ ৫ MB'}</small></label>
       <label>NID কার্ডের পেছনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setBack(e.target.files?.[0]||null)}/><small>{back?.name||'সব লেখা যেন স্পষ্ট দেখা যায়'}</small></label>
-      <label>আপনার মুখের লাইভ সেলফি<input required type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e=>setSelfie(e.target.files?.[0]||null)}/><small>{selfie?.name||'ক্যামেরা দিয়ে সরাসরি ছবি তুলুন, মাস্ক বা সানগ্লাস ছাড়া'}</small></label>
+      <label>আপনার সেলফি (ক্যামেরা দিয়ে তুলুন)<input required type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e=>setSelfie(e.target.files?.[0]||null)}/><small>{selfie?.name||'সামনে থেকে পরিষ্কার ছবি তুলুন, মাস্ক বা সানগ্লাস ছাড়া'}</small></label>
       <label className="kyc-consent"><input type="checkbox" required/> আমি নিশ্চিত করছি যে নথিগুলো আমার নিজের এবং পরিচয় যাচাইয়ের জন্য এগুলো ব্যবহারে সম্মতি দিচ্ছি।</label>
       <button className="kyc-primary" disabled={saving}>{saving?'নিরাপদে জমা হচ্ছে…':'KYC আবেদন জমা দিন'}</button>
     </form>}
