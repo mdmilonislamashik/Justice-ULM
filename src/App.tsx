@@ -740,6 +740,7 @@ export default function App() {
     if (blockedExtensions.includes(extension)) { setNotice('নিরাপত্তার কারণে executable, script ও installable ফাইল আপলোড করা যাবে না।'); return }
     if (file.size > 25 * 1024 * 1024) { setNotice('ফাইলের আকার সর্বোচ্চ ২৫ MB হতে পারবে।'); return }
     setBusy(true); setNotice('ফাইল পরীক্ষা করা হচ্ছে…')
+    let uploadedPath: string | null = null
     try {
       const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
       const contentHash = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('')
@@ -752,12 +753,14 @@ export default function App() {
       const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
       const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
       if (uploadError) throw uploadError
+      uploadedPath = path
       const publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: publicUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility })
       if (error) throw error
+      uploadedPath = null
       setContent(''); setSelectedAttachment(null); setNotice('ফাইলসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts()
-    } catch (error) { const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
+    } catch (error) { if (uploadedPath) await supabase.storage.from('post-media').remove([uploadedPath]); const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
     finally { setBusy(false) }
   }
 
