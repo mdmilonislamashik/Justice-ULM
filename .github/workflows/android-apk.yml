@@ -59,8 +59,8 @@ jobs:
           import re
           p = Path('android/app/build.gradle')
           s = p.read_text()
-          s, c1 = re.subn(r'(?m)(\\bversionCode\\s+)\\d+', r'\\g<1>10', s, count=1)
-          s, c2 = re.subn(r'(?m)(\\bversionName\\s+)["\\'][^"\\']*["\\']', r'\\g<1>"10.0"', s, count=1)
+          s, c1 = re.subn(r'(?m)^(\\s*versionCode\\s+)\\d+', r'\\g<1>10', s, count=1)
+          s, c2 = re.subn(r'(?m)^(\\s*versionName\\s+)[\"\\'][^\"\\']*[\"\\']', r'\\g<1>\"10.0\"', s, count=1)
           if c1 != 1 or c2 != 1:
               raise SystemExit(f'Could not safely set Android version: versionCode={c1}, versionName={c2}')
           p.write_text(s)
