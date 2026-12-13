@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
 type Method = { id:string; method_type:string; account_holder:string; account_number_masked:string; bank_name?:string|null; is_default:boolean };
 type Withdrawal = { id:string; amount:number; status:string; payout_reference?:string|null; admin_note?:string|null; requested_at:string };
 type WalletData = { balance:number; reserved:number; available:number; application_status:string; entries:any[]; payment_methods:Method[]; withdrawals:Withdrawal[]; minimum_withdrawal:number; currency:string };
-const panel:React.CSSProperties={border:"1px solid var(--border,#e5e7eb)",borderRadius:13,padding:14,marginTop:14,background:"var(--surface,#fff)"};
-const field:React.CSSProperties={width:"100%",padding:10,border:"1px solid var(--border,#d0d5dd)",borderRadius:8,background:"var(--surface,#fff)",color:"inherit",font:"inherit",minWidth:0};
-const button:React.CSSProperties={border:0,borderRadius:8,padding:"10px 13px",background:"var(--accent,#1d4ed8)",color:"#fff",fontWeight:700,cursor:"pointer"};
+const panel:CSSProperties={border:"1px solid var(--border,#e5e7eb)",borderRadius:13,padding:14,marginTop:14,background:"var(--surface,#fff)"};
+const field:CSSProperties={width:"100%",padding:10,border:"1px solid var(--border,#d0d5dd)",borderRadius:8,background:"var(--surface,#fff)",color:"inherit",font:"inherit",minWidth:0};
+const button:CSSProperties={border:0,borderRadius:8,padding:"10px 13px",background:"var(--accent,#1d4ed8)",color:"#fff",fontWeight:700,cursor:"pointer"};
 const money=(n:number)=>"৳"+Number(n||0).toLocaleString("bn-BD",{minimumFractionDigits:2,maximumFractionDigits:2});
 const methodName=(m:string)=>({bank:"ব্যাংক",bkash:"বিকাশ",nagad:"নগদ",rocket:"রকেট"} as Record<string,string>)[m]||m;
 const statusName=(s:string)=>({pending_review:"পর্যালোচনাধীন",approved:"অনুমোদিত, পেমেন্ট বাকি",paid:"পরিশোধিত",rejected:"বাতিল"} as Record<string,string>)[s]||s;
