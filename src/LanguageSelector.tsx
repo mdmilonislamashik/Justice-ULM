@@ -82,7 +82,7 @@ export default function LanguageSelector() {
       </select>
       <div id="google_translate_element" className="google-translate-hidden" aria-hidden="true" />
       <style>{`
-        .language-control{display:inline-flex;align-items:center;gap:6px;padding:0 9px;min-height:36px;border:1px solid var(--border,rgba(148,163,184,.35));border-radius:10px;background:var(--surface,#fff);color:var(--text,#172033);font-size:13px}
+        .language-control{position:fixed;top:12px;right:12px;z-index:10000;display:inline-flex;align-items:center;gap:6px;padding:0 9px;min-height:36px;border:1px solid var(--border,rgba(148,163,184,.35));border-radius:10px;background:var(--surface,#fff);color:var(--text,#172033);font-size:13px}
         .language-control select{max-width:112px;border:0;outline:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
         .language-control option{color:#172033}
         .google-translate-hidden{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important}
