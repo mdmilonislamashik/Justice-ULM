@@ -150,6 +150,8 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   </div></section>
 
 
+  return <section className="kyc-shell"><div className="kyc-card">
+    <style>{`
       .kyc-selfie-capture{display:grid;gap:10px;padding:15px;border:1px solid rgba(100,116,139,.25);border-radius:14px;background:rgba(100,116,139,.05)}
       .kyc-selfie-capture>p{margin:0;font-size:13px;color:var(--muted,#64748b);line-height:1.6}
       .kyc-selfie-ready{display:flex;align-items:center;gap:8px;color:#15803d;font-size:13px;font-weight:700}
@@ -157,8 +159,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
       .kyc-camera-box video{width:100%;max-height:340px;object-fit:cover;transform:scaleX(-1);border-radius:12px;background:#0f172a}
       .kyc-selfie-fallback{font-size:12px}
       .kyc-selfie-fallback input{margin-top:8px}
-
-  return <section className="kyc-shell"><div className="kyc-card">
+    `}</style>
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>নিরাপদ অ্যাকাউন্ট যাচাই</span></div></div>
     <h1>পরিচয় যাচাই (KYC)</h1>
     <p>Justice ULM-এর পোস্ট, মেসেজ ও Marketplace ব্যবহারের আগে পরিচয় যাচাই সম্পন্ন করতে হবে। আপনার নথি ব্যক্তিগত স্টোরেজে রাখা হবে এবং শুধু অনুমোদিত যাচাইকারী দেখতে পারবেন।</p>
