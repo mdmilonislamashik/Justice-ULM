@@ -34,6 +34,13 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
   setLoading(false)
  }
  useEffect(()=>{refresh()},[userId])
+ useEffect(()=>{
+  if(!supabase)return
+  const inbox=supabase.channel('inbox-'+userId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},()=>{void refresh()})
+   .subscribe()
+  return ()=>{void supabase?.removeChannel(inbox)}
+ },[userId])
  useEffect(()=>{if(!supabase||!conversation)return;const load=async()=>{const {data,error}=await supabase!.from('messages').select('id,sender_id,body,created_at,edited_at,media_path,media_type,file_name').eq('conversation_id',conversation).order('created_at').limit(200);if(error)onNotice(error.message);else setMessages((data||[]) as Msg[])};load();const ch=supabase.channel('chat-'+conversation).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+conversation},load).on('presence',{event:'sync'},()=>setOnlineUsers(Object.keys(ch.presenceState()))).subscribe(async status=>{if(status==='SUBSCRIBED')await ch.track({user_id:userId,online_at:new Date().toISOString()})});return()=>{supabase?.removeChannel(ch);setOnlineUsers([])}},[conversation])
  useEffect(()=>{if(!supabase)return;let live=true;Promise.all(messages.filter(m=>m.media_path).map(async m=>{const {data}=await supabase!.storage.from('chat-attachments').createSignedUrl(m.media_path!,3600);return [m.id,data?.signedUrl||''] as const})).then(rows=>{if(live)setSignedMedia(Object.fromEntries(rows))});return()=>{live=false}},[messages])
  useEffect(()=>{if(!supabase||!activeGroup)return;supabase.from('group_posts').select('id,body,created_at,user_id').eq('group_id',activeGroup).order('created_at',{ascending:false}).limit(100).then(({data,error})=>{if(error)onNotice(error.message);else setGroupPosts(data||[])})},[activeGroup])
