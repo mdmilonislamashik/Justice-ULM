@@ -77,7 +77,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>পরিচয় যাচাই অ্যাডমিন</span></div></div>
     <h1>ম্যানুয়াল KYC পর্যালোচনা</h1>
     <p>ব্যবহারকারীর ভেরিফিকেশন আবেদন পর্যালোচনা করে অনুমোদন বা বাতিল করুন।</p>
-    <button className="kyc-primary" onClick={()=>setAdminView(false)}>নিজের KYC আবেদন / সেলফি ক্যাপচার খুলুন</button>
+    <button className="kyc-primary" onClick={()=>setAdminView(false)}>নিজের ভেরিফিকেশন আবেদন খুলুন</button>
     <button className="kyc-logout" onClick={onVerified}>অ্যাডমিন হিসেবে প্ল্যাটফর্মে প্রবেশ করুন</button>
     {rows.length===0?<p>এখনো কোনো আবেদন জমা পড়েনি।</p>:rows.map(row=><article className="kyc-review-row" key={row.id}>
       <div className="kyc-review-head"><b>{row.user_id}</b><span className={'kyc-status '+row.status}>{row.status==='pending_review'?'পর্যালোচনাধীন':row.status==='approved'?'অনুমোদিত':'বাতিল'}</span></div>
