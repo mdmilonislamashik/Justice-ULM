@@ -1,0 +1,28 @@
+name: Package Justice ULM source ZIP
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/package-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Create source archive
+        run: git archive --format=zip --prefix=Justice-ULM/ HEAD -o Justice-ULM-source.zip
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Justice-ULM-source
+          path: Justice-ULM-source.zip
+          if-no-files-found: error
+          retention-days: 30
