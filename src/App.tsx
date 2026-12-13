@@ -176,7 +176,7 @@ export default function App() {
       setViewedProfile(null)
     } finally { setProfileLoading(false) }
   }
-  const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'ভাষা', detail: 'বাংলা ও English' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
+  const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'ভাষা', detail: '১০টি ওয়েবসাইট ভাষা নির্বাচন' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
   async function runGlobalSearch(value = globalSearchQuery) {
     const tokens = [...new Set(value.toLocaleLowerCase().trim().split(/\\s+/).map(x=>x.replace(/[^\\p{L}\\p{N}_-]/gu,'')).filter(x=>x.length>=2))].slice(0,8)
     if (!tokens.length) { setGlobalSearchResults([]); setGlobalSearchError('কমপক্ষে ২টি অক্ষর লিখুন।'); return }
@@ -740,7 +740,6 @@ export default function App() {
       @media(max-width:520px){.post-options-menu{width:min(255px,84vw);right:-4px;padding:9px;gap:7px}.post-options-menu button{min-height:43px;font-size:13px}}
     `}</style>
 
-    <LanguageSelector/>
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
       <div className="top-actions">{session ? <><button type="button" className="icon-btn" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/></button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
@@ -809,6 +808,7 @@ export default function App() {
     </main> : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>লগইন করুন</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>নতুন অ্যাকাউন্ট তৈরি করুন</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> আপনার অ্যাকাউন্টের নিরাপত্তা আমাদের অগ্রাধিকার</small></div></main>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
+      <div className="settings-language-section"><div className="settings-subhead">ওয়েবসাইটের ভাষা / Website language</div><LanguageSelector/></div>
       {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><UserRound size={18}/></span><span>প্রোফাইল সেটিংস</span></button> : <>
         <div className="auth-brand-panel">
           <div className="auth-brand-symbol"><Scale size={38}/></div>
@@ -854,8 +854,7 @@ export default function App() {
             <div className="settings-subhead">পোস্টের ডিফল্ট গোপনীয়তা</div>
             <p className="security-copy">নতুন পোস্টের জন্য কারা দেখতে পারবেন তা বেছে নিন।</p>
             <select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">পাবলিক: সবাই দেখতে পারবেন</option><option value="followers">শুধু অনুসারী</option><option value="private">শুধু আমি</option></select>
-            <div className="settings-subhead">ভাষা ও অঞ্চল</div>
-            <label>ইন্টারফেসের ভাষা<select className="settings-visibility" value={preferredLanguage} onChange={e=>setPreferredLanguage(e.target.value as 'bn'|'en')}><option value="bn">বাংলা</option><option value="en">English</option></select><small>আপনার ভাষার পছন্দ সংরক্ষণ করুন।</small></label>
+            <div className="settings-subhead">অঞ্চল / Region</div>
             <label>অঞ্চল / দেশ<select className="settings-visibility" value={preferredRegion} onChange={e=>setPreferredRegion(e.target.value)}><option value="BD">বাংলাদেশ</option><option value="IN">ভারত</option><option value="GLOBAL">আন্তর্জাতিক</option></select></label>
             <div className="settings-subhead">নোটিফিকেশন</div>
             <label className="toggle-row"><input type="checkbox" checked={inAppNotifications} onChange={e=>setInAppNotifications(e.target.checked)}/> অ্যাপ নোটিফিকেশন</label>
