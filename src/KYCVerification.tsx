@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ShieldCheck, Upload, CheckCircle2, XCircle, LogOut, Eye, RefreshCw } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -29,6 +29,10 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   const [note,setNote]=useState('')
   const [reviewNotes,setReviewNotes]=useState<Record<string,string>>({})
   const [busyId,setBusyId]=useState('')
+  const [cameraOpen,setCameraOpen]=useState(false)
+  const [cameraError,setCameraError]=useState('')
+  const videoRef=useRef<HTMLVideoElement|null>(null)
+  const streamRef=useRef<MediaStream|null>(null)
 
   async function load() {
     if(!supabase)return
@@ -59,6 +63,37 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     setLoading(false)
   }
   useEffect(()=>{load()},[userId])
+  useEffect(()=>{
+    if(!cameraOpen)return
+    let cancelled=false
+    navigator.mediaDevices?.getUserMedia({video:{facingMode:'user'},audio:false})
+      .then(stream=>{
+        if(cancelled){stream.getTracks().forEach(track=>track.stop());return}
+        streamRef.current=stream
+        if(videoRef.current)videoRef.current.srcObject=stream
+        setCameraError('')
+      })
+      .catch(()=>setCameraError('ক্যামেরা চালু করা যায়নি। ব্রাউজারের Camera permission দিন অথবা নিচের বিকল্পে সেলফি ছবি আপলোড করুন।'))
+    return ()=>{
+      cancelled=true
+      streamRef.current?.getTracks().forEach(track=>track.stop())
+      streamRef.current=null
+    }
+  },[cameraOpen])
+  function captureSelfie(){
+    const video=videoRef.current
+    if(!video||!video.videoWidth||!video.videoHeight){setCameraError('ক্যামেরার ছবি প্রস্তুত হয়নি। আবার চেষ্টা করুন।');return}
+    const canvas=document.createElement('canvas')
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight
+    const context=canvas.getContext('2d')
+    if(!context){setCameraError('ছবি তৈরি করা যায়নি।');return}
+    context.drawImage(video,0,0,canvas.width,canvas.height)
+    canvas.toBlob(blob=>{
+      if(!blob){setCameraError('সেলফি সংরক্ষণ করা যায়নি।');return}
+      setSelfie(new File([blob],'kyc-selfie.jpg',{type:'image/jpeg'}))
+      setCameraOpen(false);setCameraError('')
+    },'image/jpeg',0.9)
+  }
 
   async function submit(e:React.FormEvent) {
     e.preventDefault()
@@ -114,6 +149,15 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     <button className="kyc-logout" onClick={onLogout}><LogOut size={16}/> লগআউট</button>
   </div></section>
 
+
+      .kyc-selfie-capture{display:grid;gap:10px;padding:15px;border:1px solid rgba(100,116,139,.25);border-radius:14px;background:rgba(100,116,139,.05)}
+      .kyc-selfie-capture>p{margin:0;font-size:13px;color:var(--muted,#64748b);line-height:1.6}
+      .kyc-selfie-ready{display:flex;align-items:center;gap:8px;color:#15803d;font-size:13px;font-weight:700}
+      .kyc-camera-box{display:grid;gap:10px}
+      .kyc-camera-box video{width:100%;max-height:340px;object-fit:cover;transform:scaleX(-1);border-radius:12px;background:#0f172a}
+      .kyc-selfie-fallback{font-size:12px}
+      .kyc-selfie-fallback input{margin-top:8px}
+
   return <section className="kyc-shell"><div className="kyc-card">
     <div className="kyc-brand"><ShieldCheck size={30}/><div><b>JUSTICE ULM</b><span>নিরাপদ অ্যাকাউন্ট যাচাই</span></div></div>
     <h1>পরিচয় যাচাই (KYC)</h1>
@@ -122,7 +166,12 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
       {status?.status==='rejected'&&<div className="kyc-rejected"><b>আগের আবেদনটি অনুমোদিত হয়নি।</b><span>{status.review_note||'সঠিক ও স্পষ্ট ছবি দিয়ে আবার আবেদন করুন।'}</span></div>}
       <label>NID কার্ডের সামনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setFront(e.target.files?.[0]||null)}/><small>{front?.name||'পরিষ্কার ছবি, সর্বোচ্চ ৫ MB'}</small></label>
       <label>NID কার্ডের পেছনের পাশ<input required type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setBack(e.target.files?.[0]||null)}/><small>{back?.name||'সব লেখা যেন স্পষ্ট দেখা যায়'}</small></label>
-      <label>আপনার সেলফি (ক্যামেরা দিয়ে তুলুন)<input required type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e=>setSelfie(e.target.files?.[0]||null)}/><small>{selfie?.name||'সামনে থেকে পরিষ্কার ছবি তুলুন, মাস্ক বা সানগ্লাস ছাড়া'}</small></label>
+      <div className="kyc-selfie-capture"><b>ধাপ ৩: আপনার সেলফি তুলুন</b><p>ক্যামেরার দিকে সরাসরি তাকিয়ে পরিষ্কার ছবি তুলুন। মুখে মাস্ক বা সানগ্লাস রাখবেন না।</p>
+        {selfie&&<div className="kyc-selfie-ready"><CheckCircle2 size={17}/> সেলফি ছবি প্রস্তুত: {selfie.name}</div>}
+        {cameraOpen?<div className="kyc-camera-box"><video ref={videoRef} autoPlay playsInline muted/><button type="button" className="kyc-primary" onClick={captureSelfie}>ছবি তুলুন</button><button type="button" className="kyc-logout" onClick={()=>setCameraOpen(false)}>ক্যামেরা বন্ধ করুন</button></div>:<button type="button" className="kyc-primary" onClick={()=>{setCameraError('');setCameraOpen(true)}}>ক্যামেরা চালু করে সেলফি তুলুন</button>}
+        {cameraError&&<p className="kyc-note">{cameraError}</p>}
+        <label className="kyc-selfie-fallback">ক্যামেরা কাজ না করলে সেলফি আপলোড করুন<input required={!selfie} type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e=>setSelfie(e.target.files?.[0]||null)}/></label>
+      </div>
       <label className="kyc-consent"><input type="checkbox" required/> আমি নিশ্চিত করছি যে নথিগুলো আমার নিজের এবং পরিচয় যাচাইয়ের জন্য এগুলো ব্যবহারে সম্মতি দিচ্ছি।</label>
       <button className="kyc-primary" disabled={saving}>{saving?'নিরাপদে জমা হচ্ছে…':'KYC আবেদন জমা দিন'}</button>
     </form>}
