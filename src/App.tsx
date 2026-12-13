@@ -374,6 +374,25 @@ export default function App() {
     })
   }, [session?.user?.id, postCollection])
 
+  async function ensureActiveAccountForPosting(): Promise<boolean> {
+    if (!supabase || !session) return false
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('is_active,admin_deleted_at,admin_banned_until')
+      .eq('id', session.user.id)
+      .maybeSingle()
+    if (error) {
+      setNotice('অ্যাকাউন্টের অবস্থা যাচাই করা যায়নি। আবার চেষ্টা করুন: ' + error.message)
+      return false
+    }
+    const banned = data?.admin_banned_until && new Date(data.admin_banned_until).getTime() > Date.now()
+    if (!data || data.is_active !== true || data.admin_deleted_at || banned) {
+      setNotice('আপনার অ্যাকাউন্ট বর্তমানে পোস্ট প্রকাশের জন্য সক্রিয় নয়।')
+      return false
+    }
+    return true
+  }
+
   async function ensureKycForPublishing(): Promise<boolean> {
     if (!supabase || !session) return false
     const { data, error } = await supabase
@@ -562,11 +581,11 @@ export default function App() {
     e.preventDefault()
     if (!supabase || !session || (!content.trim() && !selectedAttachment)) return
     if (selectedAttachment) { await uploadMedia(selectedAttachment); return }
-    if (!(await ensureKycForPublishing())) return
+    if (!(await ensureActiveAccountForPosting())) return
     setBusy(true)
     const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim(), visibility: defaultVisibility, declared_source: declaredSource })
     setBusy(false)
-    if (error) setNotice(error.message)
+    if (error) setNotice(error.code === '23505' ? 'এই একই পোস্ট আগে প্রকাশিত হয়েছে।' : error.message)
     else { setContent(''); setNotice('পোস্ট প্রকাশিত হয়েছে।'); loadPosts() }
   }
 
@@ -715,7 +734,7 @@ export default function App() {
 
   async function uploadMedia(file?: File) {
     if (!supabase || !session || !file) return
-    if (!(await ensureKycForPublishing())) return
+    if (!(await ensureActiveAccountForPosting())) return
     const extension = file.name.split('.').pop()?.toLowerCase() || ''
     const blockedExtensions = ['exe','dll','msi','msp','com','bat','cmd','scr','ps1','psm1','sh','bash','zsh','vbs','vbe','js','mjs','cjs','jse','wsf','wsh','jar','apk','aab','appx','dmg','iso','hta','reg','lnk','url','php','phtml','asp','aspx','jsp','svg']
     if (blockedExtensions.includes(extension)) { setNotice('নিরাপত্তার কারণে executable, script ও installable ফাইল আপলোড করা যাবে না।'); return }
@@ -738,7 +757,7 @@ export default function App() {
       const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: publicUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility })
       if (error) throw error
       setContent(''); setSelectedAttachment(null); setNotice('ফাইলসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts()
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।') }
+    } catch (error) { const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
     finally { setBusy(false) }
   }
 
