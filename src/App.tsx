@@ -36,7 +36,7 @@ async function inspectUploadFile(file: File, sha256: string): Promise<FileScan> 
   else if (bytes[0] === 0x50 && bytes[1] === 0x4b && [0x03,0x05,0x07].includes(bytes[2]) && [0x04,0x06,0x08].includes(bytes[3])) detected = 'zip/office'
   const ext = file.name.split('.').pop()?.toLowerCase() || ''
   const expected: Record<string,string[]> = {jpg:['jpeg'],jpeg:['jpeg'],png:['png'],gif:['gif'],pdf:['pdf'],webp:['webp'],wav:['wav'],mp3:['mp3'],flac:['flac'],ogg:['ogg'],webm:['webm/mkv'],mkv:['webm/mkv'],mp4:['mp4/mov'],mov:['mp4/mov'],zip:['zip/office'],docx:['zip/office'],xlsx:['zip/office'],pptx:['zip/office']}
-  const signatureMatch = detected === 'unknown' ? null : (expected[ext]?.includes(detected) ?? false)
+  const signatureMatch = detected === 'unknown' || !expected[ext] ? null : expected[ext].includes(detected)
   let duration: number | null = null
   if (file.type.startsWith('video/')) {
     duration = await new Promise<number | null>(resolve => {
