@@ -698,8 +698,12 @@ export default function App() {
     finally { setBusy(false) }
   }
 
-  return <div className="app-shell">
+  return <div className={`app-shell ${activeSocialSection ? "route-only-mode" : ""}`}>
     <style>{`
+      .app-shell.route-only-mode{min-height:100vh;display:block;padding:0;margin:0;background:var(--page,#f5f7fb)}
+      .app-shell.route-only-mode>.topbar,.app-shell.route-only-mode>.layout,.app-shell.route-only-mode>footer{display:none!important}
+      .app-shell.route-only-mode>.feature-route-page,.app-shell.route-only-mode>.admin-access-denied{min-height:100vh;margin:0;}
+      .app-shell.route-only-mode>main:not(.layout){max-width:none!important;margin:0!important;min-height:100vh;padding:clamp(12px,2vw,24px)!important;}
       .kyc-home-modal{width:min(96vw,760px);max-height:92vh;overflow-y:auto}.kyc-home-modal .kyc-shell{min-height:0;padding:14px 0;background:transparent}.kyc-home-modal .kyc-card{width:100%;max-width:none;box-shadow:none}
       .auth-gate{min-height:calc(100vh - 150px);display:grid;place-items:center;padding:36px 18px;background:radial-gradient(ellipse at 50% 20%,rgba(37,99,235,.10),transparent 55%)}
       .auth-gate-card{width:min(100%,510px);padding:clamp(28px,6vw,48px);border:1px solid rgba(100,116,139,.22);border-radius:28px;background:var(--card,#fff);box-shadow:0 24px 70px rgba(15,23,42,.12);text-align:center}
