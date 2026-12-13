@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: https://eiavsgovdwhvccanxoup.supabase.co
-      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      VITE_SUPABASE_ANON_KEY: sb_publishable_80kCvww5NE4l0Kt7CDax5Q_gubHbgNY
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
