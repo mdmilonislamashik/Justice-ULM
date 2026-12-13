@@ -653,3 +653,29 @@
 
 .post-author-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .post-author-line .post-visibility-status{margin-top:0;padding:3px 8px;font-size:10px}
+
+
+/* 3D animated post composer */
+.composer-3d{position:relative;overflow:visible;align-items:flex-start;padding:20px;border:1px solid #cbd8e8;border-bottom:4px solid #aebfd2;border-radius:19px;background:linear-gradient(145deg,#ffffff 0%,#f6f9ff 58%,#edf3fb 100%);box-shadow:0 4px 0 #dce5f0,0 12px 28px rgba(25,48,82,.11),inset 0 1px 0 #fff;animation:composerRise .65s cubic-bezier(.2,.75,.25,1) both;transition:transform .22s ease,box-shadow .22s ease}
+.composer-3d:focus-within{transform:translateY(-2px);box-shadow:0 6px 0 #d5e0ee,0 17px 34px rgba(25,48,82,.15),inset 0 1px 0 #fff}
+.composer-body{display:grid;gap:13px}
+.composer-heading{display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:9px;color:#1c3455}
+.composer-heading>b{font-size:14px;line-height:1.4}
+.composer-heading>small{grid-column:2;color:#8390a4;font-size:11px;margin-top:1px}
+.composer-heading-icon{grid-row:span 2;width:30px;height:30px;display:grid;place-items:center;border:1px solid #c9d8eb;border-radius:10px;background:linear-gradient(145deg,#fff,#e5eef9);color:#37628f;box-shadow:0 3px 0 #d5e0ee,0 5px 9px rgba(28,48,78,.10),inset 0 1px 0 #fff;animation:composerSparkle 3s ease-in-out infinite}
+.composer-3d .composer-textarea{min-height:100px;padding:14px 15px;border:1px solid #dce5f0;border-radius:13px;background:linear-gradient(145deg,#fff,#f9fbff);color:#26364d;box-shadow:inset 0 2px 6px rgba(31,55,87,.045);font:inherit;line-height:1.7;transition:border-color .2s ease,box-shadow .2s ease}
+.composer-3d .composer-textarea:focus{border-color:#8eacd1;box-shadow:0 0 0 4px rgba(72,125,185,.10),inset 0 2px 6px rgba(31,55,87,.04);outline:none}
+.composer-toolbar{justify-content:flex-start;flex-wrap:wrap;gap:10px;border-top:1px solid #e5ebf3;padding-top:14px}
+.attach-3d,.composer-select,.publish-3d{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 13px;border:1px solid #c7d5e6;border-bottom:3px solid #a9bbd1;border-radius:11px;background:linear-gradient(145deg,#fff,#eaf1fa);color:#345273;font-size:12px;font-weight:800;box-shadow:0 3px 0 #dbe4ef,0 6px 12px rgba(27,52,86,.09),inset 0 1px 0 #fff;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.attach-3d:hover,.composer-select:hover{transform:translateY(-2px);border-color:#91abc9;box-shadow:0 5px 0 #ccd9e8,0 9px 15px rgba(27,52,86,.13),inset 0 1px 0 #fff}
+.attach-3d:active,.composer-select:active,.publish-3d:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #cbd8e7,0 2px 4px rgba(27,52,86,.10)}
+.composer-select{color:#52657e}
+.composer-select select{max-width:125px;border:0;background:transparent;color:#263d5b;font:inherit;font-size:12px;font-weight:800;outline:none;cursor:pointer}
+.publish-3d{margin-left:auto;min-width:142px;border-color:#155e75;border-bottom-color:#0b4357;background:linear-gradient(145deg,#2c8da5,#155e75);color:#fff;box-shadow:0 3px 0 #b7d3df,0 8px 16px rgba(21,94,117,.22),inset 0 1px 0 rgba(255,255,255,.35);letter-spacing:.15px;animation:publishBreath 3.2s ease-in-out infinite}
+.publish-3d:hover:not(:disabled){transform:translateY(-3px);background:linear-gradient(145deg,#36a1b9,#176c87);box-shadow:0 6px 0 #b7d3df,0 12px 20px rgba(21,94,117,.27),inset 0 1px 0 rgba(255,255,255,.4)}
+.publish-3d:disabled{opacity:.48;cursor:not-allowed;animation:none}
+@keyframes composerRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes composerSparkle{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(8deg) scale(1.08)}}
+@keyframes publishBreath{0%,100%{box-shadow:0 3px 0 #b7d3df,0 8px 16px rgba(21,94,117,.20),inset 0 1px 0 rgba(255,255,255,.35)}50%{box-shadow:0 3px 0 #b7d3df,0 10px 21px rgba(21,94,117,.31),inset 0 1px 0 rgba(255,255,255,.4)}}
+@media(max-width:650px){.composer-3d{gap:10px;padding:14px}.composer-toolbar{align-items:stretch}.attach-3d,.composer-select,.publish-3d{flex:1 1 calc(50% - 8px);min-width:0}.composer-select select{max-width:100px}.publish-3d{margin-left:0;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.composer-3d,.composer-heading-icon,.publish-3d{animation:none!important;transition:none!important}}
