@@ -345,10 +345,17 @@ export default function App() {
       else setNotice(data.message || 'অ্যাকাউন্ট তৈরির অনুরোধ সফল। ইমেইল যাচাই করতে হবে।')
       return
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
     setBusy(false)
-    if (error) setNotice(error.message)
-    else { setShowSettings(false); setShowProfileSettings(false); setEmail(''); setPassword(''); setNotice('লগইন সফল হয়েছে। স্বাগতম!') }
+    if (error) {
+      if (error.message.toLowerCase().includes('invalid login credentials')) {
+        setNotice('ইমেইল বা পাসওয়ার্ড সঠিক নয়। ইমেইলটি ভালোভাবে মিলিয়ে দেখুন। পাসওয়ার্ড মনে না থাকলে “Forgot password?” চাপুন।')
+      } else if (error.message.toLowerCase().includes('email not confirmed')) {
+        setNotice('আপনার ইমেইল এখনো যাচাই করা হয়নি। ইনবক্সে Justice ULM-এর যাচাইকরণ লিংক খুলুন।')
+      } else {
+        setNotice(error.message)
+      }
+    } else { setShowSettings(false); setShowProfileSettings(false); setEmail(''); setPassword(''); setNotice('লগইন সফল হয়েছে। স্বাগতম!') }
   }
 
   async function createPost(e: FormEvent) {
