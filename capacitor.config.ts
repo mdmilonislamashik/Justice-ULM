@@ -4,11 +4,8 @@ const config: CapacitorConfig = {
   appId: 'com.justiceulm.social',
   appName: 'Justice ULM',
   webDir: 'dist',
-  server: {
-    url: 'https://justice-ulm.vercel.app',
-    cleartext: false,
-    androidScheme: 'https',
-  },
+  // Load the built app bundled inside the APK. Do not depend on a remote
+  // Vercel page during startup, which can leave Android WebView on a white screen.
   android: {
     allowMixedContent: false,
   },
