@@ -617,3 +617,25 @@
 .post-privacy-choice-list .privacy-choice-btn.selected{border-color:#0f766e;border-bottom-color:#075e57;background:linear-gradient(145deg,#e7fffa,#c9f4eb);color:#075e57}
 .post-privacy-choice-list .privacy-choice-btn:disabled{opacity:.55;cursor:wait}
 .post-privacy-editor>.privacy-cancel-btn{width:100%;min-height:32px;border:1px solid #cbd5e1;border-bottom:3px solid #aebdce;border-radius:9px;background:linear-gradient(145deg,#fff,#e8eef6);color:#334155;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+
+
+/* Always-visible audience status on the author's own posts */
+.post-visibility-status{
+  display:inline-flex;
+  align-items:center;
+  width:max-content;
+  max-width:100%;
+  margin-top:5px;
+  padding:4px 9px;
+  border:1px solid #cbd5e1;
+  border-radius:999px;
+  background:linear-gradient(145deg,#fff,#edf3f8);
+  color:#334155;
+  font-size:11px;
+  line-height:1.35;
+  font-weight:800;
+  box-shadow:0 2px 5px rgba(24,48,79,.08),inset 0 1px 0 #fff;
+}
+.post-visibility-status.public{border-color:#a8d8c2;background:linear-gradient(145deg,#f0fff7,#dff6e9);color:#17633d}
+.post-visibility-status.followers{border-color:#b8c9eb;background:linear-gradient(145deg,#f3f7ff,#e2ebff);color:#31558e}
+.post-visibility-status.private{border-color:#e2c6a0;background:linear-gradient(145deg,#fff9ef,#f8ecd8);color:#86551c}
