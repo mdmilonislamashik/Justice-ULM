@@ -38,6 +38,9 @@ export default function App() {
   const [commentBusyPostId, setCommentBusyPostId] = useState<string | null>(null)
   const [declaredSource, setDeclaredSource] = useState('original')
   const [busy, setBusy] = useState(false)
+  const [authInitialized, setAuthInitialized] = useState(false)
+  const [initialLoading, setInitialLoading] = useState(true)
+  const [routeLoading, setRouteLoading] = useState(false)
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -125,8 +128,9 @@ export default function App() {
   })
 
   useEffect(() => {
-    if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    if (!supabase) { setAuthInitialized(true); setInitialLoading(false); return }
+    let mounted = true
+    supabase.auth.getSession().then(({ data }) => { if (mounted) setSession(data.session) }).catch((error) => { if (mounted) setNotice(error?.message || 'সেশন যাচাই করা যায়নি।') }).finally(() => { if (mounted) setAuthInitialized(true) })
     const { data: listener } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (event === 'PASSWORD_RECOVERY' && s) {
@@ -141,7 +145,7 @@ export default function App() {
         setNotice('লগইন সফল হয়েছে। স্বাগতম!')
       }
     })
-  return () => listener.subscription.unsubscribe()
+  return () => { mounted = false; listener.subscription.unsubscribe() }
   }, [])
 
   useEffect(() => {
@@ -172,16 +176,32 @@ export default function App() {
     }
   }
   useEffect(() => {
-    if (!session || !supabase) return
+    if (!authInitialized) return
+    if (!session || !supabase) { setInitialLoading(false); return }
+    let mounted = true
     const client = supabase
-    loadPosts()
-    client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle().then(async ({ data, error }) => {
-      if (error) setNotice(error.message)
-      if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false) }
-      const { data: prefs } = await client.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
-      if (prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
-    })
-  }, [session, postCollection])
+    setInitialLoading(true)
+    Promise.all([
+      loadPosts(),
+      (async () => {
+        const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle()
+        if (!mounted) return
+        if (error) setNotice(error.message)
+        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false) }
+        const { data: prefs } = await client.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
+        if (mounted && prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
+      })()
+    ]).catch((error) => { if (mounted) setNotice(error?.message || 'প্রাথমিক তথ্য লোড করা যায়নি।') })
+      .finally(() => { if (mounted) setInitialLoading(false) })
+    return () => { mounted = false }
+  }, [authInitialized, session?.user?.id, postCollection])
+
+  useEffect(() => {
+    if (!authInitialized || !activeSocialSection) { setRouteLoading(false); return }
+    setRouteLoading(true)
+    const timer = window.setTimeout(() => setRouteLoading(false), 420)
+    return () => window.clearTimeout(timer)
+  }, [activeSocialSection, authInitialized])
 
   async function findAvailableUsername(baseName: string) {
     if (!supabase || !session) return null
@@ -572,7 +592,7 @@ export default function App() {
     {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
-    {busy && <div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>অনুগ্রহ করে অপেক্ষা করুন…</b><small>Justice ULM</small></div></div>}
+    {(initialLoading || busy || routeLoading) && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>{initialLoading ? 'Justice ULM প্রস্তুত হচ্ছে…' : routeLoading ? 'পেজ খোলা হচ্ছে…' : 'অনুগ্রহ করে অপেক্ষা করুন…'}</b><small>JUSTICE ULM</small></div></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
 }
