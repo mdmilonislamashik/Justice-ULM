@@ -146,7 +146,7 @@ export default function App() {
   const [emailNotifications, setEmailNotifications] = useState(false)
   const [isDeactivated, setIsDeactivated] = useState(false)
   const [defaultVisibility, setDefaultVisibility] = useState<'public'|'followers'|'private'>(() => (localStorage.getItem('justice-ulm-visibility') as 'public'|'followers'|'private') || 'public')
-  const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>(() => (localStorage.getItem('justice-ulm-language') as 'bn'|'en') || 'bn')
+  const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>(() => localStorage.getItem('justice-ulm-site-language') === 'en' ? 'en' : 'bn')
   const [preferredRegion, setPreferredRegion] = useState(() => localStorage.getItem('justice-ulm-region') || 'BD')
 
   useEffect(() => {
