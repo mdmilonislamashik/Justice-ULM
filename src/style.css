@@ -1361,3 +1361,22 @@ footer{padding:24px 16px 30px}
 .google-translate-engine{position:fixed!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
 .goog-te-banner-frame,.skiptranslate iframe{display:none!important}
 body{top:0!important}
+
+
+/* Justice ULM global 3D action buttons and always-visible top settings */
+.topbar{position:sticky;top:0;z-index:50}
+.top-actions{gap:10px}
+.top-actions .icon-btn{min-height:42px;padding:9px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(226,232,240,.28);border-radius:13px;background:linear-gradient(145deg,#314663,#14243a);color:#f8fafc;box-shadow:5px 6px 12px rgba(0,0,0,.28),-2px -2px 7px rgba(255,255,255,.08);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+.top-actions .icon-btn:hover{transform:translateY(-2px);filter:brightness(1.12);box-shadow:7px 9px 15px rgba(0,0,0,.3),-2px -2px 7px rgba(255,255,255,.1)}
+.top-actions .icon-btn:active{transform:translateY(2px);box-shadow:inset 3px 3px 7px rgba(0,0,0,.32),inset -2px -2px 5px rgba(255,255,255,.08)}
+.top-actions .icon-btn:focus-visible{outline:3px solid #f2c66d;outline-offset:3px}
+.top-actions .settings-trigger{background:linear-gradient(145deg,#d8ad5a,#8b6428);border-color:#e6c77f;color:#172033}
+.primary,.auth-gate-btn,.admin-home-action,.settings-menu-btn,.cancel-btn,.danger-btn{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;box-shadow:4px 5px 9px rgba(15,23,42,.13),-2px -2px 6px rgba(255,255,255,.8)}
+.primary:hover,.auth-gate-btn:hover,.admin-home-action:hover,.settings-menu-btn:hover,.cancel-btn:hover,.danger-btn:hover{transform:translateY(-2px);filter:brightness(1.03)}
+.primary:active,.auth-gate-btn:active,.admin-home-action:active,.settings-menu-btn:active,.cancel-btn:active,.danger-btn:active{transform:translateY(1px);box-shadow:inset 3px 3px 6px rgba(15,23,42,.15)}
+.settings-language-section{padding:14px;margin:0 0 16px;border:1px solid #e2e8f0;border-radius:14px;background:linear-gradient(145deg,#f8fbff,#eaf0f8);box-shadow:inset 1px 1px 3px rgba(255,255,255,.9),4px 5px 12px rgba(15,23,42,.08)}
+.settings-language-control{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 10px;margin-top:8px}
+.settings-language-control select{grid-column:1/-1;width:100%;min-height:44px;padding:10px 12px;border:1px solid #b8c6d8;border-radius:11px;background:linear-gradient(145deg,#fff,#e9eff7);color:#172033;font:inherit;font-weight:650;box-shadow:3px 4px 8px rgba(15,23,42,.1);cursor:pointer}
+.google-translate-engine{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
+@media(max-width:650px){.top-actions .icon-btn{display:inline-flex!important;min-height:39px;padding:8px 10px;font-size:12px}.top-actions .icon-btn span{display:inline}.top-actions{gap:7px}}
+@media(prefers-reduced-motion:reduce){.top-actions .icon-btn,.primary,.auth-gate-btn,.admin-home-action,.settings-menu-btn{transition:none}}
