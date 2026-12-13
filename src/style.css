@@ -1685,3 +1685,17 @@ body {
   .layout>.left-panel .primary-navigation>a .nav-icon svg{width:23px!important;height:23px!important}
 }
 @media(prefers-reduced-motion:reduce){.primary-navigation>a{transition:none!important}}
+
+
+/* Legal Library is a dedicated full-screen page, never an inline feed section. */
+.law-library.is-open{position:fixed!important;inset:0!important;z-index:100000!important;display:block!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:clamp(18px,3vw,40px)!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;border:0!important;border-radius:0!important;background:#f5f7fb!important;color:#172033!important;box-shadow:none!important}
+.law-library.is-open .law-heading{max-width:1100px!important;margin:0 auto 22px!important;padding:0 0 18px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;border-bottom:1px solid #dbe3ed!important}
+.law-library.is-open .law-heading h2{color:#142b45!important;font-size:clamp(23px,3vw,34px)!important}
+.law-library.is-open .law-heading p{color:#526176!important}
+.law-heading-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.law-back-button{min-height:44px;padding:10px 16px;border:1px solid #b8c7d8;border-radius:13px;background:linear-gradient(145deg,#fff,#e4ebf4);color:#17324d;font:inherit;font-weight:750;cursor:pointer;box-shadow:5px 6px 10px rgba(15,23,42,.16),-3px -3px 7px rgba(255,255,255,.95);transition:transform .16s ease,box-shadow .16s ease}
+.law-back-button:hover{transform:translateY(-2px);box-shadow:7px 8px 13px rgba(15,23,42,.2),-3px -3px 7px #fff}
+.law-back-button:active{transform:translateY(1px);box-shadow:inset 3px 3px 6px rgba(15,23,42,.16)}
+.law-library.is-open .law-search,.law-library.is-open .law-list,.law-library.is-open .law-source,.law-library.is-open .law-disclaimer{display:block!important;width:min(100%,1100px)!important;margin-left:auto!important;margin-right:auto!important}
+.law-library.is-open .law-list{display:grid!important}
+@media(max-width:600px){.law-library.is-open{padding:16px!important}.law-library.is-open .law-heading{align-items:flex-start!important;flex-direction:column!important}.law-heading-actions{width:100%;justify-content:space-between}.law-back-button{min-height:42px;font-size:13px}}
