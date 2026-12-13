@@ -1380,3 +1380,39 @@ body{top:0!important}
 .google-translate-engine{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
 @media(max-width:650px){.top-actions .icon-btn{display:inline-flex!important;min-height:39px;padding:8px 10px;font-size:12px}.top-actions .icon-btn span{display:inline}.top-actions{gap:7px}}
 @media(prefers-reduced-motion:reduce){.top-actions .icon-btn,.primary,.auth-gate-btn,.admin-home-action,.settings-menu-btn{transition:none}}
+
+
+/* Keep Lucide icons visible in the top Search and Settings buttons */
+.top-actions .icon-btn.search-trigger,
+.top-actions .icon-btn.settings-trigger{
+  display:inline-flex!important;
+  width:auto!important;
+  min-width:42px;
+  height:auto!important;
+  min-height:42px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:8px!important;
+  overflow:visible!important;
+}
+.top-actions .icon-btn.search-trigger svg,
+.top-actions .icon-btn.settings-trigger svg{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:19px!important;
+  height:19px!important;
+  min-width:19px!important;
+  flex:0 0 19px!important;
+  stroke:currentColor!important;
+}
+.top-actions .icon-btn.search-trigger span,
+.top-actions .icon-btn.settings-trigger span{display:inline!important;visibility:visible!important}
+@media(max-width:650px){
+ .top-actions .icon-btn.search-trigger,
+ .top-actions .icon-btn.settings-trigger{
+  width:auto!important;min-width:40px;height:40px!important;min-height:40px!important;padding:8px 10px!important
+ }
+ .top-actions .icon-btn.search-trigger svg,
+ .top-actions .icon-btn.settings-trigger svg{width:18px!important;height:18px!important;min-width:18px!important;flex-basis:18px!important}
+}
