@@ -14,7 +14,7 @@ const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","M
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
-  return MENU_ITEMS.find(item => routeSlug(item) === slug) || null
+  return MENU_ITEMS.filter(item => !['Feeds', 'Settings & privacy', 'Help & support', 'Add account'].includes(item)).find(item => routeSlug(item) === slug) || null
 }
 
 type Profile = { id: string; display_name: string | null; username: string | null; avatar_url: string | null }
@@ -38,8 +38,6 @@ export default function App() {
   const [commentBusyPostId, setCommentBusyPostId] = useState<string | null>(null)
   const [declaredSource, setDeclaredSource] = useState('original')
   const [busy, setBusy] = useState(false)
-  const [pageLoading, setPageLoading] = useState(false)
-  const [loadingText, setLoadingText] = useState('লোড হচ্ছে…')
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -77,35 +75,31 @@ export default function App() {
     setActiveSocialSection(null)
   }
 
+  function clearActiveRoute() {
+    window.history.pushState(null, '', window.location.pathname + window.location.search)
+    setActiveSocialSection(null)
+  }
+
   function handleSettingsMenuItem(label: string) {
-    window.history.pushState(null, '', window.location.pathname + window.location.search + '#/' + routeSlug(label))
-    setActiveSocialSection(label)
     setShowSettings(false)
-    if (label === 'Help & support') { setShowSettings(false); setShowHelpSupport(true); return }
-    if (label === 'Add account') { setShowSettings(false); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
-    if (label === 'Creator Dashboard' && session) { setShowSettings(false); setActiveSocialSection('Creator Dashboard'); return }
-    if (label === 'Marketplace' && session) { setShowSettings(false); setActiveSocialSection('Marketplace'); return }
-    if (label === 'Ad Center' && session) { setShowSettings(false); setActiveSocialSection('Ad Center'); return }
-    if (label === 'Ad Approval' && session) { setShowSettings(false); setActiveSocialSection('Ad Approval'); return }
-    if (['Messages','Groups','Friends'].includes(label)) { setShowSettings(false); setActiveSocialSection(label); return }
-    if (label === 'Feeds') { showOptionLoading('নিউজ ফিড লোড হচ্ছে…'); return }
+    if (label === 'Help & support') { clearActiveRoute(); setShowHelpSupport(true); return }
+    if (label === 'Add account') { clearActiveRoute(); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
     if (label === 'Settings & privacy') {
-      setShowSettings(false)
+      clearActiveRoute()
       setShowSecuritySettings(true)
       setShowProfileSettings(true)
       window.setTimeout(() => document.querySelector('.settings-security-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180)
       return
     }
-    showOptionLoading(label + ' খুলছে…')
-    window.setTimeout(() => {
-      setNotice(label + ' ফিচারটি এখনো চালু হয়নি। পরবর্তী সংস্করণে যুক্ত করা হবে।')
-    }, 560)
-  }
-
-  function showOptionLoading(label = 'লোড হচ্ছে…') {
-    setLoadingText(translate(label, preferredLanguage))
-    setPageLoading(true)
-    window.setTimeout(() => setPageLoading(false), 550)
+    if (label === 'Feeds') {
+      clearActiveRoute()
+      setPostCollection('feed')
+      window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+      return
+    }
+    if (!MENU_ITEMS.includes(label)) return
+    window.history.pushState(null, '', window.location.pathname + window.location.search + '#/' + routeSlug(label))
+    setActiveSocialSection(label)
   }
 
   useEffect(() => {
@@ -487,7 +481,7 @@ export default function App() {
     {session ? <main className="layout">
       <aside className="left-panel">
         <div className="welcome"><div className="avatar big">{session && avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : 'J'}</div><h2>ন্যায়ের পক্ষে আপনার কণ্ঠ</h2><p>Share responsibly. Speak freely. Respect everyone.</p></div>
-        <nav><a className="active" href="#feed" onClick={() => showOptionLoading("নিউজ ফিড লোড হচ্ছে…")}>◉ <span>নিউজ ফিড</span></a><a href="#law-library" onClick={e => { e.preventDefault(); setLawLibraryOpen(true); window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }}>⚖ <span>আইন ও ধারা</span></a><a href="#communities" onClick={() => showOptionLoading("কমিউনিটি লোড হচ্ছে…")}>◎ <span>কমিউনিটি</span></a><a href="#messages" onClick={() => showOptionLoading("মেসেজ লোড হচ্ছে…")}>✉ <span>মেসেজ</span></a><a href="#guidelines" onClick={() => showOptionLoading("নীতিমালা লোড হচ্ছে…")}>⚖ <span>কমিউনিটি নীতিমালা</span></a></nav>
+        <nav><a className={!activeSocialSection ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}>◉ <span>নিউজ ফিড</span></a><a href="#law-library" onClick={e => { e.preventDefault(); clearActiveRoute(); setLawLibraryOpen(true); window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }}>⚖ <span>আইন ও ধারা</span></a><a href="#communities" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Groups') }}>◎ <span>কমিউনিটি</span></a><a href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}>✉ <span>মেসেজ</span></a><a href="#guidelines" onClick={e => { e.preventDefault(); clearActiveRoute(); document.getElementById('guidelines')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>⚖ <span>কমিউনিটি নীতিমালা</span></a></nav>
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
       <section className="feed" id="feed">
@@ -576,8 +570,9 @@ export default function App() {
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Ad Center' && session && <AdCenter userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
-    {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Marketplace'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
-    {(pageLoading || busy) && <div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>{busy ? "অনুগ্রহ করে অপেক্ষা করুন…" : loadingText}</b><small>Justice ULM</small></div></div>}
+    {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
+    {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
+    {busy && <div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>অনুগ্রহ করে অপেক্ষা করুন…</b><small>Justice ULM</small></div></div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
 }
