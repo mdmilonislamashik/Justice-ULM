@@ -150,6 +150,66 @@ export default function App() {
   const [preferredRegion, setPreferredRegion] = useState(() => localStorage.getItem('justice-ulm-region') || 'BD')
 
   useEffect(() => {
+    const handleLanguageChange = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail
+      if (next === 'bn' || next === 'en') {
+        localStorage.setItem('justice-ulm-site-language', next)
+        setPreferredLanguage(next)
+      }
+    }
+    window.addEventListener('justice-language-change', handleLanguageChange)
+    return () => window.removeEventListener('justice-language-change', handleLanguageChange)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = preferredLanguage
+    document.documentElement.dir = 'ltr'
+    localStorage.setItem('justice-ulm-site-language', preferredLanguage)
+    const dictionary = preferredLanguage === 'en' ? translations : reverseTranslations
+    const excluded = 'input,textarea,select option,.post-content,.comment-body,.user-generated,.profile-name,[contenteditable="true"],script,style'
+    const translateTree = (root: Node) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const parent = node.parentElement
+          if (!parent || parent.closest(excluded)) return NodeFilter.FILTER_REJECT
+          return NodeFilter.FILTER_ACCEPT
+        }
+      })
+      const nodes: Text[] = []
+      while (walker.nextNode()) nodes.push(walker.currentNode as Text)
+      for (const node of nodes) {
+        const original = node.nodeValue || ''
+        const trimmed = original.trim()
+        if (!trimmed) continue
+        const translated = dictionary[trimmed]
+        if (translated && translated !== trimmed) {
+          const start = original.indexOf(trimmed)
+          node.nodeValue = original.slice(0, start) + translated + original.slice(start + trimmed.length)
+        }
+      }
+      if (root instanceof Element) {
+        for (const attr of ['placeholder', 'aria-label', 'title']) {
+          const value = root.getAttribute(attr)
+          if (value && dictionary[value]) root.setAttribute(attr, dictionary[value])
+        }
+      }
+    }
+    translateTree(document.body)
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'childList') record.addedNodes.forEach(node => translateTree(node))
+        else if (record.type === 'characterData' && record.target.parentElement?.closest(excluded) === null) {
+          const node = record.target as Text
+          const value = (node.nodeValue || '').trim()
+          if (value && dictionary[value]) node.nodeValue = dictionary[value]
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [preferredLanguage])
+
+  useEffect(() => {
     const syncRoute = () => setActiveSocialSection(getRouteSection())
     window.addEventListener('hashchange', syncRoute)
     window.addEventListener('popstate', syncRoute)
