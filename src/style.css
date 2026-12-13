@@ -1330,3 +1330,24 @@ footer{padding:24px 16px 30px}
  .composer-profile{width:34px;height:34px;flex-basis:34px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Keep exactly one selected workspace navigation item highlighted. */
+.primary-navigation a:not(.active){
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  color:#52647a!important;
+}
+.primary-navigation a:not(.active) small{color:#9aa6b5!important}
+.primary-navigation a:not(.active) .nav-icon{color:inherit!important;filter:none!important}
+@media(max-width:650px){
+  .primary-navigation .home-navigation-link:not(.active),
+  .primary-navigation .profile-navigation-link:not(.active){
+    background:transparent!important;
+    border-color:transparent!important;
+    box-shadow:none!important;
+    color:#52647a!important;
+  }
+  .primary-navigation .home-navigation-link:not(.active) .nav-icon,
+  .primary-navigation .profile-navigation-link:not(.active) .nav-icon{color:inherit!important;filter:none!important}
+}
