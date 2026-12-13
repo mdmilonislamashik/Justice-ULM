@@ -146,7 +146,7 @@ export default function App() {
   const [emailNotifications, setEmailNotifications] = useState(false)
   const [isDeactivated, setIsDeactivated] = useState(false)
   const [defaultVisibility, setDefaultVisibility] = useState<'public'|'followers'|'private'>(() => (localStorage.getItem('justice-ulm-visibility') as 'public'|'followers'|'private') || 'public')
-  const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>(() => localStorage.getItem('justice-ulm-site-language') === 'en' ? 'en' : 'bn')
+  const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>('en')
   const [preferredRegion, setPreferredRegion] = useState(() => localStorage.getItem('justice-ulm-region') || 'BD')
 
   useEffect(() => {
@@ -790,13 +790,12 @@ export default function App() {
     {session ? <main className="layout">
       <aside className="left-panel">
         <div className="welcome"><div className="avatar big">{session && avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : 'J'}</div><h2>ন্যায়ের পক্ষে আপনার কণ্ঠ</h2><p>Share responsibly. Speak freely. Respect everyone.</p></div>
-        <nav className="primary-navigation">
-          <div className="sidebar-section-label">WORKSPACE</div>
-          <a aria-label="নিউজফিড" title="নিউজফিড" className={activePrimaryNav === 'News Feed' ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setActivePrimaryNav('News Feed'); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}><span className="nav-icon"><Newspaper/></span><span>নিউজফিড</span><small>News Feed</small></a>
-          <a className={activePrimaryNav === 'Messages' ? 'active' : ''} aria-label="মেসেজ" title="মেসেজ" href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}><span className="nav-icon"><MessageSquare/></span><span>মেসেজ</span><small>Messages</small></a>
-          <a className={activePrimaryNav === 'Groups' ? 'active' : ''} aria-label="কমিউনিটি" title="কমিউনিটি" href="#communities" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Groups') }}><span className="nav-icon"><UsersRound/></span><span>কমিউনিটি</span><small>Community</small></a>
-          <a className={activePrimaryNav === 'Creator Dashboard' ? 'active' : ''} aria-label="ড্যাশবোর্ড" title="ড্যাশবোর্ড" href="#creator-dashboard" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Creator Dashboard') }}><span className="nav-icon"><LayoutDashboard/></span><span>ড্যাশবোর্ড</span><small>Dashboard</small></a>
-          <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="প্রোফাইল" title="প্রোফাইল" href="#profile-settings" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><span className="nav-icon"><UserRoundCog/></span><span>প্রোফাইল</span><small>Profile</small></a>
+        <nav className="primary-navigation" aria-label="Primary navigation">
+          <a aria-label="News Feed" title="News Feed" className={activePrimaryNav === 'News Feed' ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setActivePrimaryNav('News Feed'); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}><span className="nav-icon"><Newspaper/></span><span>News Feed</span></a>
+          <a className={activePrimaryNav === 'Messages' ? 'active' : ''} aria-label="Messages" title="Messages" href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}><span className="nav-icon"><MessageSquare/></span><span>Messages</span></a>
+          <a className={activePrimaryNav === 'Creator Dashboard' ? 'active' : ''} aria-label="Dashboard" title="Dashboard" href="#creator-dashboard" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Creator Dashboard') }}><span className="nav-icon"><LayoutDashboard/></span><span>Dashboard</span></a>
+          <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="Profile" title="Profile" href="#profile-settings" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><span className="nav-icon"><UserRoundCog/></span><span>Profile</span></a>
+          <a className={activePrimaryNav === 'Menu' ? 'active' : ''} aria-label="Menu" title="Menu" href="#menu" onClick={e => { e.preventDefault(); setActivePrimaryNav('Menu'); setShowSettings(true); }}><span className="nav-icon"><MoreVertical/></span><span>Menu</span></a>
         </nav>
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
