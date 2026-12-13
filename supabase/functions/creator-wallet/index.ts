@@ -9,7 +9,6 @@ const cors = {
 };
 const reply = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: cors });
-const mask = (value: string) => value.length < 5 ? "••••" : "••••" + value.slice(-4);
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -31,32 +30,12 @@ Deno.serve(async (req: Request) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ success: false, error: "অনুরোধের তথ্য সঠিক নয়।" }, 400); }
   const action = String(body.action || "");
-  const db = admin.schema("private");
 
   try {
     if (action === "wallet_summary") {
-      const [ledger, methods, requests, application] = await Promise.all([
-        db.from("creator_wallet_ledger").select("id,amount,entry_type,description,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
-        db.from("creator_payment_methods").select("id,method_type,account_holder,account_number,bank_name,branch_name,routing_number,is_default").eq("user_id", userId).order("created_at", { ascending: false }),
-        db.from("creator_withdrawal_requests").select("id,amount,status,payout_reference,admin_note,requested_at,paid_at").eq("user_id", userId).order("requested_at", { ascending: false }).limit(50),
-        admin.from("creator_monetization_applications").select("status").eq("user_id", userId).maybeSingle(),
-      ]);
-      for (const x of [ledger, methods, requests, application]) if (x.error) throw x.error;
-      const entries = ledger.data || [];
-      const balance = entries.reduce((sum: number, row: any) => sum + Number(row.amount), 0);
-      const reserved = (requests.data || []).filter((r: any) => ["pending_review", "approved"].includes(r.status)).reduce((sum: number, r: any) => sum + Number(r.amount), 0);
-      return reply({
-        success: true,
-        balance: Number(balance.toFixed(2)),
-        reserved: Number(reserved.toFixed(2)),
-        available: Number((balance - reserved).toFixed(2)),
-        application_status: application.data?.status || "not_applied",
-        entries,
-        payment_methods: (methods.data || []).map((m: any) => ({ ...m, account_number_masked: mask(m.account_number), account_number: undefined })),
-        withdrawals: requests.data || [],
-        minimum_withdrawal: 500,
-        currency: "BDT",
-      });
+      const { data, error } = await admin.rpc("service_get_creator_wallet", { p_user_id: userId });
+      if (error) throw error;
+      return reply(data || { success: true });
     }
 
     if (action === "save_payment_method") {
@@ -70,16 +49,13 @@ Deno.serve(async (req: Request) => {
         return reply({ success: false, error: "পেমেন্ট পদ্ধতি, অ্যাকাউন্টধারীর নাম ও সঠিক অ্যাকাউন্ট/মোবাইল নম্বর দিন।" }, 400);
       }
       if (methodType === "bank" && (!bankName || !branchName)) return reply({ success: false, error: "ব্যাংকের নাম ও শাখা লিখুন।" }, 400);
-      const { data: kyc, error: kycError } = await admin.from("kyc_submissions").select("status").eq("user_id", userId).eq("status", "approved").maybeSingle();
-      if (kycError) throw kycError;
-      if (!kyc) return reply({ success: false, error: "পেমেন্ট পদ্ধতি সংরক্ষণের আগে KYC যাচাই অনুমোদিত হতে হবে।" }, 403);
-      await db.from("creator_payment_methods").update({ is_default: false }).eq("user_id", userId);
-      const { data, error } = await db.from("creator_payment_methods").insert({
-        user_id: userId, method_type: methodType, account_holder: holder, account_number: account,
-        bank_name: bankName || null, branch_name: branchName || null, routing_number: routing || null, is_default: true,
-      }).select("id,method_type,account_holder,account_number,bank_name,branch_name,routing_number,is_default").single();
+      const { data, error } = await admin.rpc("service_save_creator_payment_method", {
+        p_user_id: userId, p_method_type: methodType, p_account_holder: holder,
+        p_account_number: account, p_bank_name: bankName || null,
+        p_branch_name: branchName || null, p_routing_number: routing || null,
+      });
       if (error) throw error;
-      return reply({ success: true, payment_method: { ...data, account_number_masked: mask(data.account_number), account_number: undefined } });
+      return reply({ success: true, payment_method: data });
     }
 
     if (action === "request_withdrawal") {
@@ -106,29 +82,9 @@ Deno.serve(async (req: Request) => {
       if (roleError || allowed !== true) return reply({ success: false, error: "এই কাজের জন্য Admin অনুমতি প্রয়োজন।" }, 403);
 
       if (action === "admin_finance_list") {
-        const [batches, withdrawals, totals] = await Promise.all([
-          db.from("creator_ad_revenue_batches").select("*").order("created_at", { ascending: false }).limit(100),
-          db.from("creator_withdrawal_requests").select("id,user_id,payment_method_id,amount,status,payout_reference,admin_note,requested_at,paid_at").order("requested_at", { ascending: false }).limit(200),
-          db.from("creator_wallet_ledger").select("amount,entry_type"),
-        ]);
-        for (const x of [batches, withdrawals, totals]) if (x.error) throw x.error;
-        const methodIds = [...new Set((withdrawals.data || []).map((w: any) => w.payment_method_id))];
-        const userIds = [...new Set((withdrawals.data || []).map((w: any) => w.user_id))];
-        const [methods, profiles] = await Promise.all([
-          methodIds.length ? db.from("creator_payment_methods").select("id,method_type,account_holder,account_number,bank_name,branch_name,routing_number").in("id", methodIds) : Promise.resolve({ data: [], error: null }),
-          userIds.length ? admin.from("profiles").select("id,display_name,username").in("id", userIds) : Promise.resolve({ data: [], error: null }),
-        ]);
-        if (methods.error) throw methods.error;
-        if (profiles.error) throw profiles.error;
-        const methodMap = new Map((methods.data || []).map((m: any) => [m.id, m]));
-        const profileMap = new Map((profiles.data || []).map((p: any) => [p.id, p]));
-        const rows = (withdrawals.data || []).map((w: any) => ({ ...w, payment_method: methodMap.get(w.payment_method_id) || null, creator: profileMap.get(w.user_id) || null }));
-        const ledger = totals.data || [];
-        return reply({
-          success: true, batches: batches.data || [], withdrawals: rows,
-          total_creator_earnings: Number(ledger.filter((x: any) => Number(x.amount) > 0).reduce((s: number, x: any) => s + Number(x.amount), 0).toFixed(2)),
-          total_paid: Number(ledger.filter((x: any) => x.entry_type === "withdrawal_paid").reduce((s: number, x: any) => s + Math.abs(Number(x.amount)), 0).toFixed(2)),
-        });
+        const { data, error } = await admin.rpc("service_get_admin_creator_finance");
+        if (error) throw error;
+        return reply({ success: true, ...(data || {}) });
       }
 
       if (action === "admin_distribute_revenue") {
