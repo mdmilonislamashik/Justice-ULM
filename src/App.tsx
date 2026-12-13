@@ -29,6 +29,18 @@ const reverseTranslations: Record<string, string> = Object.fromEntries(Object.en
 function translate(value: string, language: 'bn'|'en') { return language === 'en' ? (translations[value] || value) : (reverseTranslations[value] || value) }
 
 export default function App() {
+  useEffect(() => {
+    const handleGlobalTap = (event: MouseEvent) => {
+      if (!event.isTrusted) return
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-no-haptic="true"]')) return
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(12)
+      }
+    }
+    document.addEventListener('click', handleGlobalTap, true)
+    return () => document.removeEventListener('click', handleGlobalTap, true)
+  }, [])
   const [session, setSession] = useState<any>(null)
   const [kycStatus, setKycStatus] = useState<string | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
