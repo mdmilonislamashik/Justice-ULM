@@ -605,3 +605,15 @@
 .post-privacy-editor .privacy-save-btn{border:1px solid #0f766e;border-bottom:3px solid #075e57;background:linear-gradient(145deg,#14b8a6,#0f766e);color:#fff;box-shadow:0 3px 0 rgba(15,118,110,.18),0 5px 10px rgba(15,118,110,.18)}
 .post-privacy-editor .privacy-cancel-btn{border:1px solid #cbd5e1;border-bottom:3px solid #aebdce;background:linear-gradient(145deg,#fff,#e8eef6);color:#334155;box-shadow:0 3px 0 #dce4ee,0 5px 9px rgba(15,23,42,.09)}
 .post-privacy-editor-actions button:disabled{opacity:.55;cursor:wait}
+
+
+/* Privacy submenu: direct 3D audience buttons */
+.post-privacy-editor{display:grid;gap:9px;min-width:200px;padding:11px;border:1px solid #b9c9dc;border-radius:13px;background:linear-gradient(145deg,#fff,#edf3fa);box-shadow:0 5px 14px rgba(24,48,79,.13),inset 0 1px 0 #fff}
+.post-privacy-editor-title{display:flex;align-items:center;gap:7px;padding:2px 3px 5px;color:#263d5b;font-size:12px;font-weight:850}
+.post-privacy-choice-list{display:grid;gap:7px}
+.post-privacy-choice-list .privacy-choice-btn{width:100%;min-height:38px;padding:8px 11px;border:1px solid #c4d1e1;border-bottom:3px solid #a9bbd0;border-radius:10px;background:linear-gradient(145deg,#fff,#eaf1f9);color:#263d5b;text-align:left;font:inherit;font-size:12px;font-weight:800;box-shadow:0 3px 0 #dbe4ee,0 5px 9px rgba(24,48,79,.09),inset 0 1px 0 #fff;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.post-privacy-choice-list .privacy-choice-btn:hover{transform:translateY(-2px);border-color:#8da9ca;box-shadow:0 5px 0 #c9d7e7,0 8px 13px rgba(24,48,79,.14),inset 0 1px 0 #fff}
+.post-privacy-choice-list .privacy-choice-btn:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #c9d7e7,0 2px 4px rgba(24,48,79,.12)}
+.post-privacy-choice-list .privacy-choice-btn.selected{border-color:#0f766e;border-bottom-color:#075e57;background:linear-gradient(145deg,#e7fffa,#c9f4eb);color:#075e57}
+.post-privacy-choice-list .privacy-choice-btn:disabled{opacity:.55;cursor:wait}
+.post-privacy-editor>.privacy-cancel-btn{width:100%;min-height:32px;border:1px solid #cbd5e1;border-bottom:3px solid #aebdce;border-radius:9px;background:linear-gradient(145deg,#fff,#e8eef6);color:#334155;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
