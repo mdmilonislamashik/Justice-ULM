@@ -243,6 +243,7 @@ export default function App() {
   }
 
   function handleSettingsMenuItem(label: string) {
+    if (label === 'Admin Control' && !isPlatformAdmin) { setNotice('এই প্যানেল ব্যবহারের অনুমতি নেই।'); return }
     setShowSettings(false)
     if (label === 'Help & support') { clearActiveRoute(); setShowHelpSupport(true); return }
     if (label === 'Add account') { clearActiveRoute(); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
@@ -707,6 +708,10 @@ export default function App() {
       .auth-gate-btn:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:3px}
       .auth-gate-login{background:linear-gradient(110deg,#0f766e,#2563eb);color:#fff;box-shadow:0 8px 18px rgba(37,99,235,.2)}
       .auth-gate-signup{background:#fff;color:#0f766e;border-color:rgba(15,118,110,.3)}
+      .admin-home-action{margin-top:18px;width:100%;min-height:52px;padding:0 18px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(15,118,110,.28);border-radius:14px;background:linear-gradient(115deg,#102a43,#0f766e);color:#fff;font:inherit;font-weight:800;cursor:pointer;box-shadow:0 9px 22px rgba(15,60,75,.2);transition:transform .18s ease,box-shadow .18s ease}
+      .admin-home-action:hover{transform:translateY(-2px);box-shadow:0 13px 26px rgba(15,60,75,.25)}
+      .admin-home-action:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:3px}
+      .admin-access-denied{margin:24px auto;max-width:620px;padding:22px;border:1px solid #f0c5c5;border-radius:16px;background:#fff7f7;color:#8a2020;text-align:center}
       .auth-gate-arrow{margin-left:auto;font-size:22px;font-weight:500}
       .auth-gate-footnote{display:flex;justify-content:center;align-items:center;gap:7px;margin-top:22px;color:var(--muted,#64748b);font-size:12px}
       @media(max-width:480px){.auth-gate-card{border-radius:22px;padding:28px 20px}.auth-gate-btn{min-height:56px}}
@@ -736,7 +741,7 @@ export default function App() {
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
       <section className="feed" id="feed">
-        <div className="hero"><div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1><p>মতামত, অভিজ্ঞতা, ছবি ও তথ্য দায়িত্বশীলভাবে শেয়ার করুন।</p></div><div className="hero-icon"><Scale size={66}/></div></div>
+        <div className="hero"><div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1><p>মতামত, অভিজ্ঞতা, ছবি ও তথ্য দায়িত্বশীলভাবে শেয়ার করুন।</p>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
         {!isSupabaseConfigured && <div className="notice warning">Supabase সংযোগের তথ্য সেট করা হয়নি। `.env.example` কপি করে `.env.local` তৈরি করুন এবং আপনার Publishable Key বসান।</div>}
         {notice && <div className="notice">{notice}</div>}
 
@@ -869,7 +874,8 @@ export default function App() {
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
     {activeSocialSection === 'Ad Center' && session && <AdCenter userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
-    {activeSocialSection === 'Admin Control' && session && <AdminControlPanel userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
+    {activeSocialSection === 'Admin Control' && session && isPlatformAdmin && <AdminControlPanel userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
+    {activeSocialSection === 'Admin Control' && session && !isPlatformAdmin && <section className="admin-access-denied" role="alert"><ShieldCheck size={24}/><h2>প্রবেশাধিকার নেই</h2><p>এই Admin Control Panel শুধুমাত্র অনুমোদিত অ্যাডমিন অ্যাকাউন্টের জন্য।</p><button type="button" className="primary" onClick={closeSocialSection}>হোমে ফিরে যান</button></section>}
 
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
     {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
