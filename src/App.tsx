@@ -23,7 +23,7 @@ async function inspectUploadFile(file: File, sha256: string): Promise<FileScan> 
   const ascii = (start: number, length: number) => String.fromCharCode(...bytes.slice(start, start + length))
   let detected = 'unknown'
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) detected = 'jpeg'
-  else if (ascii(0, 8) === '\\x89PNG\\r\\n\\x1a\\n') detected = 'png'
+  else if (bytes[0] === 0x89 && ascii(1, 3) === 'PNG' && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) detected = 'png'
   else if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') detected = 'gif'
   else if (ascii(0, 4) === '%PDF') detected = 'pdf'
   else if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') detected = 'webp'
@@ -31,7 +31,7 @@ async function inspectUploadFile(file: File, sha256: string): Promise<FileScan> 
   else if (ascii(0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) detected = 'mp3'
   else if (ascii(0, 4) === 'fLaC') detected = 'flac'
   else if (ascii(0, 4) === 'OggS') detected = 'ogg'
-  else if (ascii(0, 4) === '\\x1aE\\xdf\\xa3') detected = 'webm/mkv'
+  else if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) detected = 'webm/mkv'
   else if (ascii(4, 4) === 'ftyp') detected = 'mp4/mov'
   else if (bytes[0] === 0x50 && bytes[1] === 0x4b && [0x03,0x05,0x07].includes(bytes[2]) && [0x04,0x06,0x08].includes(bytes[3])) detected = 'zip/office'
   const ext = file.name.split('.').pop()?.toLowerCase() || ''
