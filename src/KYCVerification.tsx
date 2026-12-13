@@ -33,7 +33,8 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
   async function load() {
     if(!supabase)return
     setLoading(true)
-    const client = supabase\n    const [own,admin]=await Promise.all([
+    const client = supabase
+    const [own,admin]=await Promise.all([
       supabase.from('kyc_submissions').select('*').eq('user_id',userId).maybeSingle(),
       supabase.rpc('is_ad_center_admin')
     ])
