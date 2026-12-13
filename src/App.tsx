@@ -11,6 +11,7 @@ import AdApprovalDashboard from './AdApprovalDashboard'
 import KYCVerification from './KYCVerification'
 import Memories from './Memories'
 import AdminControlPanel from './AdminControlPanel'
+import LanguageSelector from './LanguageSelector'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -741,7 +742,7 @@ export default function App() {
 
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); const next = !lawLibraryOpen; setLawLibraryOpen(next); if (next) window.setTimeout(() => document.getElementById("law-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0) }} aria-label="আইন ও ধারা দেখান বা লুকান" title="আইন ও ধারা দেখান বা লুকান"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
-      <div className="top-actions">{session ? <><button type="button" className="icon-btn" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/></button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
+      <div className="top-actions"><LanguageSelector/>{session ? <><button type="button" className="icon-btn" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/></button><button type="button" className="icon-btn settings-trigger" aria-label="সেটিংস" title="সেটিংস" onClick={() => setShowSettings(true)}><Settings size={19}/></button></> : <button type="button" className="primary login-top-btn" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={17}/> লগইন</button>}</div>
     </header>
     {session ? <main className="layout">
       <aside className="left-panel">
