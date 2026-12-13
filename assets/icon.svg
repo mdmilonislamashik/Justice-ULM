@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071b3a"/><stop offset="1" stop-color="#123f70"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a6"/><stop offset="1" stop-color="#d69b2d"/></linearGradient></defs>
+<rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+<circle cx="512" cy="430" r="300" fill="none" stroke="#4a82b8" stroke-width="18" opacity=".35"/>
+<path d="M512 168 760 260v220c0 190-112 298-248 376-136-78-248-186-248-376V260z" fill="#0b2d55" stroke="url(#gold)" stroke-width="28" stroke-linejoin="round"/>
+<g fill="none" stroke="url(#gold)" stroke-width="25" stroke-linecap="round" stroke-linejoin="round">
+<path d="M512 300v340M390 370h244M512 300l-122 70M512 300l122 70"/>
+<path d="m390 370-90 155h180zM634 370l-90 155h180z"/>
+<path d="M300 525c18 65 162 65 180 0M544 525c18 65 162 65 180 0"/>
+<path d="M420 650h184M450 690h124"/>
+</g>
+<text x="512" y="835" text-anchor="middle" font-family="Arial,sans-serif" font-size="86" font-weight="800" fill="#ffffff" letter-spacing="8">ULM</text>
+<text x="512" y="914" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="700" fill="#f2c45f" letter-spacing="10">JUSTICE</text>
+</svg>
