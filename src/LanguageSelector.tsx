@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 const LANGUAGES = [
-  { code: "en", label: "English" },
   { code: "bn", label: "বাংলা" },
+  { code: "en", label: "English" },
   { code: "hi", label: "हिन्दी" },
   { code: "ar", label: "العربية" },
   { code: "es", label: "Español" },
@@ -13,66 +13,123 @@ const LANGUAGES = [
   { code: "ur", label: "اردو" },
 ] as const;
 
+const LANGUAGE_STORAGE_KEY = "justice-ulm-site-language";
+
 declare global {
   interface Window {
     googleTranslateElementInit?: () => void;
-    google?: { translate?: { TranslateElement: new (options: Record<string, unknown>, elementId: string) => unknown } };
+    google?: {
+      translate?: {
+        TranslateElement: new (options: Record<string, unknown>, elementId: string) => unknown;
+      };
+    };
   }
 }
 
-function cookieLanguage() {
-  const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
-  if (!match) return null;
-  const parts = decodeURIComponent(match[1]).split("/");
-  return parts[2] || null;
+function isSupportedLanguage(value: string | null): value is typeof LANGUAGES[number]["code"] {
+  return !!value && LANGUAGES.some(item => item.code === value);
 }
 
 function readLanguage() {
-  const saved = localStorage.getItem("justice-ulm-site-language");
-  if (saved && LANGUAGES.some(item => item.code === saved)) return saved;
-  const cookie = cookieLanguage();
-  return cookie && LANGUAGES.some(item => item.code === cookie) ? cookie : "en";
+  if (typeof window === "undefined") return "bn";
+  const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  return isSupportedLanguage(saved) ? saved : "bn";
+}
+
+function clearTranslateCookie() {
+  const expired = "expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/; SameSite=Lax";
+  document.cookie = "googtrans=; " + expired;
+  document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=" + (window.location.pathname || "/") + "; SameSite=Lax";
 }
 
 function writeTranslateCookie(language: string) {
-  if (language === "bn") document.cookie = "googtrans=; path=/; max-age=0; SameSite=Lax";
-  else document.cookie = "googtrans=/bn/" + language + "; path=/; max-age=31536000; SameSite=Lax";
+  if (language === "bn") {
+    clearTranslateCookie();
+    return;
+  }
+  document.cookie = "googtrans=/bn/" + language + "; path=/; max-age=31536000; SameSite=Lax";
+}
+
+function mountGoogleTranslate() {
+  if (!window.google?.translate?.TranslateElement) return;
+  const target = document.getElementById("google_translate_element");
+  if (!target || target.dataset.initialized === "true") return;
+  new window.google.translate.TranslateElement(
+    {
+      pageLanguage: "bn",
+      includedLanguages: "bn,en,hi,ar,es,fr,de,zh-CN,ja,ur",
+      autoDisplay: false,
+      multilanguagePage: true,
+    },
+    "google_translate_element"
+  );
+  target.dataset.initialized = "true";
 }
 
 export default function LanguageSelector({ mode = "control" }: { mode?: "engine" | "control" }) {
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState<string>(() => readLanguage());
+
   useEffect(() => {
     if (mode !== "engine") return;
+
     const initial = readLanguage();
     setLanguage(initial);
-    if (!cookieLanguage() && initial !== "bn") writeTranslateCookie(initial);
-    window.googleTranslateElementInit = () => {
-      if (!window.google?.translate?.TranslateElement) return;
-      new window.google.translate.TranslateElement({ pageLanguage: "bn", includedLanguages: "en,bn,hi,ar,es,fr,de,zh-CN,ja,ur", autoDisplay: false, multilanguagePage: true }, "google_translate_element");
-    };
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, initial);
+    localStorage.setItem("justice-ulm-language", initial === "en" ? "en" : "bn");
+    document.documentElement.lang = initial;
+
+    // The saved preference is authoritative. An old Google cookie must not
+    // silently force English when the user has not selected English.
+    writeTranslateCookie(initial);
+
+    window.googleTranslateElementInit = mountGoogleTranslate;
     const existing = document.getElementById("google-translate-script") as HTMLScriptElement | null;
+
     if (!existing) {
       const script = document.createElement("script");
       script.id = "google-translate-script";
       script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
       script.async = true;
+      script.onerror = () => {
+        console.error("Google Translate could not be loaded.");
+      };
       document.head.appendChild(script);
-    } else if (window.google?.translate?.TranslateElement) window.googleTranslateElementInit();
+    } else {
+      mountGoogleTranslate();
+    }
   }, [mode]);
+
   function changeLanguage(next: string) {
-    if (!LANGUAGES.some(item => item.code === next)) return;
-    localStorage.setItem("justice-ulm-site-language", next);
+    if (!isSupportedLanguage(next)) return;
+
+    // Save both keys before reloading so the app and translation engine
+    // restore the same language on the next visit.
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    localStorage.setItem("justice-ulm-language", next === "en" ? "en" : "bn");
+    document.documentElement.lang = next;
     writeTranslateCookie(next);
     setLanguage(next);
+
+    // Google Translate reads this cookie during page initialization.
     window.location.reload();
   }
-  if (mode === "engine") return <div id="google_translate_element" className="google-translate-engine" aria-hidden="true" />;
+
+  if (mode === "engine") {
+    return <div id="google_translate_element" className="google-translate-engine" aria-hidden="true" />;
+  }
+
   return (
     <div className="settings-language-control">
       <span aria-hidden="true">🌐</span>
-      <label htmlFor="justice-site-language">Website language</label>
-      <select id="justice-site-language" value={language} onChange={event => changeLanguage(event.target.value)}>
-        {LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+      <label htmlFor="justice-site-language">ওয়েবসাইটের ভাষা / Website language</label>
+      <select
+        id="justice-site-language"
+        value={language}
+        onChange={event => changeLanguage(event.target.value)}
+      >
+        {LANGUAGES.map(item => (
+          <option key={item.code} value={item.code}>{item.label}</option>
+        ))}
       </select>
     </div>
   );
