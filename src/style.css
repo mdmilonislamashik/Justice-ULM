@@ -1127,3 +1127,32 @@ body{background:radial-gradient(ellipse at 8% 0%,rgba(15,129,123,.08),transparen
  .primary-navigation>a.active .nav-icon{color:#0e817b;filter:drop-shadow(0 3px 4px rgba(14,129,123,.22))}
  .primary-navigation>a:active .nav-icon{transform:translateY(1px) scale(.96)}
 }
+
+
+/* Profile settings: one form, one save action, clearly grouped sections */
+.profile-settings-content{display:block!important;padding:22px 26px 30px!important}
+.profile-settings-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:18px;width:100%;margin:0}
+.profile-settings-form .settings-profile-form,
+.profile-settings-form .settings-preferences-form{display:flex;flex-direction:column;gap:14px;min-width:0;margin:0}
+.profile-settings-form .settings-subhead{margin:0 0 2px;padding:0 0 12px;border-bottom:1px solid #edf1f5}
+.profile-settings-form label{display:flex;flex-direction:column;gap:8px;margin:0}
+.profile-settings-form .security-copy{margin:0;line-height:1.65}
+.profile-settings-form .settings-visibility{margin:0}
+.profile-settings-form .settings-actions.profile-settings-global-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:12px;margin:2px 0 0;padding:16px 0 0;border-top:1px solid #e7edf2}
+.profile-settings-form .settings-actions.profile-settings-global-actions button{min-height:48px}
+.profile-settings-content .settings-security-section{margin-top:18px}
+@media(max-width:760px){
+ .profile-settings-content{display:block!important;padding:16px 14px 30px!important}
+ .profile-settings-form{grid-template-columns:minmax(0,1fr);gap:14px}
+ .profile-settings-form .settings-profile-form,
+ .profile-settings-form .settings-preferences-form{padding:17px!important;gap:13px}
+ .profile-settings-form .settings-actions.profile-settings-global-actions{grid-column:1;display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:9px;padding-top:14px}
+ .profile-settings-form .settings-actions.profile-settings-global-actions button{width:100%;min-width:0;padding:10px 8px;font-size:12px}
+ .profile-settings-content .settings-security-section{margin-top:14px;padding:17px!important}
+ .profile-settings-page{scroll-padding-top:80px}
+}
+@media(max-width:380px){
+ .profile-settings-content{padding-left:10px!important;padding-right:10px!important}
+ .profile-settings-form .settings-profile-form,
+ .profile-settings-form .settings-preferences-form{padding:14px!important}
+}
