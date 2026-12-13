@@ -178,7 +178,7 @@ export default function App() {
   }
   const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'ভাষা', detail: '১০টি ওয়েবসাইট ভাষা নির্বাচন' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
   async function runGlobalSearch(value = globalSearchQuery) {
-    const tokens = [...new Set(value.toLocaleLowerCase().trim().split(/\\s+/).map(x=>x.replace(/[^\\p{L}\\p{N}_-]/gu,'')).filter(x=>x.length>=2))].slice(0,8)
+    const tokens = [...new Set(value.toLocaleLowerCase().trim().split(/\s+/).map(x=>x.replace(/[^\p{L}\p{N}_-]/gu,'')).filter(x=>x.length>=2))].slice(0,8)
     if (!tokens.length) { setGlobalSearchResults([]); setGlobalSearchError('কমপক্ষে ২টি অক্ষর লিখুন।'); return }
     if (!supabase || !session) { setGlobalSearchError('সার্চ করতে লগইন করুন।'); return }
     setGlobalSearchLoading(true); setGlobalSearchError('')
@@ -214,7 +214,7 @@ export default function App() {
   useEffect(() => {
     if (!showGlobalSearch) return
     const query=globalSearchQuery.trim()
-    if(query.replace(/\\s/g,'').length<2) { setGlobalSearchResults([]); setGlobalSearchError('২টি অক্ষর লিখলেই সাজেশন আসবে।'); return }
+    if(Array.from(query.replace(/\s/g,'')).length<2) { setGlobalSearchResults([]); setGlobalSearchError('২টি অক্ষর লিখলেই সাজেশন আসবে।'); return }
     const timer=window.setTimeout(()=>{ runGlobalSearch(query) },350)
     return ()=>window.clearTimeout(timer)
   }, [globalSearchQuery,showGlobalSearch,session])
