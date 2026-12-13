@@ -7,7 +7,7 @@ type Order={id:string;product_id:string;buyer_id:string;seller_id:string;quantit
 type Profile={id:string;display_name:string|null;username:string|null;avatar_url:string|null}
 const categories=['সব পণ্য','ইলেকট্রনিক্স','মোবাইল ও ট্যাবলেট','কম্পিউটার ও ল্যাপটপ','ফ্যাশন ও পোশাক','জুতা ও ব্যাগ','ঘর ও আসবাবপত্র','রান্নাঘর ও গৃহস্থালি','স্বাস্থ্য ও সৌন্দর্য','শিশু ও খেলনা','বই ও স্টেশনারি','খেলাধুলা ও আউটডোর','গাড়ি ও মোটরসাইকেল','কৃষি ও বাগান','খাদ্য ও পানীয়','হস্তশিল্প','সেবা','অন্যান্য']
 const money=(v:number)=>'৳'+Number(v||0).toLocaleString('en-BD')
-export default function Marketplace({userId,onClose,onNotice}:{userId:string;onClose:()=>void;onNotice:(s:string)=>void}){
+export default function Marketplace({userId,onClose,onNotice,onRequireKyc}:{userId:string;onClose:()=>void;onNotice:(s:string)=>void;onRequireKyc:()=>Promise<boolean>}){
  const [products,setProducts]=useState<Product[]>([]),[profiles,setProfiles]=useState<Record<string,Profile>>({}),[orders,setOrders]=useState<Order[]>([])
  const [tab,setTab]=useState<'browse'|'sell'|'buyorders'|'sales'>('browse')
  const [loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('সব পণ্য'),[sort,setSort]=useState('newest')
@@ -35,6 +35,7 @@ export default function Marketplace({userId,onClose,onNotice}:{userId:string;onC
  async function saveProduct(e:React.FormEvent){
   e.preventDefault();if(!supabase)return
   if(!title.trim()||Number(price)<=0||Number(stock)<0){onNotice('পণ্যের নাম, সঠিক দাম ও স্টক দিন।');return}
+  if((!editing||files.length>0)&&!(await onRequireKyc()))return
   setSaving(true)
   try{
    const imageUrls=[...(editing?.images||[])]
