@@ -450,3 +450,5 @@
 .post-collection-tabs button.active{background:var(--primary,#1d4ed8);border-color:var(--primary,#1d4ed8);color:#fff}
 .trash-retention-note{font-size:13px;color:#b54708;background:#fffaeb;border:1px solid #fedf89;border-radius:9px;padding:10px 12px}
 .ai-content-tag{display:inline-flex;align-items:center;gap:5px;margin:3px 0 8px;padding:4px 9px;border-radius:14px;background:#f4ebff;color:#6941c6;font-size:12px;font-weight:600}
+
+.post-tagged-users{display:block;margin:6px 0 10px;color:var(--muted,#667085);font-size:12px}
