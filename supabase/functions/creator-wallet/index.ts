@@ -87,6 +87,19 @@ Deno.serve(async (req: Request) => {
         return reply({ success: true, ...(data || {}) });
       }
 
+      if (action === "admin_review_monetization") {
+        const applicationId = String(body.application_id || "");
+        const decision = String(body.decision || "");
+        if (!/^[0-9a-f-]{36}$/i.test(applicationId) || !["approved", "rejected"].includes(decision)) {
+          return reply({ success: false, error: "ক্রিয়েটর আবেদন বা সিদ্ধান্ত সঠিক নয়।" }, 400);
+        }
+        const { data, error } = await admin.rpc("service_review_creator_monetization_application", {
+          p_actor: userId, p_application_id: applicationId, p_decision: decision, p_note: String(body.note || ""),
+        });
+        if (error) throw error;
+        return reply({ success: true, result: data });
+      }
+
       if (action === "admin_distribute_revenue") {
         const gross = Number(body.gross_amount), share = Number(body.creator_share_pct);
         const start = String(body.period_start || ""), end = String(body.period_end || ""), reference = String(body.reference || "").trim();
