@@ -1527,3 +1527,92 @@ body {
 body {
   position: static !important;
 }
+
+
+/* Mobile workspace navigation: move the five-item grid below the header. */
+@media (max-width: 650px) {
+  .layout > .left-panel {
+    position: static !important;
+    inset: auto !important;
+    z-index: 5 !important;
+    display: block !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 0 13px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  .layout > .left-panel .welcome,
+  .layout > .left-panel .safety {
+    display: none !important;
+  }
+  .layout > .left-panel .primary-navigation {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 5px !important;
+    margin: 0 !important;
+    padding: 7px !important;
+    border: 1px solid #dce5ed !important;
+    border-radius: 17px !important;
+    background: #fff !important;
+    box-shadow: 0 5px 16px rgba(22, 43, 67, .10) !important;
+  }
+  .layout > .left-panel .primary-navigation .sidebar-section-label,
+  .layout > .left-panel .primary-navigation .mobile-nav-current {
+    display: none !important;
+  }
+  .layout > .left-panel .primary-navigation > a {
+    display: flex !important;
+    min-width: 0 !important;
+    min-height: 66px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 6px 2px !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    color: #52647a !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+  .layout > .left-panel .primary-navigation > a .nav-icon {
+    display: grid !important;
+    place-items: center !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    flex: 0 0 34px !important;
+    color: currentColor !important;
+  }
+  .layout > .left-panel .primary-navigation > a .nav-icon svg {
+    display: block !important;
+    width: 30px !important;
+    height: 30px !important;
+    stroke-width: 2.15 !important;
+  }
+  .layout > .left-panel .primary-navigation > a > span:not(.nav-icon) {
+    display: block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 10px !important;
+  }
+  .layout > .left-panel .primary-navigation > a > small {
+    display: none !important;
+  }
+  .layout > .left-panel .primary-navigation > a.law-navigation-link {
+    display: none !important;
+  }
+  .layout > .left-panel .primary-navigation > a.active {
+    background: #e8f4f1 !important;
+    color: #0e817b !important;
+    box-shadow: inset 0 -2px 0 #0e817b !important;
+  }
+}
