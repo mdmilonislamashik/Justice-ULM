@@ -837,11 +837,11 @@ body{background:radial-gradient(ellipse at 8% 0%,rgba(15,129,123,.08),transparen
   .layout{padding:0 12px 92px;margin:12px auto}
   .left-panel{display:block;position:fixed;z-index:60;left:10px;right:10px;bottom:8px;top:auto;max-height:none;overflow:visible;padding:6px;border:1px solid rgba(208,221,232,.9);border-radius:19px;background:rgba(255,255,255,.94);box-shadow:0 12px 34px rgba(13,34,56,.2);backdrop-filter:blur(18px)}
   .left-panel .welcome,.left-panel .safety{display:none}
-  .primary-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+  .primary-navigation{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
   .primary-navigation .sidebar-section-label{display:none}
   .primary-navigation a{min-width:0;min-height:53px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:5px 2px;border-radius:12px;font-size:9px;text-align:center}
   .primary-navigation a small{display:none}
-  .primary-navigation a:nth-of-type(n+6){display:none}
+  .primary-navigation a:nth-of-type(n+7){display:none}
   .primary-navigation a.active{box-shadow:inset 0 -2px 0 #0e817b;background:linear-gradient(145deg,#e7f5f1,#edf3fc)}
   .hero{min-height:170px;padding:22px 20px;border-radius:20px}
   .hero-icon{width:68px;height:68px;border-radius:20px;margin-right:0}
@@ -849,3 +849,13 @@ body{background:radial-gradient(ellipse at 8% 0%,rgba(15,129,123,.08),transparen
   .right-panel{display:none}
 }
 @media(prefers-reduced-motion:reduce){.primary-navigation a,.welcome,.side-card,.settings-menu-btn{transition:none!important}}
+
+/* Bottom navigation shortcuts: Home, News Feed and Profile */
+.primary-navigation .home-navigation-link,.primary-navigation .profile-navigation-link{position:relative}
+.primary-navigation .home-navigation-link{color:#315d83}
+.primary-navigation .profile-navigation-link{color:#11756e}
+@media(max-width:650px){
+  .primary-navigation a{font-size:9px;white-space:nowrap}
+  .primary-navigation .home-navigation-link,.primary-navigation .profile-navigation-link{background:linear-gradient(145deg,#f2f7fc,#fff);border-color:#e4ebf3}
+  .primary-navigation .profile-navigation-link{background:linear-gradient(145deg,#eaf7f4,#fff);border-color:#d5ebe5}
+}
