@@ -639,3 +639,13 @@
 .post-visibility-status.public{border-color:#a8d8c2;background:linear-gradient(145deg,#f0fff7,#dff6e9);color:#17633d}
 .post-visibility-status.followers{border-color:#b8c9eb;background:linear-gradient(145deg,#f3f7ff,#e2ebff);color:#31558e}
 .post-visibility-status.private{border-color:#e2c6a0;background:linear-gradient(145deg,#fff9ef,#f8ecd8);color:#86551c}
+
+
+/* Comment threads and reply actions */
+.comment-thread{display:grid;gap:8px}
+.comment-reply-item{margin-left:38px;position:relative}
+.comment-reply-item:before{content:"";position:absolute;left:-17px;top:-7px;bottom:18px;width:12px;border-left:2px solid #d7e1ee;border-bottom:2px solid #d7e1ee;border-radius:0 0 0 9px}
+.comment-reply-btn{display:inline-flex;align-items:center;margin-top:5px;padding:3px 8px;border:1px solid #d7e1ee;border-radius:7px;background:#fff;color:#49617f;font-size:11px;font-weight:750;cursor:pointer}
+.comment-reply-btn:hover{background:#edf4fc;border-color:#a9bfd9}
+.comment-reply-form{margin-left:38px}
+.comment-reply-form input{background:#fbfdff}
