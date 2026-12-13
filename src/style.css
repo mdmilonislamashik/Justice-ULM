@@ -1699,3 +1699,14 @@ body {
 .law-library.is-open .law-search,.law-library.is-open .law-list,.law-library.is-open .law-source,.law-library.is-open .law-disclaimer{display:block!important;width:min(100%,1100px)!important;margin-left:auto!important;margin-right:auto!important}
 .law-library.is-open .law-list{display:grid!important}
 @media(max-width:600px){.law-library.is-open{padding:16px!important}.law-library.is-open .law-heading{align-items:flex-start!important;flex-direction:column!important}.law-heading-actions{width:100%;justify-content:space-between}.law-back-button{min-height:42px;font-size:13px}}
+
+
+/* Messenger-style message interactions */
+.chat-message-actions{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
+.chat-message-actions button{min-width:30px;min-height:28px;padding:4px 7px;border:1px solid rgba(120,140,160,.25);border-radius:9px;background:rgba(255,255,255,.82);color:#26384d;cursor:pointer;font:inherit;font-size:12px}
+.chat-message-actions button:hover{background:#e8f2ff;border-color:#91b5df}
+.chat-reaction-list{display:inline-block;margin-top:5px;padding:4px 9px;border:1px solid #d9e4ef;border-radius:999px;background:#f7fbff;color:#344b63;font-size:12px}
+.chat-seen-status{display:block;margin-top:4px;color:#1685b9;font-size:11px;text-align:right;font-weight:700}
+.chat-reply-preview{display:block;margin:0 0 6px;padding:5px 8px;border-left:3px solid #3689b9;border-radius:5px;background:rgba(90,145,185,.1);color:#52677d;font-size:11px}
+.chat-reply-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-top:1px solid #dce5ef;background:#f2f7fc;color:#304a64;font-size:12px}
+.chat-reply-bar button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
