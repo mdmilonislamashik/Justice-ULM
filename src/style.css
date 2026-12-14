@@ -2437,3 +2437,9 @@ button:active,.primary:active{transform:translateY(1px)}
  .socialhub-content{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){.profile-settings-card,.friend-view-panel{animation:none}}
+
+.settings-menu-btn{position:relative;min-height:76px;border-radius:15px;background:linear-gradient(145deg,#fff,#edf3fb);border-color:rgba(148,163,184,.28);box-shadow:5px 6px 12px rgba(15,35,65,.1),-3px -3px 8px rgba(255,255,255,.95);font-weight:700}
+.settings-menu-btn:hover{background:linear-gradient(135deg,#eaf3ff,#dceafe);border-color:rgba(37,99,235,.24);box-shadow:7px 9px 16px rgba(15,35,65,.14),-3px -3px 8px #fff}
+.settings-menu-icon{width:35px;height:35px;border-radius:11px;background:linear-gradient(145deg,#fff,#dce8f6);color:#1d5a78;box-shadow:3px 4px 8px rgba(15,35,65,.12),-2px -2px 6px #fff}
+.settings-menu-arrow{position:absolute;right:9px;top:8px;color:#8da0b8;font-size:18px;font-weight:800}
+@media(max-width:420px){.settings-menu-btn{min-height:70px}}
