@@ -57,17 +57,14 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
  const [editingId,setEditingId]=useState<string|null>(null),[editDraft,setEditDraft]=useState(''),[selectedFile,setSelectedFile]=useState<File|null>(null),[signedMedia,setSignedMedia]=useState<Record<string,string>>({}),[onlineUsers,setOnlineUsers]=useState<string[]>([])
  async function refresh(){
   if(!supabase)return;setLoading(true)
-  const [p,r,g,c,j,me]=await Promise.all([
-   supabase.from('profiles').select('id,display_name,username,avatar_url,country,division,district,upazila,union_name,village').neq('id',userId).order('display_name').limit(500),
+  const [p,r,g,c,j]=await Promise.all([
+   supabase.from('profiles').select('id,display_name,username,avatar_url').neq('id',userId).order('display_name').limit(500),
    supabase.from('friend_requests').select('id,sender_id,recipient_id,status').or('sender_id.eq.'+userId+',recipient_id.eq.'+userId).order('created_at',{ascending:false}),
    supabase.from('community_groups').select('id,title,description,privacy').order('created_at',{ascending:false}).limit(100),
    supabase.from('conversations').select('id,kind,title,conversation_members(user_id,profiles(id,display_name,username,avatar_url))').order('created_at',{ascending:false}),
-   supabase.from('group_members').select('group_id').eq('user_id',userId),
-   supabase.from('profiles').select('country,division,district,upazila,union_name,village').eq('id',userId).maybeSingle()
+   supabase.from('group_members').select('group_id').eq('user_id',userId)
   ])
-  if(me.data)setMyLocation(me.data as Partial<Person>)
-  let profileResult=p
-  if(p.error&&/column|schema cache|could not find/i.test(p.error.message||''))profileResult=await supabase.from('profiles').select('id,display_name,username,avatar_url').neq('id',userId).order('display_name').limit(500)
+  const profileResult=p
   if(profileResult.error)onNotice(profileResult.error.message);else setPeople((profileResult.data||[]) as Person[])
   if(r.error)onNotice(r.error.message);else{const map=new Map((profileResult.data||[]).map((x:any)=>[x.id,x]));const rows=(r.data||[]) as Request[];setRequests(rows.map(x=>({...x,sender:map.get(x.sender_id)})));setFriends(rows.filter(x=>x.status==='accepted').map(x=>map.get(x.sender_id===userId?x.recipient_id:x.sender_id)).filter(Boolean) as Person[])}
   if(g.error)onNotice(g.error.message);else setGroups((g.data||[]) as Group[])
