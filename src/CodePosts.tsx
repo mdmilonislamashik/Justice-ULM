@@ -1,3 +1,4 @@
+import './CodePosts.css'
 import { useMemo, useState } from 'react'
 import { Code2, Play, Copy, ChevronDown, ChevronUp, Maximize2, X } from 'lucide-react'
 
