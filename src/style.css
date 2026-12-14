@@ -2761,3 +2761,83 @@ html img, html video, html svg, html canvas {
 .public-tag {
   display: none !important;
 }
+
+/* Justice ULM: raised post metrics, share destinations and Friends hub */
+.post-metrics-grid{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:8px;
+ margin:0 0 13px;padding:10px;border:1px solid #e3ebf5;border-radius:17px;
+ background:linear-gradient(145deg,#f8fbff,#eaf1fb 55%,#fff);
+ box-shadow:inset 2px 2px 5px rgba(255,255,255,.95),0 6px 14px rgba(31,56,91,.09)
+}
+.post-metric-card{
+ min-width:0;min-height:58px;display:flex;align-items:center;justify-content:center;gap:7px;
+ padding:8px 6px;border:1px solid rgba(148,163,184,.22);border-radius:12px;
+ background:linear-gradient(145deg,#fff,#edf4fc);color:#29476c;
+ box-shadow:3px 4px 7px rgba(30,64,100,.10),-2px -2px 5px #fff
+}
+.post-metric-card>span{font-size:18px;line-height:1}
+.post-metric-card>svg{flex:0 0 auto;color:#5279a6}
+.post-metric-card b{font-size:15px;font-weight:900;line-height:1.1}
+.post-metric-card small{display:block;margin-top:3px;font-size:9px;color:#708198;font-weight:700;white-space:nowrap}
+.post-single-reaction{gap:5px;min-height:48px}
+.post-single-reaction b{font-size:13px}
+.post-actions .post-comment-action{
+ min-height:42px;padding:8px 13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ border:1px solid rgba(139,92,246,.24);border-radius:13px;color:#5b21b6;
+ background:linear-gradient(145deg,#f5f3ff,#ddd6fe);
+ box-shadow:5px 6px 11px rgba(91,33,182,.14),-2px -2px 6px #fff;
+ font-size:12px;font-weight:900;cursor:pointer
+}
+.post-actions .post-comment-action.is-active{color:#fff;background:linear-gradient(145deg,#7c3aed,#4c1d95)}
+.post-share-menu{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 13px;
+ padding:13px;border:1px solid #dce7f4;border-radius:17px;
+ background:linear-gradient(145deg,#fff,#f1f6ff);box-shadow:0 9px 22px rgba(30,64,100,.13)
+}
+.post-share-menu>b{grid-column:1/-1;color:#263f60;font-size:13px}
+.post-share-menu button,.post-share-menu a{
+ min-width:0;min-height:39px;display:flex;align-items:center;justify-content:center;gap:6px;
+ padding:8px;border:1px solid #e1e8f1;border-radius:11px;background:linear-gradient(145deg,#fff,#edf3fb);
+ color:#304866;text-decoration:none;font:inherit;font-size:11px;font-weight:800;
+ box-shadow:3px 4px 7px rgba(30,64,100,.09),-2px -2px 4px #fff;cursor:pointer
+}
+.post-share-menu button:active,.post-share-menu a:active{transform:translateY(2px);box-shadow:inset 2px 2px 5px rgba(30,64,100,.15)}
+/* Comment replaces the former protest action; keep the discussion area focused on comments. */
+.protest-vote-panel>.protest-vote-heading,
+.protest-vote-panel>.protest-vote-buttons,
+.protest-vote-panel>.protest-vote-bar,
+.protest-vote-panel>.protest-vote-counts,
+.protest-vote-panel>.protest-legal-note,
+.protest-vote-panel>.protest-legal-link{display:none!important}
+.protest-vote-panel{margin-top:10px!important}
+.protest-discussion-heading b{letter-spacing:.02em}
+.socialhub .socialhub-row{
+ padding:12px!important;border:1px solid #e1e9f3!important;border-radius:16px!important;
+ background:linear-gradient(145deg,#fff,#f1f6fc)!important;
+ box-shadow:4px 5px 10px rgba(30,64,100,.09),-2px -2px 5px #fff!important;
+ transition:transform .16s ease,box-shadow .16s ease
+}
+.socialhub .socialhub-row:active{transform:translateY(2px)}
+.socialhub .friend-avatar-open{
+ width:48px!important;height:48px!important;flex:0 0 48px!important;border:2px solid #fff!important;
+ border-radius:15px!important;background:linear-gradient(145deg,#e0efff,#c5d8f0)!important;
+ box-shadow:3px 4px 8px rgba(30,64,100,.16),-2px -2px 4px #fff!important;cursor:pointer
+}
+.socialhub .friend-avatar-open .profile-avatar{width:100%;height:100%;border-radius:12px}
+.socialhub .profile-name-link{padding:0;border:0;background:transparent;color:#203b5d;font-weight:900;text-align:left;cursor:pointer}
+.socialhub .profile-name-link:hover{text-decoration:underline}
+.socialhub .friend-person-meta{min-width:0;flex:1;display:grid;gap:3px}
+.socialhub .friend-person-meta small{overflow-wrap:anywhere}
+.socialhub .friend-view-panel{padding:12px;border:1px solid #e3ebf5;border-radius:18px;background:linear-gradient(145deg,#fff,#f7faff);box-shadow:inset 1px 1px 4px #fff,0 6px 16px rgba(30,64,100,.07)}
+.socialhub .friends-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.socialhub .friends-count{padding:6px 10px;border-radius:999px;background:linear-gradient(145deg,#e6f1ff,#c9def7);color:#315982;font-size:11px;font-weight:900;box-shadow:2px 3px 6px rgba(30,64,100,.12)}
+.socialhub .friend-subnav{display:flex;gap:7px;overflow-x:auto;padding:4px 2px 11px}
+.socialhub .friend-subnav button{flex:0 0 auto;border-radius:12px!important;box-shadow:2px 3px 6px rgba(30,64,100,.08)}
+@media(max-width:520px){
+ .post-metrics-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:7px}
+ .post-metric-card{min-height:50px;gap:4px;padding:6px 3px}
+ .post-metric-card b{font-size:12px}.post-metric-card small{font-size:8px}
+ .post-share-menu{gap:6px;padding:10px}
+ .socialhub .socialhub-row{flex-wrap:wrap!important}
+ .socialhub .friend-person-meta{flex-basis:calc(100% - 62px)}
+}
