@@ -830,17 +830,14 @@ export default function App() {
         {session && !isDeactivated && <form className="composer composer-3d" onSubmit={createPost}>
           <div className="composer-profile">{avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : <span>{(displayName || session.user.email || 'J')[0].toUpperCase()}</span>}</div>
           <div className="composer-body">
-            <div className="composer-topline"><div><span className="composer-kicker">JUSTICE ULM · CREATE</span><h3>Write your opinion or experience</h3><p>Share a thought, story, photo, video or a useful document.</p></div><span className="composer-status"><i/> Ready to post</span></div>
-            <textarea className="composer-textarea" placeholder="What would you like to share today?" value={content} onChange={e=>setContent(e.target.value)} />
-            {selectedAttachment && <div className="selected-file-card"><FileText size={20}/><span><b>{selectedAttachment.name}</b><small>{(selectedAttachment.size / (1024 * 1024)).toFixed(2)} MB · Ready to attach</small></span><button type="button" aria-label="Remove attachment" onClick={()=>setSelectedAttachment(null)}><X size={17}/></button></div>}
-            <div className="composer-divider"/>
-            <div className="composer-toolbar">
-              <label className="composer-tool attach-3d"><Paperclip size={17}/><span>Add attachment</span><input type="file" accept="*/*" hidden onChange={e=>setSelectedAttachment(e.target.files?.[0] || null)}/></label>
-              <label className="composer-field"><span>Source</span><select value={declaredSource} onChange={e=>setDeclaredSource(e.target.value)} aria-label="Content source"><option value="original">Original</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="other">Other / unknown</option></select></label>
-              <label className="composer-field"><span>Audience</span><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="Post privacy"><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select></label>
-              <button className="primary publish-3d" type="submit" disabled={busy || (!content.trim() && !selectedAttachment)}>{busy ? <><span className="publish-spinner"/> Publishing</> : <><UploadCloud size={17}/> Publish post</>}</button>
+            <textarea className="composer-textarea" placeholder="এখানে আপনার স্ট্যাটাস লিখুন..." aria-label="আপনার স্ট্যাটাস" value={content} onChange={e=>setContent(e.target.value)} />
+            {selectedAttachment && <div className="selected-file-card selected-file-ready"><span className="file-ready-icon"><FileText size={18}/></span><span><b>ফাইল যুক্ত হয়েছে</b><small>আপনার স্ট্যাটাস লিখে পোস্ট করুন</small></span><button type="button" aria-label="Remove attachment" onClick={()=>setSelectedAttachment(null)}><X size={17}/></button></div>}
+            <div className="composer-toolbar composer-toolbar-inline">
+              <label className="composer-tool attach-3d"><Paperclip size={17}/><span>ফাইল যোগ</span><input type="file" accept="*/*" hidden onChange={e=>setSelectedAttachment(e.target.files?.[0] || null)}/></label>
+              <label className="composer-field"><span>উৎস</span><select value={declaredSource} onChange={e=>setDeclaredSource(e.target.value)} aria-label="কনটেন্টের উৎস"><option value="original">নিজের তৈরি</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="other">অন্যান্য</option></select></label>
+              <label className="composer-field"><span>দর্শক</span><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="পোস্টের গোপনীয়তা"><option value="public">পাবলিক</option><option value="followers">অনুসারী</option><option value="private">শুধু আমি</option></select></label>
+              <button className="primary publish-3d" type="submit" disabled={busy || (!content.trim() && !selectedAttachment)}>{busy ? <><span className="publish-spinner"/> প্রকাশ হচ্ছে</> : <><UploadCloud size={17}/> পোস্ট করুন</>}</button>
             </div>
-            <div className="composer-footnote">Images · Audio · Video · PDF · Office documents · Text · ZIP · Up to 25 MB</div>
           </div>
         </form>}
         <div className="section-title feed-title"><h2>সর্বশেষ পোস্ট</h2><span>{session?'সাম্প্রতিক ৫০টি পোস্ট':'সাইন ইন করলে ফিড দেখতে পারবেন'}</span></div>
