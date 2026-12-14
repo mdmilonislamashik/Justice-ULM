@@ -522,7 +522,7 @@ export default function App() {
         const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle()
         if (!mounted) return
         if (error) setNotice(error.message)
-        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false); setProfileCountry(data.country||'Bangladesh'); setProfileDivision(data.division||''); setProfileDistrict(data.district||''); setProfileUpazila(data.upazila||''); setProfileUnion(data.union_name||''); setProfileVillage(data.village||'') }
+        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false); setProfileCountry('Bangladesh'); setProfileDivision(''); setProfileDistrict(''); setProfileUpazila(''); setProfileUnion(''); setProfileVillage('') }
         const { data: prefs } = await client.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
         if (mounted && prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
       })()
