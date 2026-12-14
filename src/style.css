@@ -2917,3 +2917,97 @@ button.post-protest-metric small{display:block;margin-top:4px;font-size:9px;colo
  .post-reaction-filter-list{gap:5px}
  .post-reaction-filter-list button{padding:5px 7px;font-size:9px}
 }
+
+
+/* JUSTICE ULM: colorful raised 3D post controls */
+.post-reaction-area{position:relative;isolation:isolate}
+.post-metrics-grid{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  gap:11px!important;
+  margin:13px 0 12px!important;
+}
+.post-views-metric{
+  grid-column:1/-1;
+  min-height:62px;
+  display:flex!important;align-items:center;gap:12px;
+  padding:13px 16px!important;
+  color:#123b72!important;
+  border:1px solid rgba(96,165,250,.48)!important;
+  border-radius:17px!important;
+  background:linear-gradient(135deg,#dbeafe 0%,#bfdbfe 42%,#eff6ff 100%)!important;
+  box-shadow:inset 2px 2px 5px rgba(255,255,255,.95),inset -2px -2px 5px rgba(59,130,246,.10),0 7px 0 #93c5fd,0 11px 19px rgba(37,99,235,.19)!important;
+}
+.post-metric-card{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+.post-metric-card b{font-weight:900!important;letter-spacing:.2px}
+.post-metric-card small{font-weight:700!important;opacity:.86}
+button.post-total-reactions{
+  grid-column:1;min-width:0;min-height:76px!important;
+  display:flex!important;align-items:center;gap:9px;
+  padding:11px!important;text-align:left;
+  color:#4c1d95!important;
+  border:1px solid rgba(167,139,250,.55)!important;
+  border-radius:17px!important;
+  background:linear-gradient(140deg,#f3e8ff 0%,#ddd6fe 48%,#ede9fe 100%)!important;
+  box-shadow:inset 2px 2px 5px rgba(255,255,255,.95),inset -2px -2px 5px rgba(124,58,237,.10),0 7px 0 #a78bfa,0 11px 18px rgba(109,40,217,.20)!important;
+}
+button.post-protest-metric{
+  grid-column:2;min-width:0;min-height:76px!important;
+  display:flex!important;align-items:center;justify-content:center;gap:8px;
+  padding:10px!important;
+  color:#9f1239!important;
+  border:1px solid rgba(251,113,133,.6)!important;
+  border-radius:17px!important;
+  background:linear-gradient(140deg,#ffe4e6 0%,#fda4af 48%,#fff1f2 100%)!important;
+  box-shadow:inset 2px 2px 5px rgba(255,255,255,.9),inset -2px -2px 5px rgba(225,29,72,.12),0 7px 0 #fb7185,0 11px 18px rgba(225,29,72,.19)!important;
+}
+button.post-protest-metric.is-active{
+  color:#fff!important;
+  background:linear-gradient(140deg,#fb7185,#be123c 78%,#881337)!important;
+  box-shadow:inset 2px 2px 5px rgba(255,255,255,.22),0 4px 0 #881337,0 8px 15px rgba(159,18,57,.25)!important;
+}
+.post-metric-card:hover{transform:translateY(-2px);filter:saturate(1.08)}
+.post-metric-card:active,.post-actions button:active{transform:translateY(3px);box-shadow:inset 2px 2px 5px rgba(15,23,42,.12)!important}
+.post-actions{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:10px!important;
+  margin:16px 0 10px!important;
+}
+.post-actions>button{
+  min-width:0!important;min-height:48px!important;
+  display:flex!important;align-items:center;justify-content:center;gap:7px;
+  padding:10px 8px!important;
+  border:1px solid rgba(255,255,255,.72)!important;
+  border-radius:15px!important;
+  font-weight:900!important;letter-spacing:.35px;
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease;
+}
+.post-actions .reaction-trigger{
+  color:#fff!important;
+  background:linear-gradient(145deg,#60a5fa,#2563eb 70%,#1d4ed8)!important;
+  box-shadow:inset 1px 1px 3px rgba(255,255,255,.45),0 5px 0 #1e40af,0 8px 14px rgba(37,99,235,.24)!important;
+}
+.post-actions .post-comment-action{
+  color:#fff!important;
+  background:linear-gradient(145deg,#34d399,#059669 72%,#047857)!important;
+  box-shadow:inset 1px 1px 3px rgba(255,255,255,.42),0 5px 0 #065f46,0 8px 14px rgba(5,150,105,.22)!important;
+}
+.post-actions .post-share-action{
+  color:#fff!important;
+  background:linear-gradient(145deg,#fbbf24,#f97316 68%,#ea580c)!important;
+  box-shadow:inset 1px 1px 3px rgba(255,255,255,.45),0 5px 0 #c2410c,0 8px 14px rgba(234,88,12,.22)!important;
+}
+.post-actions>button:hover{transform:translateY(-2px);filter:brightness(1.05) saturate(1.1)}
+.post-reaction-details{
+  border:1px solid rgba(167,139,250,.45)!important;
+  border-radius:17px!important;
+  background:linear-gradient(145deg,#fff,#f5f3ff 55%,#eff6ff)!important;
+  box-shadow:inset 2px 2px 5px #fff,0 8px 18px rgba(76,29,149,.12)!important;
+}
+@media(max-width:420px){
+  .post-metrics-grid{gap:8px!important}
+  button.post-total-reactions,button.post-protest-metric{min-height:70px!important;padding:8px!important}
+  .post-actions{gap:7px!important}
+  .post-actions>button{min-height:44px!important;padding:8px 4px!important;font-size:11px!important}
+}
