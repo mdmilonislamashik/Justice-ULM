@@ -142,6 +142,7 @@ export default function App() {
   const [activeProfileSettingsTab, setActiveProfileSettingsTab] = useState<'Profile'|'Privacy'|'Notifications'|'Appearance'|'Security'>('Profile')
   const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null; profile_locked?: boolean }) | null>(null)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
+  const [viewedProfileCanSeeContent, setViewedProfileCanSeeContent] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
   const [activePrimaryNav, setActivePrimaryNav] = useState(() => getRouteSection() || ('News Feed'))
@@ -258,6 +259,7 @@ export default function App() {
     setProfileLoading(true)
     setViewedProfile(null)
     setViewedProfilePosts([])
+    setViewedProfileCanSeeContent(true)
     setProfileDocuments([])
     setViewedProfileFriends([])
     try {
@@ -265,6 +267,19 @@ export default function App() {
       if (profileError) throw profileError
       if (!profile) { setNotice('এই ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি।'); return }
       setViewedProfile(profile as Profile & { bio?: string | null; profile_locked?: boolean })
+      const isOwner = userId === session?.user?.id
+      let isAcceptedFriend = false
+      if (!isOwner) {
+        const { data: friendship, error: friendshipError } = await supabase.from('friend_requests').select('id').eq('status', 'accepted').or('and(sender_id.eq.' + session?.user?.id + ',recipient_id.eq.' + userId + '),and(sender_id.eq.' + userId + ',recipient_id.eq.' + session?.user?.id + ')').limit(1).maybeSingle()
+        if (friendshipError) throw friendshipError
+        isAcceptedFriend = !!friendship
+      }
+      const canSeeLockedContent = isOwner || isAcceptedFriend
+      setViewedProfileCanSeeContent(!profile.profile_locked || canSeeLockedContent)
+      if (profile.profile_locked && !canSeeLockedContent) {
+        setViewedProfile({ ...profile, bio: null, avatar_url: null })
+        return
+      }
       if (userId !== session?.user?.id) {
         const { data: savedRow, error: savedError } = await supabase.from('saved_profiles').select('saved_profile_id').eq('user_id', session?.user?.id || '').eq('saved_profile_id', userId).maybeSingle()
         if (savedError) throw savedError
@@ -730,8 +745,8 @@ export default function App() {
       })
       setBusy(false)
       if (error) setNotice(error.message)
-      else if (!data?.success) setNotice(data?.error || 'অ্যাকাউন্ট তৈরি করা যায়নি।')
-      else setNotice(data.message || 'অ্যাকাউন্ট তৈরির অনুরোধ সফল। ইমেইল যাচাই করতে হবে।')
+      else if (!data?.success) setNotice(data?.error || 'Account creation could not be completed.')
+      else setNotice(data.message || 'Your sign-up request was successful. Please verify your email if required.')
       return
     }
     try {
@@ -1151,13 +1166,17 @@ export default function App() {
     {showHelpSupport && <div className="modal-backdrop" onClick={() => setShowHelpSupport(false)}><section className="settings-modal support-modal" role="dialog" aria-modal="true" aria-labelledby="help-support-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM SUPPORT</span><h2 id="help-support-title"><ShieldCheck size={20}/> Help &amp; support</h2></div><button className="close-btn" onClick={() => setShowHelpSupport(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div><div className="support-content"><article className="support-card"><b>অ্যাকাউন্ট ও লগইন</b><p>লগইন সমস্যা হলে ইমেইল ঠিকানা যাচাই করুন। পাসওয়ার্ড ভুলে গেলে লগইন স্ক্রিনের “Forgot password?” ব্যবহার করুন।</p></article><article className="support-card"><b>প্রোফাইল ও নিরাপত্তা</b><p>প্রোফাইল সেটিংস থেকে নাম, ছবি ও পরিচিতি আপডেট করুন। শক্তিশালী ও আলাদা পাসওয়ার্ড ব্যবহার করুন।</p></article><article className="support-card"><b>পোস্ট ও কমিউনিটি</b><p>অপ্রমাণিত অভিযোগকে সত্য হিসেবে প্রকাশ করবেন না। কারও ব্যক্তিগত তথ্য, ঠিকানা বা ফোন নম্বর অনুমতি ছাড়া শেয়ার করবেন না।</p></article><article className="support-card"><b>গুরুত্বপূর্ণ নিরাপত্তা নোট</b><p>কোনো পোস্টে অভিযোগ থাকলেই তা প্রমাণিত অপরাধ নয়। জরুরি বিপদে স্থানীয় জরুরি সেবা বা আইনশৃঙ্খলা রক্ষাকারী বাহিনীর সহায়তা নিন।</p></article><p className="support-footnote">এই মুহূর্তে সরাসরি সাপোর্ট টিকিট/লাইভ চ্যাট চালু নেই।</p></div><button type="button" className="primary support-close-action" onClick={() => setShowHelpSupport(false)}>ঠিক আছে</button></section></div>}
     {showAddAccount && <div className="modal-backdrop" onClick={() => setShowAddAccount(false)}><section className="settings-modal add-account-modal" role="dialog" aria-modal="true" aria-labelledby="add-account-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="add-account-title"><UserRound size={20}/> Add account</h2></div><button className="close-btn" onClick={() => setShowAddAccount(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div><div className="add-account-intro"><b>অন্য অ্যাকাউন্টে প্রবেশ করুন</b><p>নিচের ফর্মে অন্য Justice ULM অ্যাকাউন্টের ইমেইল ও পাসওয়ার্ড দিন। সফলভাবে লগইন হলে বর্তমান সেশনের পরিবর্তে নতুন অ্যাকাউন্টটি চালু হবে।</p></div><form className="auth-card add-account-form" onSubmit={async (e: FormEvent) => { e.preventDefault(); if (!supabase) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) { setNotice(error.message); return } setShowAddAccount(false); setEmail(''); setPassword(''); setNotice('অন্য অ্যাকাউন্টে সফলভাবে প্রবেশ করেছেন।'); }}><label className="auth-field"><span>অন্য অ্যাকাউন্টের ইমেইল</span><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="ইমেইল ঠিকানা"/></label><label className="auth-field"><span>পাসওয়ার্ড</span><input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="পাসওয়ার্ড"/></label><button className="primary auth-submit-btn" disabled={busy || !isSupabaseConfigured}>{busy?'অপেক্ষা করুন…':'অন্য অ্যাকাউন্টে লগইন করুন'} <span>→</span></button><button type="button" className="forgot-password-link" onClick={() => { setShowAddAccount(false); setShowSettings(true); setAuthMode('login') }}>পাসওয়ার্ড ভুলে গেছেন?</button>{notice && <p className="notice">{notice}</p>}</form></section></div>}
     {viewedProfile && <div className="modal-backdrop profile-view-backdrop" onClick={() => setViewedProfile(null)}><section className="settings-modal profile-view-modal" role="dialog" aria-modal="true" aria-labelledby="viewed-profile-name" onClick={e => e.stopPropagation()}>
-      <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM MEMBER</span><h2 id="viewed-profile-name">প্রোফাইল</h2></div><button type="button" className="close-btn" onClick={() => setViewedProfile(null)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
-      <div className="profile-view-identity"><div className="profile-view-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="প্রোফাইল ছবি"/> : (viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</div><div><h3>{viewedProfile.display_name || viewedProfile.username || "Justice Member"}</h3>{viewedProfile.username && <p>@{viewedProfile.username}</p>}</div></div>
-      {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}{session && viewedProfile.id !== session.user.id && <div className="profile-view-actions"><button type="button" className="outline-btn" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>{viewedProfile.profile_locked && <span className="profile-locked-label"><Lock size={14}/> Locked profile</span>}</div>}
+      <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM MEMBER</span><h2 id="viewed-profile-name">Profile</h2></div><button type="button" className="close-btn" onClick={() => setViewedProfile(null)} aria-label="Close"><X size={20}/></button></div>
+      <div className="profile-view-identity"><div className="profile-view-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="Profile photo"/> : (viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</div><div><h3>{viewedProfile.display_name || viewedProfile.username || "Justice Member"}</h3>{viewedProfile.username && <p>@{viewedProfile.username}</p>}</div></div>
+      {viewedProfile.profile_locked && viewedProfile.id !== session?.user?.id && <div className="profile-locked-notice"><Lock size={20}/><div><b>Private profile</b><p>{viewedProfileCanSeeContent ? 'This profile is locked. Only the account owner and accepted friends can view its shared content.' : 'This profile is locked. Send a friend request and wait for approval to view posts, photos, documents, and friends.'}</p></div></div>}
+      {viewedProfileCanSeeContent && <>
+      {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}
+      {session && viewedProfile.id !== session.user.id && <div className="profile-view-actions"><button type="button" className="outline-btn" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>{viewedProfile.profile_locked && <span className="profile-locked-label"><Lock size={14}/> Locked profile</span>}</div>}
       <section className="profile-documents-panel"><div className="profile-documents-heading"><div><h3>Profile documents</h3><small>Files are stored privately and opened through temporary authorized links.</small></div><FileText size={18}/></div>{viewedProfile.id === session?.user?.id && <div className="profile-document-upload"><select aria-label="Document audience" value={profileDocumentAudience} onChange={e=>setProfileDocumentAudience(e.target.value as 'public'|'friends'|'private')}><option value="private">Only me</option><option value="friends">Friends</option><option value="public">Public</option></select><label className="outline-btn">{profileDocumentBusy ? 'Uploading…' : 'Add document'}<input type="file" disabled={profileDocumentBusy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileDocument(file);e.currentTarget.value=''}}/></label></div>}{profileDocuments.length ? profileDocuments.map(doc=><div className="profile-document-row" key={doc.id}><FileText size={16}/><span><b>{doc.file_name}</b><small>{(doc.size_bytes/1048576).toFixed(2)} MB · {doc.audience==='private'?'Only me':doc.audience==='friends'?'Friends':'Public'}</small></span>{doc.signedUrl ? <a href={doc.signedUrl} target="_blank" rel="noreferrer">Open</a> : <small>Access unavailable</small>}{doc.owner_id===session?.user?.id && <button type="button" onClick={()=>void deleteProfileDocument(doc)} disabled={profileDocumentBusy}>Delete</button>}</div>) : <p className="socialhub-empty">No documents shared on this profile.</p>}</section>
       <section className="profile-view-friends"><div className="profile-documents-heading"><h3>Friends</h3><small>{viewedProfileFriends.length} connections</small></div>{viewedProfileFriends.length ? <div className="profile-friends-grid">{viewedProfileFriends.map(friend=><button type="button" className="profile-friend-chip" key={friend.id} onClick={()=>void openUserProfile(friend.id)}><span>{friend.avatar_url?<img src={friend.avatar_url} alt=""/>:(friend.display_name||friend.username||'M')[0].toUpperCase()}</span><b>{friend.display_name||friend.username||'Member'}</b></button>)}</div> : <p className="socialhub-empty">No friends to display.</p>}</section>
-      <div className="profile-view-posts"><h3>পোস্টসমূহ</h3>{profileLoading ? <p>প্রোফাইল লোড হচ্ছে…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="পোস্টের ছবি"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">সংযুক্ত ফাইল দেখুন</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>এখনো কোনো পাবলিক পোস্ট নেই।</p>}</div>
-    </section></div>}
+      <div className="profile-view-posts"><h3>Posts</h3>{profileLoading ? <p>Loading profile…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="Post attachment"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">Open attachment</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>No public posts yet.</p>}</div>
+      </>}
+    </section></div>}}
     {activeSocialSection === 'Memories' && session && <Memories userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Creator Dashboard' && session && <CreatorDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
