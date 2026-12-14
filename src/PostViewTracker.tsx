@@ -8,7 +8,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
   useEffect(() => {
     if (!supabase || !viewerId || viewerId === ownerId || !targetRef.current || recordedRef.current) return
     let timer: number | undefined
-    let observer: IntersectionObserver
+    let observer: IntersectionObserver | null = null
     let intersecting = false
     let starting = false
     let activeSessionId: string | null = null
@@ -43,7 +43,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
         } else if (completed === true) {
           onRecorded()
         }
-        observer.disconnect()
+        observer?.disconnect()
       }, 5000)
     }
 
@@ -69,7 +69,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
     return () => {
       intersecting = false
       clearTimer()
-      observer.disconnect()
+      observer?.disconnect()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [postId, viewerId, ownerId, onRecorded])
