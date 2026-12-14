@@ -2214,3 +2214,12 @@ html[data-theme="dark"] .chat-panel{border-color:#344257}
 .brand-home-button small{display:block;font-size:11px;color:#aab5c7;font-weight:400;margin-top:1px;letter-spacing:.2px}
 .brand-home-button:focus-visible,.brand-library-button:focus-visible{outline:3px solid #f2bd58;outline-offset:4px;border-radius:8px}
 @media(max-width:520px){.brand-home-button{font-size:19px}.brand-home-button small{font-size:9px}.brand-library-button{width:39px;height:39px;flex-basis:39px}}
+
+
+/* Clickable 3D hero brand label: remove decorative white underline */
+.hero .hero-home-link{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:flex-start;padding:0;margin:0;border:0;border-bottom:0;border-radius:0;background:transparent;color:#e9bd66;font:inherit;font-size:10px;font-weight:800;letter-spacing:1.5px;line-height:1.5;text-decoration:none!important;text-decoration-line:none!important;box-shadow:none;cursor:pointer;transform-style:preserve-3d;perspective:700px;animation:justiceBrand3DFloat 4.2s ease-in-out infinite;transition:color .2s ease,text-shadow .2s ease,transform .2s ease}
+.hero .hero-home-link::before,.hero .hero-home-link::after{content:none!important;display:none!important}
+.hero .hero-home-link:hover{color:#ffe2a0;text-shadow:0 0 14px rgba(244,198,109,.75);transform:translateY(-2px) rotateX(8deg) rotateY(-5deg)}
+.hero .hero-home-link:focus-visible{outline:2px solid #f4c66d;outline-offset:5px;border-radius:4px}
+@keyframes justiceBrand3DFloat{0%,100%{transform:translateY(0) rotateX(0) rotateY(0);text-shadow:0 2px 0 rgba(0,0,0,.18),0 0 0 rgba(244,198,109,0)}50%{transform:translateY(-4px) rotateX(7deg) rotateY(-4deg);text-shadow:0 5px 0 rgba(0,0,0,.16),0 0 13px rgba(244,198,109,.48)}}
+@media(prefers-reduced-motion:reduce){.hero .hero-home-link{animation:none!important;transition:none!important}}
