@@ -532,13 +532,6 @@ export default function App() {
     return () => { mounted = false }
   }, [authInitialized, session?.user?.id, postCollection])
 
-  useEffect(() => {
-    if (!authInitialized || !activeSocialSection) { setRouteLoading(false); return }
-    setRouteLoading(true)
-    const timer = window.setTimeout(() => setRouteLoading(false), 260)
-    return () => window.clearTimeout(timer)
-  }, [activeSocialSection, authInitialized])
-
   async function findAvailableUsername(baseName: string) {
     if (!supabase || !session) return null
     const base = baseName.toLowerCase().replace(/[^a-z0-9_.]/g, '').replace(/^[._]+|[._]+$/g, '').slice(0, 20) || 'justiceuser'
@@ -593,12 +586,16 @@ export default function App() {
       const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type, upsert: false })
       if (uploadError) throw uploadError
       const publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
-      const { error: profileError } = await supabase.from('profiles').update({ avatar_url: publicUrl, updated_at: new Date().toISOString() }).eq('id', session.user.id)
-      if (profileError) {
+      const { data: savedProfile, error: profileError } = await supabase.from('profiles').upsert({
+        id: session.user.id,
+        avatar_url: publicUrl,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'id' }).select('id,avatar_url').single()
+      if (profileError || !savedProfile?.avatar_url) {
         await supabase.storage.from('post-media').remove([path])
-        throw profileError
+        throw profileError || new Error('Profile photo could not be confirmed as saved.')
       }
-      setAvatarUrl(publicUrl)
+      setAvatarUrl(savedProfile.avatar_url)
       setNotice('Profile photo updated successfully.')
     } catch (error: any) {
       setNotice(error?.message || 'Could not update the profile photo.')
@@ -903,7 +900,7 @@ export default function App() {
       </div>
       <div className="top-actions"><label className="color-mode-control" title="Display mode"><span aria-hidden="true">{colorMode === "dark" ? "☾" : colorMode === "light" ? "☀" : "◐"}</span><select aria-label="Display mode" value={colorMode} onChange={e=>setColorMode(e.target.value as "light"|"dark"|"system")}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>{session && <button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button>}<button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
     </header>
-    {session ? <main className="layout">
+    {session ? (!activeSocialSection ? <main className="layout">
       <aside className="left-panel">
         <div className="welcome"><div className="avatar big">{session && avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : 'J'}</div><h2>ন্যায়ের পক্ষে আপনার কণ্ঠ</h2><p>Share responsibly. Speak freely. Respect everyone.</p></div>
         <nav className="primary-navigation" aria-label="Primary navigation">
@@ -967,7 +964,7 @@ export default function App() {
         <div className="guidelines" id="guidelines"><ShieldCheck size={20}/><div><b>দায়িত্বশীলভাবে শেয়ার করুন</b><p>অপ্রমাণিত অভিযোগকে সত্য হিসেবে উপস্থাপন করবেন না। কারও ঠিকানা, ফোন নম্বর বা ব্যক্তিগত নথি অনুমতি ছাড়া প্রকাশ করবেন না। হুমকি, হয়রানি ও ঘৃণামূলক বক্তব্য গ্রহণযোগ্য নয়।</p></div></div>
       </section>
       <aside className="right-panel"><div className="side-card"><h3>Justice ULM</h3><p>একটি কমিউনিটি-ভিত্তিক সামাজিক যোগাযোগমাধ্যম।</p><div className="stat"><b>01</b><span>নিরাপত্তা আগে</span></div><div className="stat"><b>02</b><span>সবার মত প্রকাশের অধিকার</span></div><div className="stat"><b>03</b><span>তথ্য যাচাই ও দায়িত্বশীলতা</span></div></div><div className="side-card"><h3>কমিউনিটি</h3><p>কমিউনিটি ফিচার পরবর্তী সংস্করণে যুক্ত হবে।</p></div><div className="side-card"><h3>সার্ভিস অবস্থা</h3><p className="status-line"><i/> ওয়েব অ্যাপ প্রোটোটাইপ</p><p className="muted">মেসেজিং, ভিডিও, লাইভ ও রিপোর্টিং এখনো চালু নয়।</p></div></aside>
-    </main> : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>লগইন করুন</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>নতুন অ্যাকাউন্ট তৈরি করুন</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> আপনার অ্যাকাউন্টের নিরাপত্তা আমাদের অগ্রাধিকার</small></div></main>}
+    </main> : null) : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>লগইন করুন</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>নতুন অ্যাকাউন্ট তৈরি করুন</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> আপনার অ্যাকাউন্টের নিরাপত্তা আমাদের অগ্রাধিকার</small></div></main>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
       {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><UserRound size={18}/></span><span>প্রোফাইল সেটিংস</span></button> : <>
@@ -1063,7 +1060,7 @@ export default function App() {
 
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
     {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
-    {(initialLoading || routeLoading) && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>{initialLoading ? 'Justice ULM প্রস্তুত হচ্ছে…' : routeLoading ? 'পেজ খোলা হচ্ছে…' : 'অনুগ্রহ করে অপেক্ষা করুন…'}</b><small>JUSTICE ULM</small></div></div>}
+    {initialLoading && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>Justice ULM প্রস্তুত হচ্ছে…</b><small>JUSTICE ULM</small></div></div>}
     {showGlobalSearch && <div className="modal-backdrop global-search-backdrop" onClick={()=>setShowGlobalSearch(false)}><section role="dialog" aria-modal="true" aria-label="Global Search" onClick={e=>e.stopPropagation()} style={{width:"min(680px,94vw)",maxHeight:"86vh",overflow:"hidden",display:"flex",flexDirection:"column",background:"var(--surface,#fff)",color:"var(--text,#172033)",borderRadius:20,border:"1px solid var(--border,#e5e7eb)",boxShadow:"0 24px 80px rgba(0,0,0,.28)"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 20px",borderBottom:"1px solid var(--border,#e5e7eb)"}}><div><small style={{letterSpacing:1,color:"var(--muted,#667085)"}}>JUSTICE ULM</small><h2 style={{margin:"4px 0 0",fontSize:21}}>সবকিছু সার্চ করুন</h2></div><button type="button" className="close-btn" onClick={()=>setShowGlobalSearch(false)} aria-label="বন্ধ করুন"><X size={20}/></button></header>
       <form onSubmit={e=>{e.preventDefault();runGlobalSearch()}} style={{display:"flex",gap:8,padding:16,borderBottom:"1px solid var(--border,#e5e7eb)"}}><div style={{display:"flex",alignItems:"center",gap:9,flex:1,minWidth:0,padding:"0 12px",border:"1px solid var(--border,#d0d5dd)",borderRadius:12}}><Search size={18}/><input autoFocus value={globalSearchQuery} onChange={e=>setGlobalSearchQuery(e.target.value)} placeholder="২টি অক্ষর লিখুন: নাম, পোস্ট, পণ্য, গ্রুপ…" style={{width:"100%",border:0,outline:0,padding:"13px 0",background:"transparent",color:"inherit"}}/></div><button className="primary" disabled={globalSearchLoading} type="submit">{globalSearchLoading?"খুঁজছে…":"সার্চ"}</button></form>
