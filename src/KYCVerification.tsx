@@ -138,7 +138,8 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     <p>ব্যবহারকারীর জমা দেওয়া ফেস ভেরিফিকেশন ছবি পর্যালোচনা করে অনুমোদন বা বাতিল করুন।</p>
     <button className="kyc-primary" onClick={()=>setAdminView(false)}>নিজের KYC আবেদন / সেলফি ক্যাপচার খুলুন</button>
     <button className="kyc-logout" onClick={onVerified}>অ্যাডমিন হিসেবে প্ল্যাটফর্মে প্রবেশ করুন</button>
-    {rows.length===0?<p>এখনো কোনো আবেদন জমা পড়েনি।</p>:rows.map(row=><article className="kyc-review-row" key={row.id}>
+    <p className="kyc-pending-count">অপেক্ষমাণ ফেস যাচাই: {rows.filter(row=>row.status==="pending_review").length}</p>
+    {rows.filter(row=>row.status==="pending_review").length===0?<p>এখন কোনো অপেক্ষমাণ আবেদন নেই।</p>:rows.filter(row=>row.status==="pending_review").map(row=><article className="kyc-review-row" key={row.id}>
       <div className="kyc-review-head"><b>{row.user_id}</b><span className={'kyc-status '+row.status}>{row.status==='pending_review'?'পর্যালোচনাধীন':row.status==='approved'?'অনুমোদিত':'বাতিল'}</span></div>
       <small>জমা: {new Date(row.submitted_at).toLocaleString('bn-BD')}</small>
       {row.selfie_path&&<div className="kyc-images"><a href={urls[row.selfie_path]} target="_blank" rel="noreferrer"><img src={urls[row.selfie_path]} alt="ফেস ভেরিফিকেশন ছবি"/><span><Eye size={14}/>ফেস ভেরিফিকেশন ছবি</span></a></div>}
