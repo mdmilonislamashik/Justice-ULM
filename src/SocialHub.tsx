@@ -70,7 +70,16 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc,
   ])
   const profileResult=p
   if(profileResult.error)onNotice(profileResult.error.message);else setPeople((profileResult.data||[]) as Person[])
-  if(r.error)onNotice(r.error.message);else{const map=new Map((profileResult.data||[]).map((x:any)=>[x.id,x]));const rows=(r.data||[]) as Request[];setRequests(rows.map(x=>({...x,sender:map.get(x.sender_id)})));setFriends(rows.filter(x=>x.status==='accepted').map(x=>map.get(x.sender_id===userId?x.recipient_id:x.sender_id)).filter(Boolean) as Person[])}
+  if(r.error)onNotice(r.error.message);else{
+   const rows=(r.data||[]) as Request[]
+   const friendIds=[...new Set(rows.filter(x=>x.status==='accepted').map(x=>x.sender_id===userId?x.recipient_id:x.sender_id))]
+   const {data:friendProfiles,error:friendProfilesError}=friendIds.length?await supabase.from('profiles').select('id,display_name,username,avatar_url,country,division,district,upazila,union_name,village').in('id',friendIds):{data:[],error:null}
+   if(friendProfilesError)onNotice(friendProfilesError.message)
+   const mergedProfiles=[...(profileResult.data||[]),...(friendProfiles||[])]
+   const map=new Map(mergedProfiles.map((x:any)=>[x.id,x]))
+   setRequests(rows.map(x=>({...x,sender:map.get(x.sender_id)})))
+   setFriends(friendIds.map(id=>map.get(id)).filter(Boolean) as Person[])
+  }
   if(g.error)onNotice(g.error.message);else setGroups((g.data||[]) as Group[])
   if(c.error)onNotice(c.error.message);else {const chatRows=(c.data||[]) as Chat[];setChats(chatRows);setConversation(current=>current&&chatRows.some(row=>row.id===current)?current:(chatRows[0]?.id||null));const chatIds=chatRows.map(x=>x.id);if(chatIds.length){const {data:messageRows,error:messageError}=await supabase.from('messages').select('id,conversation_id,sender_id,body,created_at,media_type,file_name').in('conversation_id',chatIds).order('created_at',{ascending:false}).limit(1500);if(messageError)onNotice(messageError.message);else{const summary:Record<string,ChatSummary>={};for(const m of messageRows||[]){const item=summary[m.conversation_id]||{lastMessage:'',lastSenderId:'',lastRecipientId:'',receivedCount:0,totalCount:0};item.totalCount++;if(m.sender_id!==userId)item.receivedCount++;if(!item.lastSenderId){const chat=chatRows.find(row=>row.id===m.conversation_id);const recipient=chat?.conversation_members.find(member=>member.user_id!==m.sender_id)?.user_id;item.lastMessage=m.body||m.file_name||'মিডিয়া মেসেজ';item.lastSenderId=m.sender_id;item.lastRecipientId=chat?.kind==='group'?'গ্রুপ: '+(chat.title||chat.id):(recipient||'অজানা');}summary[m.conversation_id]=item;}setChatSummaries(summary);}}else setChatSummaries({});}
   if(j.error)onNotice(j.error.message);else setJoined((j.data||[]).map((x:any)=>x.group_id))
@@ -134,7 +143,7 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc,
  </section>}
  {friendView==='friends'&&<section className="friend-view-panel">
   <div className="friends-section-heading"><div><h3>My friends</h3><p>Your accepted connections.</p></div><span className="friends-count">{friends.length} friends</span></div>
-  {friends.map(p=>{const relation=requests.find(x=>x.status==='accepted'&&((x.sender_id===userId&&x.recipient_id===p.id)||(x.sender_id===p.id&&x.recipient_id===userId)));return <div className="socialhub-row" key={p.id}><span className="friend-person-meta"><b>{p.display_name||p.username||'Member'}</b><small>@{p.username||'user'}</small>{locationLabel(p)&&<small className="friend-location"><MapPin size={12}/>{locationLabel(p)}</small>}</span><button type="button" onClick={()=>openChat(p)}><MessageCircle size={14}/> Message</button>{relation&&<button type="button" className="muted-btn" onClick={()=>removeFriend(relation.id)}><UserMinus size={14}/> Remove</button>}</div>})}
+  {friends.map(p=>{const relation=requests.find(x=>x.status==='accepted'&&((x.sender_id===userId&&x.recipient_id===p.id)||(x.sender_id===p.id&&x.recipient_id===userId)));return <div className="socialhub-row" key={p.id}><button type="button" className="friend-avatar-open" onClick={()=>onOpenProfile(p.id)} aria-label={'View '+(p.display_name||p.username||'friend')+' profile'}><ProfileAvatar person={p}/></button><span className="friend-person-meta"><button type="button" className="profile-name-link" onClick={()=>onOpenProfile(p.id)}>{p.display_name||p.username||'Member'}</button><small>@{p.username||'user'}</small>{locationLabel(p)&&<small className="friend-location"><MapPin size={12}/>{locationLabel(p)}</small>}</span><button type="button" onClick={()=>openChat(p)}><MessageCircle size={14}/> Message</button>{relation&&<button type="button" className="muted-btn" onClick={()=>removeFriend(relation.id)}><UserMinus size={14}/> Remove</button>}</div>})}
   {friends.length===0&&<p className="socialhub-empty">Your friends list is empty. Explore suggestions to connect with people.</p>}
  </section>}
  {friendView==='suggested'&&<section className="friend-view-panel">
