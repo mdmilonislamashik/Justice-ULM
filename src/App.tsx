@@ -180,6 +180,9 @@ export default function App() {
   const [profileVillage,setProfileVillage]=useState('')
   const [profileLocked,setProfileLocked]=useState(false)
   const [viewedProfileSaved,setViewedProfileSaved]=useState(false)
+  const [profileDocuments,setProfileDocuments]=useState<any[]>([])
+  const [profileDocumentAudience,setProfileDocumentAudience]=useState<'public'|'friends'|'private'>('private')
+  const [profileDocumentBusy,setProfileDocumentBusy]=useState(false)
 
   useEffect(() => {
     const handleLanguageChange = (event: Event) => {
@@ -254,6 +257,7 @@ export default function App() {
     setProfileLoading(true)
     setViewedProfile(null)
     setViewedProfilePosts([])
+    setProfileDocuments([])
     try {
       const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,username,avatar_url,bio,profile_locked,country,division,district,upazila,union_name,village').eq('id', userId).maybeSingle()
       if (profileError) throw profileError
@@ -268,11 +272,47 @@ export default function App() {
       const { data: profilePosts, error: postsError } = await query
       if (postsError) throw postsError
       setViewedProfilePosts((profilePosts || []) as Post[])
+      const { data: docs, error: docsError } = await supabase.from('profile_documents').select('id,owner_id,file_name,storage_path,mime_type,size_bytes,audience,created_at').eq('owner_id', userId).order('created_at', { ascending: false })
+      if (docsError) throw docsError
+      const docsWithLinks = await Promise.all((docs || []).map(async (doc: any) => {
+        const { data: signed, error: signedError } = await supabase.storage.from('profile-documents').createSignedUrl(doc.storage_path, 600)
+        return { ...doc, signedUrl: signedError ? null : signed?.signedUrl || null }
+      }))
+      setProfileDocuments(docsWithLinks)
     } catch (error: any) {
       setNotice(error?.message || 'প্রোফাইল লোড করা যায়নি।')
       setViewedProfile(null)
     } finally { setProfileLoading(false) }
   }
+  async function uploadProfileDocument(file?: File) {
+    if (!supabase || !session || !viewedProfile || viewedProfile.id !== session.user.id || !file) return
+    const ext = file.name.split('.').pop()?.toLowerCase() || ''
+    const blocked = ['exe','dll','msi','bat','cmd','sh','ps1','js','mjs','cjs','jar','apk','dmg','iso','hta','reg','lnk','url','php','svg']
+    if (blocked.includes(ext)) { setNotice('নিরাপত্তার কারণে এই ধরনের ফাইল আপলোড করা যাবে না।'); return }
+    if (file.size <= 0 || file.size > 25 * 1024 * 1024) { setNotice('ডকুমেন্টের আকার সর্বোচ্চ ২৫ MB হতে পারবে।'); return }
+    setProfileDocumentBusy(true)
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)
+    const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
+    try {
+      const { error: uploadError } = await supabase.storage.from('profile-documents').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
+      if (uploadError) throw uploadError
+      const { error: rowError } = await supabase.from('profile_documents').insert({ owner_id: session.user.id, file_name: file.name, storage_path: path, mime_type: file.type || 'application/octet-stream', size_bytes: file.size, audience: profileDocumentAudience })
+      if (rowError) { await supabase.storage.from('profile-documents').remove([path]); throw rowError }
+      setNotice('ডকুমেন্ট নিরাপদে আপলোড হয়েছে।')
+      await openUserProfile(session.user.id)
+    } catch (error: any) { setNotice(error?.message || 'ডকুমেন্ট আপলোড করা যায়নি।') }
+    finally { setProfileDocumentBusy(false) }
+  }
+
+  async function deleteProfileDocument(doc: any) {
+    if (!supabase || !session || doc.owner_id !== session.user.id) return
+    setProfileDocumentBusy(true)
+    const { error } = await supabase.from('profile_documents').delete().eq('id', doc.id).eq('owner_id', session.user.id)
+    if (!error) { await supabase.storage.from('profile-documents').remove([doc.storage_path]); setProfileDocuments(current => current.filter(item => item.id !== doc.id)); setNotice('ডকুমেন্ট মুছে ফেলা হয়েছে।') }
+    else setNotice('ডকুমেন্ট মুছতে সমস্যা হয়েছে: ' + error.message)
+    setProfileDocumentBusy(false)
+  }
+
   async function toggleViewedProfileSaved() {
     if (!supabase || !session || !viewedProfile || viewedProfile.id === session.user.id) return
     if (viewedProfileSaved) {
@@ -1082,7 +1122,9 @@ export default function App() {
     {viewedProfile && <div className="modal-backdrop profile-view-backdrop" onClick={() => setViewedProfile(null)}><section className="settings-modal profile-view-modal" role="dialog" aria-modal="true" aria-labelledby="viewed-profile-name" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM MEMBER</span><h2 id="viewed-profile-name">প্রোফাইল</h2></div><button type="button" className="close-btn" onClick={() => setViewedProfile(null)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
       <div className="profile-view-identity"><div className="profile-view-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="প্রোফাইল ছবি"/> : (viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</div><div><h3>{viewedProfile.display_name || viewedProfile.username || "Justice Member"}</h3>{viewedProfile.username && <p>@{viewedProfile.username}</p>}</div></div>
-      {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}{session && viewedProfile.id !== session.user.id && <div className="profile-view-actions"><button type="button" className="outline-btn" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>{viewedProfile.profile_locked && <span className="profile-locked-label"><Lock size={14}/> Locked profile</span>}</div>}<div className="profile-view-posts"><h3>পোস্টসমূহ</h3>{profileLoading ? <p>প্রোফাইল লোড হচ্ছে…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="পোস্টের ছবি"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">সংযুক্ত ফাইল দেখুন</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>এখনো কোনো পাবলিক পোস্ট নেই।</p>}</div>
+      {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}{session && viewedProfile.id !== session.user.id && <div className="profile-view-actions"><button type="button" className="outline-btn" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>{viewedProfile.profile_locked && <span className="profile-locked-label"><Lock size={14}/> Locked profile</span>}</div>}
+      <section className="profile-documents-panel"><div className="profile-documents-heading"><div><h3>Profile documents</h3><small>Files are stored privately and opened through temporary authorized links.</small></div><FileText size={18}/></div>{viewedProfile.id === session?.user?.id && <div className="profile-document-upload"><select aria-label="Document audience" value={profileDocumentAudience} onChange={e=>setProfileDocumentAudience(e.target.value as 'public'|'friends'|'private')}><option value="private">Only me</option><option value="friends">Friends</option><option value="public">Public</option></select><label className="outline-btn">{profileDocumentBusy ? 'Uploading…' : 'Add document'}<input type="file" disabled={profileDocumentBusy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileDocument(file);e.currentTarget.value=''}}/></label></div>}{profileDocuments.length ? profileDocuments.map(doc=><div className="profile-document-row" key={doc.id}><FileText size={16}/><span><b>{doc.file_name}</b><small>{(doc.size_bytes/1048576).toFixed(2)} MB · {doc.audience==='private'?'Only me':doc.audience==='friends'?'Friends':'Public'}</small></span>{doc.signedUrl ? <a href={doc.signedUrl} target="_blank" rel="noreferrer">Open</a> : <small>Access unavailable</small>}{doc.owner_id===session?.user?.id && <button type="button" onClick={()=>void deleteProfileDocument(doc)} disabled={profileDocumentBusy}>Delete</button>}</div>) : <p className="socialhub-empty">No documents shared on this profile.</p>}</section>
+      <div className="profile-view-posts"><h3>পোস্টসমূহ</h3>{profileLoading ? <p>প্রোফাইল লোড হচ্ছে…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="পোস্টের ছবি"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">সংযুক্ত ফাইল দেখুন</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>এখনো কোনো পাবলিক পোস্ট নেই।</p>}</div>
     </section></div>}
     {activeSocialSection === 'Memories' && session && <Memories userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Creator Dashboard' && session && <CreatorDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
