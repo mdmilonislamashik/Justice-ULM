@@ -69,31 +69,36 @@ create policy "Posts visible by profile and audience" on public.posts
   using (
     user_id = (select auth.uid())
     or (
-      private.is_profile_visible(user_id)
+      trashed_at is null
+      and private.is_profile_visible(user_id)
       and (
-      coalesce((select p.profile_locked from public.profiles p where p.id = posts.user_id), false) = false
-      and visibility = 'public'
-    )
-    or (
-      visibility = 'followers'
-      and exists (
-        select 1 from public.friend_requests fr
-        where fr.status = 'accepted'
-          and (
-            (fr.sender_id = (select auth.uid()) and fr.recipient_id = posts.user_id)
-            or (fr.recipient_id = (select auth.uid()) and fr.sender_id = posts.user_id)
+        (
+          coalesce((select p.profile_locked from public.profiles p where p.id = posts.user_id), false) = false
+          and visibility = 'public'
+        )
+        or (
+          visibility = 'followers'
+          and exists (
+            select 1 from public.friend_requests fr
+            where fr.status = 'accepted'
+              and (
+                (fr.sender_id = (select auth.uid()) and fr.recipient_id = posts.user_id)
+                or (fr.recipient_id = (select auth.uid()) and fr.sender_id = posts.user_id)
+              )
           )
-      )
-    )
-    or (
-      coalesce((select p.profile_locked from public.profiles p where p.id = posts.user_id), false) = true
-      and exists (
-        select 1 from public.friend_requests fr
-        where fr.status = 'accepted'
-          and (
-            (fr.sender_id = (select auth.uid()) and fr.recipient_id = posts.user_id)
-            or (fr.recipient_id = (select auth.uid()) and fr.sender_id = posts.user_id)
+        )
+        or (
+          coalesce((select p.profile_locked from public.profiles p where p.id = posts.user_id), false) = true
+          and visibility = 'public'
+          and exists (
+            select 1 from public.friend_requests fr
+            where fr.status = 'accepted'
+              and (
+                (fr.sender_id = (select auth.uid()) and fr.recipient_id = posts.user_id)
+                or (fr.recipient_id = (select auth.uid()) and fr.sender_id = posts.user_id)
+              )
           )
+        )
       )
     )
   );
