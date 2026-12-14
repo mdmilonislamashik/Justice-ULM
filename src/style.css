@@ -1812,3 +1812,9 @@ body {
  .messenger-list-copy b{font-size:16px}
  .messenger-list-copy small{font-size:13px}
 }
+
+
+/* Single-pane chat: remove the left conversation sidebar */
+.messages-layout.messenger-single-pane{display:flex!important;flex-direction:column!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;min-width:0!important}
+.messages-layout.messenger-single-pane>.chat-panel{display:flex!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;max-width:none!important}
+.messages-layout.messenger-single-pane>.chat-panel .chat-messages{flex:1 1 auto!important;width:100%!important}
