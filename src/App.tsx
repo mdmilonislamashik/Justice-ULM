@@ -181,6 +181,7 @@ export default function App() {
   const [profileLocked,setProfileLocked]=useState(false)
   const [viewedProfileSaved,setViewedProfileSaved]=useState(false)
   const [profileDocuments,setProfileDocuments]=useState<any[]>([])
+  const [viewedProfileFriends,setViewedProfileFriends]=useState<Profile[]>([])
   const [profileDocumentAudience,setProfileDocumentAudience]=useState<'public'|'friends'|'private'>('private')
   const [profileDocumentBusy,setProfileDocumentBusy]=useState(false)
 
@@ -258,6 +259,7 @@ export default function App() {
     setViewedProfile(null)
     setViewedProfilePosts([])
     setProfileDocuments([])
+    setViewedProfileFriends([])
     try {
       const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,username,avatar_url,bio,profile_locked,country,division,district,upazila,union_name,village').eq('id', userId).maybeSingle()
       if (profileError) throw profileError
@@ -279,6 +281,14 @@ export default function App() {
         return { ...doc, signedUrl: signedError ? null : signed?.signedUrl || null }
       }))
       setProfileDocuments(docsWithLinks)
+      const { data: friendRows, error: friendRowsError } = await supabase.from('friend_requests').select('sender_id,recipient_id').eq('status', 'accepted').or('sender_id.eq.' + userId + ',recipient_id.eq.' + userId)
+      if (friendRowsError) throw friendRowsError
+      const friendIds = [...new Set((friendRows || []).map((row: any) => row.sender_id === userId ? row.recipient_id : row.sender_id))]
+      if (friendIds.length) {
+        const { data: friendProfiles, error: friendProfilesError } = await supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', friendIds)
+        if (friendProfilesError) throw friendProfilesError
+        setViewedProfileFriends((friendProfiles || []) as Profile[])
+      } else setViewedProfileFriends([])
     } catch (error: any) {
       setNotice(error?.message || 'প্রোফাইল লোড করা যায়নি।')
       setViewedProfile(null)
@@ -1125,6 +1135,7 @@ export default function App() {
       <div className="profile-view-identity"><div className="profile-view-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="প্রোফাইল ছবি"/> : (viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</div><div><h3>{viewedProfile.display_name || viewedProfile.username || "Justice Member"}</h3>{viewedProfile.username && <p>@{viewedProfile.username}</p>}</div></div>
       {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}{session && viewedProfile.id !== session.user.id && <div className="profile-view-actions"><button type="button" className="outline-btn" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>{viewedProfile.profile_locked && <span className="profile-locked-label"><Lock size={14}/> Locked profile</span>}</div>}
       <section className="profile-documents-panel"><div className="profile-documents-heading"><div><h3>Profile documents</h3><small>Files are stored privately and opened through temporary authorized links.</small></div><FileText size={18}/></div>{viewedProfile.id === session?.user?.id && <div className="profile-document-upload"><select aria-label="Document audience" value={profileDocumentAudience} onChange={e=>setProfileDocumentAudience(e.target.value as 'public'|'friends'|'private')}><option value="private">Only me</option><option value="friends">Friends</option><option value="public">Public</option></select><label className="outline-btn">{profileDocumentBusy ? 'Uploading…' : 'Add document'}<input type="file" disabled={profileDocumentBusy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileDocument(file);e.currentTarget.value=''}}/></label></div>}{profileDocuments.length ? profileDocuments.map(doc=><div className="profile-document-row" key={doc.id}><FileText size={16}/><span><b>{doc.file_name}</b><small>{(doc.size_bytes/1048576).toFixed(2)} MB · {doc.audience==='private'?'Only me':doc.audience==='friends'?'Friends':'Public'}</small></span>{doc.signedUrl ? <a href={doc.signedUrl} target="_blank" rel="noreferrer">Open</a> : <small>Access unavailable</small>}{doc.owner_id===session?.user?.id && <button type="button" onClick={()=>void deleteProfileDocument(doc)} disabled={profileDocumentBusy}>Delete</button>}</div>) : <p className="socialhub-empty">No documents shared on this profile.</p>}</section>
+      <section className="profile-view-friends"><div className="profile-documents-heading"><h3>Friends</h3><small>{viewedProfileFriends.length} connections</small></div>{viewedProfileFriends.length ? <div className="profile-friends-grid">{viewedProfileFriends.map(friend=><button type="button" className="profile-friend-chip" key={friend.id} onClick={()=>void openUserProfile(friend.id)}><span>{friend.avatar_url?<img src={friend.avatar_url} alt=""/>:(friend.display_name||friend.username||'M')[0].toUpperCase()}</span><b>{friend.display_name||friend.username||'Member'}</b></button>)}</div> : <p className="socialhub-empty">No friends to display.</p>}</section>
       <div className="profile-view-posts"><h3>পোস্টসমূহ</h3>{profileLoading ? <p>প্রোফাইল লোড হচ্ছে…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="পোস্টের ছবি"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">সংযুক্ত ফাইল দেখুন</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>এখনো কোনো পাবলিক পোস্ট নেই।</p>}</div>
     </section></div>}
     {activeSocialSection === 'Memories' && session && <Memories userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
