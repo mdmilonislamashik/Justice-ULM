@@ -48,7 +48,7 @@ export default function Memories({ userId, onClose, onNotice }: { userId: string
   }
 
   function dateLabel(value: string) {
-    return new Intl.DateTimeFormat('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
+    return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
   }
 
   return <div className="socialhub-backdrop">
@@ -59,7 +59,7 @@ export default function Memories({ userId, onClose, onNotice }: { userId: string
       </header>
       <div style={{padding:'18px',overflowY:'auto',maxHeight:'70vh'}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:18}}>
-          <div><strong style={{fontSize:18}}>এই দিনে</strong><div style={{color:'var(--muted,#667085)',fontSize:13}}><CalendarDays size={14} style={{display:'inline',verticalAlign:'-2px',marginRight:5}}/>{new Intl.DateTimeFormat('bn-BD',{day:'numeric',month:'long'}).format(today)}</div></div>
+          <div><strong style={{fontSize:18}}>এই দিনে</strong><div style={{color:'var(--muted,#667085)',fontSize:13}}><CalendarDays size={14} style={{display:'inline',verticalAlign:'-2px',marginRight:5}}/>{new Intl.DateTimeFormat('en-US',{day:'numeric',month:'long'}).format(today)}</div></div>
           <button type="button" onClick={load} disabled={loading} style={{display:'inline-flex',alignItems:'center',gap:6}}><RefreshCw size={15}/>{loading?'লোড হচ্ছে':'রিফ্রেশ'}</button>
         </div>
         {loading && <p>আপনার স্মৃতিগুলো খোঁজা হচ্ছে…</p>}
