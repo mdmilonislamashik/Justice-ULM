@@ -138,6 +138,7 @@ export default function App() {
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false)
   const [globalSearchError, setGlobalSearchError] = useState('')
   const [showProfileSettings, setShowProfileSettings] = useState(false)
+  const [activeProfileSettingsTab, setActiveProfileSettingsTab] = useState<'Profile'|'Privacy'|'Notifications'|'Appearance'|'Security'>('Profile')
   const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null }) | null>(null)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
   const [profileLoading, setProfileLoading] = useState(false)
@@ -340,6 +341,12 @@ export default function App() {
     if (label === 'Admin Control' && !isPlatformAdmin) { setNotice('এই প্যানেল ব্যবহারের অনুমতি নেই।'); return }
     setActivePrimaryNav(label)
     setShowSettings(false)
+    setShowProfileSettings(false)
+    setShowHelpSupport(false)
+    setShowAddAccount(false)
+    setShowKycPanel(false)
+    setShowGlobalSearch(false)
+    setViewedProfile(null)
     if (label === 'Help & support') { clearActiveRoute(); setShowHelpSupport(true); return }
     if (label === 'Add account') { clearActiveRoute(); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
     if (label === 'Settings & privacy') {
@@ -526,7 +533,7 @@ export default function App() {
   useEffect(() => {
     if (!authInitialized || !activeSocialSection) { setRouteLoading(false); return }
     setRouteLoading(true)
-    const timer = window.setTimeout(() => setRouteLoading(false), 420)
+    const timer = window.setTimeout(() => setRouteLoading(false), 260)
     return () => window.clearTimeout(timer)
   }, [activeSocialSection, authInitialized])
 
@@ -578,11 +585,24 @@ export default function App() {
     if (!file.type.startsWith('image/')) { setNotice('শুধু ছবি আপলোড করা যাবে।'); return }
     if (file.size > 5 * 1024 * 1024) { setNotice('প্রোফাইল ছবির আকার ৫ MB-এর কম হতে হবে।'); return }
     setBusy(true)
+    setNotice('')
     const path = `${session.user.id}/avatar-${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-    const { error } = await supabase.storage.from('post-media').upload(path, file)
-    if (error) { setBusy(false); setNotice(error.message); return }
-    setAvatarUrl(supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl)
-    setBusy(false); setNotice('ছবি আপলোড হয়েছে। সেটিংস সংরক্ষণ করুন।')
+    try {
+      const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type, upsert: false })
+      if (uploadError) throw uploadError
+      const publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
+      const { error: profileError } = await supabase.from('profiles').update({ avatar_url: publicUrl, updated_at: new Date().toISOString() }).eq('id', session.user.id)
+      if (profileError) {
+        await supabase.storage.from('post-media').remove([path])
+        throw profileError
+      }
+      setAvatarUrl(publicUrl)
+      setNotice('Profile photo updated successfully.')
+    } catch (error: any) {
+      setNotice(error?.message || 'Could not update the profile photo.')
+    } finally {
+      setBusy(false)
+    }
   }
   async function requestPasswordReset(targetEmail = email.trim()) {
     if (!supabase) return
@@ -979,43 +999,45 @@ export default function App() {
       <div className="profile-page-heading"><button type="button" className="profile-back-btn" onClick={() => { setShowProfileSettings(false); setShowSettings(true) }}>‹ <span>Back to settings</span></button><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="profile-settings-title"><UserRound size={21}/> Account settings</h2></div><button type="button" className="close-btn" onClick={() => setShowProfileSettings(false)} aria-label="Close settings"><X size={20}/></button></div>
       <div className="profile-settings-content">
         <div className="profile-settings-intro"><div><span className="profile-settings-kicker">ACCOUNT CENTER</span><h3>Account settings and profile</h3><p>Manage your profile, location, privacy, notifications, appearance and account security from one place.</p></div><div className="profile-settings-status"><span className="profile-status-dot"/><span>Account active</span></div></div>
-        <nav className="profile-settings-nav" aria-label="Account settings sections"><button type="button" onClick={()=>document.getElementById("profile-details")?.scrollIntoView({behavior:"smooth",block:"start"})}>Profile</button><button type="button" onClick={()=>document.getElementById("profile-privacy")?.scrollIntoView({behavior:"smooth",block:"start"})}>Privacy</button><button type="button" onClick={()=>document.getElementById("profile-notifications")?.scrollIntoView({behavior:"smooth",block:"start"})}>Notifications</button><button type="button" onClick={()=>document.getElementById("profile-appearance")?.scrollIntoView({behavior:"smooth",block:"start"})}>Appearance</button><button type="button" onClick={()=>document.getElementById("profile-security")?.scrollIntoView({behavior:"smooth",block:"start"})}>Security</button></nav>
+        <nav className="profile-settings-nav" aria-label="Account settings sections">
+          {(['Profile','Privacy','Notifications','Appearance','Security'] as const).map((tab,index)=><button type="button" key={tab} className={activeProfileSettingsTab===tab?'active':''} onClick={()=>setActiveProfileSettingsTab(tab)}><span>{[<UserRound size={15}/>,<ShieldCheck size={15}/>,<Megaphone size={15}/>,<Sparkles size={15}/>,<LockKeyhole size={15}/>][index]}</span>{tab}</button>)}
+        </nav>
         <form className="profile-settings-form" onSubmit={saveSettings}>
-          <section className="settings-profile-form profile-settings-card" id="profile-details">
+          {activeProfileSettingsTab === 'Profile' && <section className="settings-profile-form profile-settings-card" id="profile-details">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">YOUR IDENTITY</span><h3>Profile information</h3><p>This information helps people recognize and connect with you.</p></div><span className="settings-card-icon"><UserRound size={19}/></span></div>
             <div className="avatar-setting profile-avatar-setting">
               <div className="avatar-preview">{avatarUrl ? <img src={avatarUrl} alt="Profile photo"/> : <UserRound size={30}/>}</div>
-              <div className="avatar-identity"><strong>{displayName.trim() || "Your name"}</strong><span>Profile photo · JPG, PNG, WEBP · Max 5 MB</span><label className="avatar-upload">Change photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>uploadAvatar(e.target.files?.[0])}/></label></div>
+              <div className="avatar-identity"><strong>{displayName.trim() || "Your name"}</strong><span>Profile photo · JPG, PNG, WEBP · Max 5 MB</span><label className="avatar-upload" aria-disabled={busy}>{busy?'Uploading…':'Change photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadAvatar(file);e.currentTarget.value=''}}/></label></div>
             </div>
             <label>Display name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="Enter your display name"/><small>Use the name you want other members to see.</small></label>
             <label>Username<div className="profile-username-input"><span>@</span><input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} minLength={3} placeholder="your_username"/></div><small>3–30 characters. Use English letters, numbers, underscores or periods.</small><button type="button" className="forgot-password-link" onClick={suggestUniqueUsername} disabled={busy}>Suggest an available username</button></label>
             <label>About you<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="Write a short introduction about yourself..." /><small>{bio.length}/250 characters</small></label>
             <div className="profile-location-editor"><div className="profile-location-title"><MapPin size={17}/><span><b>Location</b><small>Choose where you live to help nearby members discover you.</small></span></div><div className="profile-location-grid"><label>Country<select value={profileCountry} onChange={e=>{setProfileCountry(e.target.value);setProfileDivision('');setProfileDistrict('')}}><option>Bangladesh</option><option>India</option><option>Pakistan</option><option>Nepal</option><option>Saudi Arabia</option><option>United Arab Emirates</option><option>Malaysia</option><option>Singapore</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>Other</option></select></label>{profileCountry==='Bangladesh'?<><label>Division<select value={profileDivision} onChange={e=>{setProfileDivision(e.target.value);setProfileDistrict('')}}><option value="">Select division</option>{PROFILE_DIVISIONS.map(v=><option key={v}>{v}</option>)}</select></label><label>District<select value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)}><option value="">Select district</option>{(PROFILE_DISTRICTS[profileDivision]||Object.values(PROFILE_DISTRICTS).flat()).map(v=><option key={v}>{v}</option>)}</select></label></>:<><label>State / Province<input value={profileDivision} onChange={e=>setProfileDivision(e.target.value)} placeholder="Enter state or province"/></label><label>City / District<input value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)} placeholder="Enter city or district"/></label></>}<label>Upazila / Thana<input list="profile-upazila-list" value={profileUpazila} onChange={e=>setProfileUpazila(e.target.value)} placeholder="Select or type upazila"/><datalist id="profile-upazila-list"><option value="Dhanmondi"/><option value="Mirpur"/><option value="Uttara"/><option value="Savar"/><option value="Keraniganj"/></datalist></label><label>Union / Ward<input value={profileUnion} onChange={e=>setProfileUnion(e.target.value)} placeholder="Enter union or ward"/></label><label>Village / Area<input value={profileVillage} onChange={e=>setProfileVillage(e.target.value)} placeholder="Enter village or area"/></label></div><small className="profile-location-note">Location details are optional. You control what you share on your profile.</small></div>
-          </section>
-          <section className="settings-preferences-form profile-settings-card" id="profile-privacy">
+</section>}
+          {activeProfileSettingsTab === 'Privacy' && <section className="settings-preferences-form profile-settings-card" id="profile-privacy">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">CONTROL YOUR AUDIENCE</span><h3>Privacy preferences</h3><p>Choose the default audience for your future posts.</p></div><span className="settings-card-icon"><ShieldCheck size={19}/></span></div>
             <label>Default post audience<select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">Public · Everyone</option><option value="followers">Followers only</option><option value="private">Only me</option></select></label>
             <label>Region<select className="settings-visibility" value={preferredRegion} onChange={e=>setPreferredRegion(e.target.value)}><option value="BD">Bangladesh</option><option value="IN">India</option><option value="GLOBAL">International</option></select><small>Used for regional content and experience preferences on this device.</small></label>
             <div className="settings-info-note"><ShieldCheck size={17}/><span><b>Privacy reminder</b><small>Never publish private documents, personal addresses or sensitive information without permission.</small></span></div>
-          </section>
-          <section className="profile-settings-card" id="profile-notifications">
+</section>}
+          {activeProfileSettingsTab === 'Notifications' && <section className="profile-settings-card" id="profile-notifications">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">STAY INFORMED</span><h3>Notifications</h3><p>Choose how you want to receive account updates.</p></div><span className="settings-card-icon"><Megaphone size={19}/></span></div>
             <label className="profile-setting-toggle"><span><b>In-app notifications</b><small>Receive alerts inside Justice ULM.</small></span><input type="checkbox" checked={inAppNotifications} onChange={e=>setInAppNotifications(e.target.checked)}/></label>
             <label className="profile-setting-toggle"><span><b>Email notifications</b><small>Receive selected account updates by email.</small></span><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/></label>
-          </section>
-          <section className="profile-settings-card" id="profile-appearance">
+</section>}
+          {activeProfileSettingsTab === 'Appearance' && <section className="profile-settings-card" id="profile-appearance">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">YOUR WORKSPACE</span><h3>Appearance</h3><p>Adjust how Justice ULM looks on this device.</p></div><span className="settings-card-icon"><Sparkles size={19}/></span></div>
             <label>Theme<select className="settings-visibility" value={colorMode} onChange={e=>setColorMode(e.target.value as 'light'|'dark'|'system')}><option value="system">Use device settings</option><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label>
             <div className="settings-info-note"><Sparkles size={17}/><span><b>English interface</b><small>Justice ULM navigation and system controls use English. Member-created posts, comments and messages keep their original language.</small></span></div>
-          </section>
-          <section className="profile-settings-card" id="profile-security">
+</section>}
+          {activeProfileSettingsTab === 'Security' && <section className="profile-settings-card" id="profile-security">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">PROTECT YOUR ACCOUNT</span><h3>Security & account</h3><p>Manage your password and account status.</p></div><span className="settings-card-icon"><LockKeyhole size={19}/></span></div>
             <button type="button" className="profile-security-action" onClick={()=>setShowSecuritySettings(v=>!v)}><LockKeyhole size={17}/><span>{showSecuritySettings ? "Hide password controls" : "Change password"}</span><span>→</span></button>
             {showSecuritySettings && <div className="profile-password-panel"><div className="password-form"><label>New password<input type="password" minLength={8} required autoComplete="new-password" placeholder="At least 8 characters" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label><label>Confirm new password<input type="password" minLength={8} required autoComplete="new-password" placeholder="Enter your new password again" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label><button type="button" className="primary" disabled={busy} onClick={()=>changePassword()}>{busy?'Updating…':'Update password'}</button></div><button type="button" className="forgot-password-link" disabled={busy} onClick={() => requestPasswordReset(session?.user.email || '')}>Send password reset email</button></div>}
             <div className="profile-account-meta"><span>Signed in as</span><b>{session.user.email || "Email unavailable"}</b></div>
             <button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>Temporarily deactivate account</button>
             <small className="profile-danger-help">Deactivation may hide your public posts. You can reactivate by signing in again.</small>
-          </section>
+</section>}
           {notice && <p className="notice profile-settings-notice" role="status">{notice}</p>}
           <div className="settings-actions profile-settings-global-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?'Saving changes…':'Save all changes'}</button></div>
         </form>
@@ -1039,7 +1061,7 @@ export default function App() {
 
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
     {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
-    {(initialLoading || busy || routeLoading) && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>{initialLoading ? 'Justice ULM প্রস্তুত হচ্ছে…' : routeLoading ? 'পেজ খোলা হচ্ছে…' : 'অনুগ্রহ করে অপেক্ষা করুন…'}</b><small>JUSTICE ULM</small></div></div>}
+    {(initialLoading || routeLoading) && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>{initialLoading ? 'Justice ULM প্রস্তুত হচ্ছে…' : routeLoading ? 'পেজ খোলা হচ্ছে…' : 'অনুগ্রহ করে অপেক্ষা করুন…'}</b><small>JUSTICE ULM</small></div></div>}
     {showGlobalSearch && <div className="modal-backdrop global-search-backdrop" onClick={()=>setShowGlobalSearch(false)}><section role="dialog" aria-modal="true" aria-label="Global Search" onClick={e=>e.stopPropagation()} style={{width:"min(680px,94vw)",maxHeight:"86vh",overflow:"hidden",display:"flex",flexDirection:"column",background:"var(--surface,#fff)",color:"var(--text,#172033)",borderRadius:20,border:"1px solid var(--border,#e5e7eb)",boxShadow:"0 24px 80px rgba(0,0,0,.28)"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 20px",borderBottom:"1px solid var(--border,#e5e7eb)"}}><div><small style={{letterSpacing:1,color:"var(--muted,#667085)"}}>JUSTICE ULM</small><h2 style={{margin:"4px 0 0",fontSize:21}}>সবকিছু সার্চ করুন</h2></div><button type="button" className="close-btn" onClick={()=>setShowGlobalSearch(false)} aria-label="বন্ধ করুন"><X size={20}/></button></header>
       <form onSubmit={e=>{e.preventDefault();runGlobalSearch()}} style={{display:"flex",gap:8,padding:16,borderBottom:"1px solid var(--border,#e5e7eb)"}}><div style={{display:"flex",alignItems:"center",gap:9,flex:1,minWidth:0,padding:"0 12px",border:"1px solid var(--border,#d0d5dd)",borderRadius:12}}><Search size={18}/><input autoFocus value={globalSearchQuery} onChange={e=>setGlobalSearchQuery(e.target.value)} placeholder="২টি অক্ষর লিখুন: নাম, পোস্ট, পণ্য, গ্রুপ…" style={{width:"100%",border:0,outline:0,padding:"13px 0",background:"transparent",color:"inherit"}}/></div><button className="primary" disabled={globalSearchLoading} type="submit">{globalSearchLoading?"খুঁজছে…":"সার্চ"}</button></form>
