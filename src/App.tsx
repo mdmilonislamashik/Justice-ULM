@@ -1144,7 +1144,7 @@ export default function App() {
               ['কাস্টমস আইন, ২০২৩','কর ও রাজস্ব','শুল্ক ও আমদানি-রপ্তানি বিধান'],
               ['পুলিশ আইন, ১৮৬১','পুলিশ ও জননিরাপত্তা','পুলিশ বাহিনীর আইনগত কাঠামো'],
               ['মোবাইল কোর্ট আইন, ২০০৯','প্রশাসনিক বিচার','মোবাইল কোর্টের ক্ষমতা ও পদ্ধতি']
-            ].filter(([name, category, summary]) => (name + ' ' + category + ' ' + summary).toLowerCase().includes(lawSearch.trim().toLowerCase())).map(([name, category, summary]) => <article className="law-item" key={name}><div><b>{name}</b><small>{category}</small><p>{summary}</p></div><a href="https://bdlaws.minlaw.gov.bd/" target="_blank" rel="noreferrer">সরকারি আইন ও ধারা ↗</a></article>)}
+            ].filter(([name, category, summary]) => (name + ' ' + category + ' ' + summary).toLowerCase().includes(lawSearch.trim().toLowerCase())).map(([name, category, summary]) => <article className="law-item" key={name}><div><b>{name}</b><small>{category}</small><p>{summary}</p></div><a href={name === 'সাইবার সুরক্ষা আইন, ২০২৬' ? 'https://bdlaws.minlaw.gov.bd/act-1710.html' : name === 'সাইবার সুরক্ষা (সংশোধন) আইন, ২০২৬' ? 'https://bdlaws.minlaw.gov.bd/act-1728.html?lang=bn' : 'https://bdlaws.minlaw.gov.bd/'} target="_blank" rel="noreferrer">সরকারি আইন ও ধারা ↗</a></article>)}
           </div>
           <div className="law-source">
             <b>থানা, পুলিশ, আদালত ও নাগরিক সেবা ডিরেক্টরি</b>
