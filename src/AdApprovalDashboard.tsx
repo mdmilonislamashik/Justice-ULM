@@ -82,11 +82,11 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
       <div className="adapproval-list">{visible.map(c=><article className="adapproval-card" key={c.id}>
         {c.creative_url&&<img src={c.creative_url} alt={c.title} onError={e=>{e.currentTarget.style.display='none'}}/>}
         <div className="adapproval-card-content"><div className="adapproval-card-title"><h4>{c.title}</h4><span className={'adapproval-status '+c.status}>{labels[c.status]||c.status}</span></div>
-          <p>{c.description}</p><div className="adapproval-detail"><span>Advertiser: {c.advertiser_id}</span><span>Placement: {c.placement}</span><span>লোকেশন: {c.audience_location}</span><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')} (দৈনিক ৳{Number(c.daily_budget).toLocaleString('en-BD')})</span><span>সময়: {c.start_date} → {c.end_date}</span><span>জমা: {new Date(c.created_at).toLocaleString('bn-BD')}</span></div>
+          <p>{c.description}</p><div className="adapproval-detail"><span>Advertiser: {c.advertiser_id}</span><span>Placement: {c.placement}</span><span>লোকেশন: {c.audience_location}</span><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')} (দৈনিক ৳{Number(c.daily_budget).toLocaleString('en-BD')})</span><span>সময়: {c.start_date} → {c.end_date}</span><span>জমা: {new Date(c.created_at).toLocaleString('en-US')}</span></div>
           <a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> বিজ্ঞাপনের গন্তব্য দেখুন</a>
           <div className="adapproval-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div>
           {c.review_note&&<div className="adapproval-note"><b>রিভিউ নোট:</b> {c.review_note}</div>}
-          {c.reviewed_at&&<small className="adapproval-reviewed"><Clock3 size={12}/> সর্বশেষ পর্যালোচনা: {new Date(c.reviewed_at).toLocaleString('bn-BD')}</small>}
+          {c.reviewed_at&&<small className="adapproval-reviewed"><Clock3 size={12}/> সর্বশেষ পর্যালোচনা: {new Date(c.reviewed_at).toLocaleString('en-US')}</small>}
           <div className="adapproval-actions">
             {c.status==='pending_review'&&<><button type="button" className="approve" disabled={working===c.id} onClick={()=>review(c,'approved')}><CheckCircle2 size={15}/> অনুমোদন</button><button type="button" className="reject" disabled={working===c.id} onClick={()=>review(c,'rejected')}><XCircle size={15}/> প্রত্যাখ্যান</button></>}
             {c.status==='approved'&&<button type="button" className="approve" disabled={working===c.id} onClick={()=>review(c,'active')}><PlayCircle size={15}/> চালু করুন</button>}
