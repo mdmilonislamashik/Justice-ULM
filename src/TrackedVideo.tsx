@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { SyntheticEvent } from 'react'
 import { supabase } from './lib/supabase'
 
@@ -6,6 +6,7 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
   const pending = useRef(0)
   const lastPosition = useRef<number | null>(null)
   const lastFlush = useRef(0)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
 
   async function flush() {
     if (!supabase || pending.current < 1) return
@@ -14,6 +15,30 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
     const { error } = await supabase.rpc('record_creator_video_watch', { p_post_id: postId, p_seconds: seconds })
     if (error) console.warn('Watch-time event was not recorded:', error.message)
   }
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.6)
+      if (visible && document.visibilityState === 'visible') {
+        void video.play().catch(() => {})
+      } else {
+        video.pause()
+      }
+    }, { threshold: [0, 0.25, 0.6, 1] })
+    observer.observe(video)
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') video.pause()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      void flush()
+      video.pause()
+    }
+  }, [postId, src])
 
   function handlePlay(event: SyntheticEvent<HTMLVideoElement>) {
     lastPosition.current = event.currentTarget.currentTime
@@ -39,7 +64,17 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
     await flush()
   }
 
-  return <video className={className} src={src} controls preload="metadata"
+  async function handleEnded() {
+    await flush()
+    const current = videoRef.current
+    if (!current || !(className?.includes('post-video-media') || className?.includes('shared-original-video'))) return
+    const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('video.post-video-media, video.shared-original-video'))
+    const index = videos.indexOf(current)
+    const next = index >= 0 ? videos.slice(index + 1).find(item => item.getBoundingClientRect().top > current.getBoundingClientRect().top) : null
+    if (next) next.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  return <video ref={videoRef} className={className} src={src} controls autoPlay muted playsInline preload="metadata"
     onPlay={handlePlay} onTimeUpdate={handleTimeUpdate} onPause={handlePause}
-    onEnded={handlePause} />
+    onEnded={handleEnded} />
 }
