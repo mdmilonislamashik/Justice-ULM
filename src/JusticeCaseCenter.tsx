@@ -28,6 +28,8 @@ export default function JusticeCaseCenter({ supabase }: Props) {
   const [caseNumber,setCaseNumber] = useState('')
   const [accessToken,setAccessToken] = useState('')
   const [caseResult,setCaseResult] = useState<any>(null)
+  const [evidenceFiles,setEvidenceFiles] = useState<File[]>([])
+  const [uploadNotice,setUploadNotice] = useState('')
 
   async function submit(e:FormEvent) {
     e.preventDefault()
@@ -40,6 +42,21 @@ export default function JusticeCaseCenter({ supabase }: Props) {
     if(error || !data?.ok){setNotice(data?.message || 'অভিযোগ জমা দেওয়া যায়নি। পরে আবার চেষ্টা করুন।');return}
     setReceipt({case_number:data.case_number,access_token:data.access_token})
     setNotice(data.message)
+    if(evidenceFiles.length){
+      let uploaded=0
+      for(const file of evidenceFiles){
+        const {data:ticket,error:ticketError}=await supabase.functions.invoke('justice-case-intake',{body:{action:'create-upload',case_number:data.case_number,access_token:data.access_token,file_name:file.name,mime_type:file.type,size_bytes:file.size}})
+        if(ticketError||!ticket?.ok){setUploadNotice(ticket?.message||'একটি প্রমাণ ফাইলের আপলোড লিংক তৈরি হয়নি।');continue}
+        const {error:uploadError}=await supabase.storage.from('justice-evidence').uploadToSignedUrl(ticket.path,ticket.token,file,{contentType:file.type,upsert:false})
+        if(uploadError){setUploadNotice('একটি প্রমাণ ফাইল আপলোড হয়নি: '+file.name);continue}
+        const {data:complete,error:completeError}=await supabase.functions.invoke('justice-case-intake',{body:{action:'complete-upload',case_number:data.case_number,access_token:data.access_token,path:ticket.path}})
+        if(completeError||!complete?.ok){setUploadNotice('ফাইল আপলোড হয়েছে, কিন্তু কেসে যুক্ত করার বিষয়টি যাচাই করা যায়নি।');continue}
+        uploaded++
+      }
+      if(uploaded===evidenceFiles.length)setUploadNotice(uploaded+'টি প্রমাণ ফাইল নিরাপদে যুক্ত হয়েছে।')
+      else if(uploaded>0)setUploadNotice(uploaded+'টি ফাইল যুক্ত হয়েছে; বাকি ফাইলগুলো পরে আবার চেষ্টা করুন।')
+    }
+    setEvidenceFiles([])
     setTitle('');setDescription('');setEntity('');setIncidentDate('')
   }
 
@@ -62,15 +79,17 @@ export default function JusticeCaseCenter({ supabase }: Props) {
       <div className="jcc-grid"><label>জেলা (ঐচ্ছিক)<input maxLength={100} value={district} onChange={e=>setDistrict(e.target.value)} placeholder="জেলার নাম"/></label><label>উপজেলা/থানা (ঐচ্ছিক)<input maxLength={100} value={upazila} onChange={e=>setUpazila(e.target.value)} placeholder="উপজেলা বা থানার নাম"/></label></div>
       <div className="jcc-grid"><label>ঘটনার তারিখ (ঐচ্ছিক)<input type="date" value={incidentDate} onChange={e=>setIncidentDate(e.target.value)}/></label><label>সংশ্লিষ্ট ব্যক্তি/প্রতিষ্ঠান (ঐচ্ছিক)<input maxLength={180} value={entity} onChange={e=>setEntity(e.target.value)} placeholder="যাচাইযোগ্য তথ্য দিন"/></label></div>
       <label>জরুরিতার মাত্রা<select value={urgency} onChange={e=>setUrgency(e.target.value)}><option value="normal">সাধারণ</option><option value="high">উচ্চ</option><option value="urgent">জরুরি</option></select></label>
+      <label>প্রমাণ ফাইল (সর্বোচ্চ ৫টি, প্রতিটি ১০ MB)<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.mp3,.m4a,.mp4,application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,video/mp4" onChange={e=>setEvidenceFiles(Array.from(e.target.files||[]).slice(0,5))}/><small>PDF, JPG, PNG, WebP, MP3, M4A বা MP4। ফাইলগুলো private storage-এ রাখা হবে।</small>{evidenceFiles.length>0&&<small>{evidenceFiles.map(file=>file.name).join(' · ')}</small>}</label>
       <p className="jcc-warning"><AlertTriangle size={16}/> এটি Justice ULM-এর ব্যক্তিগত অভিযোগ গ্রহণ ব্যবস্থা, সরকারি জিডি/মামলা নয়। তাৎক্ষণিক বিপদে বাংলাদেশে ৯৯৯-এ যোগাযোগ করুন। অভিযোগ জমা দেওয়ার আগে সত্যতা যাচাই করুন; প্রমাণ ছাড়া কাউকে অপরাধী হিসেবে ঘোষণা করবেন না।</p>
       <button className="jcc-submit" type="submit" disabled={busy}>{busy?'জমা হচ্ছে…':'নিরাপদে অভিযোগ জমা দিন'}</button>
     </form> : <form className="jcc-form" onSubmit={track}>
       <label>কেস নম্বর<input required value={caseNumber} onChange={e=>setCaseNumber(e.target.value)} placeholder="JULM-2026-XXXXXXXX"/></label>
       <label>গোপন অ্যাক্সেস কোড<input required value={accessToken} onChange={e=>setAccessToken(e.target.value)} placeholder="জমার সময় পাওয়া গোপন কোড"/></label>
       <button className="jcc-submit" type="submit" disabled={busy}>{busy?'খোঁজা হচ্ছে…':'অবস্থা দেখুন'}</button>
-      {caseResult && <div className="jcc-result"><CheckCircle2 size={18}/><div><b>{caseResult.status_label}</b><p>{caseResult.title}</p><small>{caseResult.case_number} · {new Date(caseResult.updated_at).toLocaleString('bn-BD')}</small>{caseResult.public_summary && <p>{caseResult.public_summary}</p>}</div></div>}
+      {caseResult && <div className="jcc-result"><CheckCircle2 size={18}/><div><b>{caseResult.status_label}</b><p>{caseResult.title}</p><small>{caseResult.case_number} · {new Date(caseResult.updated_at).toLocaleString('bn-BD')}</small>{caseResult.public_summary && <p>{caseResult.public_summary}</p>}<small>সংযুক্ত প্রমাণ: {caseResult.evidence_count||0}টি</small></div></div>}
     </form>}
     {notice && <p className="jcc-notice" role="status">{notice}</p>}
+    {uploadNotice && <p className="jcc-notice" role="status">{uploadNotice}</p>}
     {receipt && <div className="jcc-receipt"><b><CheckCircle2 size={18}/> আপনার অভিযোগ জমা হয়েছে</b><p>এই কেস নম্বর ও অ্যাক্সেস কোড নিরাপদে সংরক্ষণ করুন। পরে অবস্থা দেখতে দুটিই লাগবে।</p><label>কেস নম্বর</label><code>{receipt.case_number}</code><label>গোপন অ্যাক্সেস কোড</label><code>{receipt.access_token}</code><button type="button" onClick={()=>navigator.clipboard?.writeText(receipt.case_number+'\n'+receipt.access_token)}>কেসের তথ্য কপি করুন</button></div>}
     <p className="jcc-privacy-note"><LockKeyhole size={14}/> অভিযোগের তথ্য পাবলিক ফিডে প্রকাশ হয় না। পরিচয় গোপন রাখলে আপনার অ্যাকাউন্টের সঙ্গে কেস যুক্ত করা হয় না।</p>
   </section>
