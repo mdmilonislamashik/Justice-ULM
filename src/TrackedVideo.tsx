@@ -22,6 +22,9 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
     const observer = new IntersectionObserver(entries => {
       const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.6)
       if (visible && document.visibilityState === 'visible') {
+        document.querySelectorAll<HTMLVideoElement>('video[data-julm-autoplay="true"]').forEach(other => {
+          if (other !== video) other.pause()
+        })
         void video.play().catch(() => {})
       } else {
         video.pause()
@@ -29,7 +32,13 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
     }, { threshold: [0, 0.25, 0.6, 1] })
     observer.observe(video)
     const onVisibilityChange = () => {
-      if (document.visibilityState !== 'visible') video.pause()
+      if (document.visibilityState !== 'visible') {
+        video.pause()
+        return
+      }
+      const rect = video.getBoundingClientRect()
+      const visibleHeight = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0))
+      if (rect.height > 0 && visibleHeight / rect.height >= 0.6) void video.play().catch(() => {})
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
@@ -74,7 +83,7 @@ export default function TrackedVideo({ postId, userId, src, className }: { postI
     if (next) next.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
-  return <video ref={videoRef} className={className} src={src} controls autoPlay muted playsInline preload="metadata"
+  return <video ref={videoRef} data-julm-autoplay="true" className={className} src={src} controls autoPlay muted playsInline preload="metadata"
     onPlay={handlePlay} onTimeUpdate={handleTimeUpdate} onPause={handlePause}
     onEnded={handleEnded} />
 }
