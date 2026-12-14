@@ -2518,3 +2518,135 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 .modal-backdrop.profile-view-backdrop{z-index:1400!important}
 .friend-avatar-open{position:relative;z-index:1;pointer-events:auto}
 .friend-avatar-open .profile-avatar>img{display:block;opacity:1;visibility:visible}
+
+
+/* Justice ULM: focused 3D post actions and protest discussion */
+.post-actions{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:10px!important;
+ width:100%;
+}
+.post-actions button{
+ min-width:0!important;
+ min-height:48px!important;
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:8px!important;
+ padding:10px 12px!important;
+ border-radius:14px!important;
+ border:1px solid rgba(255,255,255,.72)!important;
+ font-size:11px!important;
+ font-weight:900!important;
+ letter-spacing:.055em!important;
+ box-shadow:0 6px 0 rgba(15,23,42,.16),0 11px 18px rgba(15,23,42,.12),inset 1px 1px 0 rgba(255,255,255,.9)!important;
+ transform:translateY(0);
+ transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important;
+}
+.post-actions button:hover{
+ transform:translateY(-3px)!important;
+ filter:brightness(1.05)!important;
+ box-shadow:0 8px 0 rgba(15,23,42,.16),0 15px 22px rgba(15,23,42,.16),inset 1px 1px 0 rgba(255,255,255,.95)!important;
+}
+.post-actions button:active{
+ transform:translateY(3px)!important;
+ box-shadow:inset 3px 4px 7px rgba(15,23,42,.2)!important;
+}
+.post-actions .reaction-trigger{
+ color:#854d0e!important;
+ background:linear-gradient(145deg,#fff7ad 0%,#facc15 58%,#eab308 100%)!important;
+}
+.post-actions .post-protest-action{
+ color:#fff!important;
+ background:linear-gradient(145deg,#fb7185 0%,#e11d48 54%,#9f1239 100%)!important;
+}
+.post-actions .post-protest-action.is-active{
+ color:#fff!important;
+ background:linear-gradient(145deg,#be123c,#881337)!important;
+ box-shadow:inset 2px 3px 7px rgba(0,0,0,.22),0 5px 0 #70152f,0 10px 18px rgba(159,18,57,.2)!important;
+}
+.post-actions .post-share-action{
+ color:#fff!important;
+ background:linear-gradient(145deg,#38bdf8 0%,#2563eb 58%,#1e40af 100%)!important;
+}
+.post-actions .post-comment-action{display:none!important}
+.protest-vote-panel{
+ margin:14px 0!important;
+ padding:16px!important;
+ border:1px solid rgba(225,29,72,.2)!important;
+ border-radius:19px!important;
+ background:linear-gradient(145deg,#fff7f8,#fdf2f8 58%,#fff)!important;
+ box-shadow:inset 2px 2px 7px rgba(255,255,255,.9),0 10px 24px rgba(136,19,55,.1)!important;
+ animation:protest-panel-in .22s ease both;
+}
+.protest-discussion{
+ display:grid;
+ gap:12px;
+ margin-top:15px;
+ padding-top:14px;
+ border-top:1px solid rgba(190,24,93,.16);
+}
+.protest-discussion-heading{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+}
+.protest-discussion-heading>div{display:grid;gap:4px}
+.protest-discussion-heading b{
+ display:flex;
+ align-items:center;
+ gap:7px;
+ color:#9f1239;
+ font-size:12px;
+ letter-spacing:.045em;
+}
+.protest-discussion-heading small{color:#64748b;font-size:10px}
+.protest-comment-composer{
+ display:flex!important;
+ gap:8px!important;
+ padding:10px!important;
+ border:1px solid rgba(225,29,72,.14)!important;
+ border-radius:14px!important;
+ background:rgba(255,255,255,.82)!important;
+}
+.protest-comment-composer input{
+ flex:1;
+ min-width:0;
+ border:1px solid #e2e8f0!important;
+ border-radius:10px!important;
+ padding:11px 12px!important;
+ background:#fff!important;
+ color:#1e293b!important;
+ font:inherit;
+ font-size:12px!important;
+}
+.protest-comment-composer button{
+ flex:none;
+ white-space:nowrap;
+ font-size:11px!important;
+}
+.protest-discussion .comment-thread{
+ padding:10px;
+ border:1px solid rgba(148,163,184,.18);
+ border-radius:13px;
+ background:rgba(255,255,255,.78);
+}
+.protest-discussion .comment-reply-item{margin:8px 0 0 38px}
+@keyframes protest-panel-in{
+ from{opacity:0;transform:translateY(8px) scale(.99)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@media(max-width:520px){
+ .post-actions{gap:7px!important}
+ .post-actions button{min-height:44px!important;padding:8px 5px!important;font-size:10px!important;gap:5px!important}
+ .protest-vote-panel{padding:12px!important}
+ .protest-comment-composer{display:grid!important}
+ .protest-comment-composer button{width:100%}
+ .protest-discussion .comment-reply-item{margin-left:18px}
+}
+@media(prefers-reduced-motion:reduce){
+ .protest-vote-panel{animation:none}
+ .post-actions button{transition:none!important}
+}
