@@ -2296,3 +2296,20 @@ html[data-theme="dark"] .chat-panel{border-color:#344257}
  .profile-avatar-setting{align-items:center}
 }
 @media(prefers-reduced-motion:reduce){.profile-settings-card *{transition:none!important}}
+
+
+/* Dark theme support for the refreshed account center */
+html[data-theme="dark"] .profile-settings-page{background:#111b2b!important;color:#e7edf6!important}
+html[data-theme="dark"] .profile-page-heading,html[data-theme="dark"] .profile-settings-nav,html[data-theme="dark"] .profile-settings-card{background:#1b283a;border-color:#34445a}
+html[data-theme="dark"] .profile-page-heading h2,html[data-theme="dark"] .profile-card-heading h3,html[data-theme="dark"] .profile-settings-card>label,html[data-theme="dark"] .profile-setting-toggle,html[data-theme="dark"] .profile-account-meta b{color:#e7edf6}
+html[data-theme="dark"] .profile-card-heading,html[data-theme="dark"] .profile-setting-toggle,html[data-theme="dark"] .profile-account-meta{border-color:#34445a}
+html[data-theme="dark"] .profile-card-heading p,html[data-theme="dark"] .profile-settings-card>label small,html[data-theme="dark"] .profile-setting-toggle small,html[data-theme="dark"] .profile-danger-help,html[data-theme="dark"] .profile-account-meta span{color:#aab8cb}
+html[data-theme="dark"] .profile-settings-card>label input,html[data-theme="dark"] .profile-settings-card>label textarea,html[data-theme="dark"] .profile-settings-card>label select,html[data-theme="dark"] .profile-username-input,html[data-theme="dark"] .profile-username-input input{background:#152235;color:#e7edf6;border-color:#40516a}
+html[data-theme="dark"] .profile-avatar-setting,html[data-theme="dark"] .profile-security-action,html[data-theme="dark"] .profile-password-panel{background:#202f44;border-color:#3a4b63;color:#e7edf6}
+html[data-theme="dark"] .settings-info-note{background:#20344b;border-color:#3a526e;color:#dceaff}
+html[data-theme="dark"] .settings-info-note small{color:#b3c4d8}
+html[data-theme="dark"] .profile-settings-nav a{color:#c2cfe0}
+html[data-theme="dark"] .profile-settings-nav a:hover{background:#293d57;color:#fff}
+html[data-theme="dark"] .profile-settings-global-actions{background:#1b283aee;border-color:#34445a}
+html[data-theme="dark"] .profile-password-panel .password-form label{color:#dbe5f2}
+html[data-theme="dark"] .profile-password-panel .password-form input{background:#152235;color:#e7edf6;border-color:#40516a}
