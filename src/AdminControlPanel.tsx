@@ -70,7 +70,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
     if(!window.confirm(what+" স্থায়ীভাবে মুছে ফেলবেন? এই কাজ ফিরিয়ে আনা যাবে না।"))return false;
     return window.prompt('নিশ্চিত করতে DELETE লিখুন:')==="DELETE";
   }
-  const tabs=[["users","ব্যবহারকারী",data.users.length],["posts","পোস্ট",data.posts.length],["comments","মন্তব্য",data.comments.length],["verification","ফেস যাচাই",data.verifications.length],["finance","আয় ও উত্তোলন",0],["audit","অ্যাক্টিভিটি লগ",data.audit.length]];
+  const tabs=[["users","ব্যবহারকারী",data.users.length],["posts","পোস্ট",data.posts.length],["comments","মন্তব্য",data.comments.length],["verification","ফেস যাচাই",data.verifications.filter(v=>["pending_review","pending"].includes(String(v.status))).length],["finance","আয় ও উত্তোলন",0],["audit","অ্যাক্টিভিটি লগ",data.audit.length]];
 
   return <main style={{maxWidth:1180,margin:"20px auto",padding:16,color:"var(--text,#172033)"}}>
     <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:15}}>
