@@ -1133,6 +1133,9 @@ export default function App() {
               ['সাইবার সুরক্ষা আইন, ২০২৬','ডিজিটাল নিরাপত্তা','২০২৬ সনের ৮১ নং আইন; ২০২৬ সনের ৯৯ নং সংশোধনীসহ সর্বশেষ পাঠ যাচাই করুন'],
               ['সাইবার সুরক্ষা (সংশোধন) আইন, ২০২৬','ডিজিটাল নিরাপত্তা','২০২৬ সনের ৯৯ নং আইন; সাইবার সুরক্ষা আইনের সংশোধনী'],
               ['গুম প্রতিরোধ ও প্রতিকার আইন, ২০২৬','মানবাধিকার ও ব্যক্তি-স্বাধীনতা','২০২৬ সনের ১০৭ নং আইন; সরকারি মূল পাঠ যাচাই করুন'],
+              ['জাতীয় মানবাধিকার কমিশন আইন, ২০২৬','মানবাধিকার','২০২৬ সনের ১০৬ নং আইন; সরকারি মূল পাঠ ও কার্যকর বিধান যাচাই করুন'],
+              ['ব্যক্তিগত উপাত্ত সুরক্ষা আইন, ২০২৬','তথ্য ও গোপনীয়তা','২০২৬ সনের ৬৩ নং আইন; ব্যক্তিগত তথ্য ব্যবহারের বিধান'],
+              ['জাতীয় উপাত্ত ব্যবস্থাপনা আইন, ২০২৬','তথ্য ও ডিজিটাল প্রশাসন','২০২৬ সনের ৮০ নং আইন; সরকারি উপাত্ত ব্যবস্থাপনা'],
               ['সড়ক পরিবহণ আইন, ২০১৮','সড়ক ও পরিবহণ','সড়ক পরিবহণ, লাইসেন্স ও সড়ক নিরাপত্তা'],
               ['মাদকদ্রব্য নিয়ন্ত্রণ আইন, ২০১৮','মাদক নিয়ন্ত্রণ','মাদকদ্রব্য নিয়ন্ত্রণ ও সংশ্লিষ্ট অপরাধ'],
               ['অ্যাসিড অপরাধ দমন আইন, ২০০২','নারী ও জননিরাপত্তা','অ্যাসিড-সংক্রান্ত অপরাধ ও প্রতিকার'],
@@ -1151,6 +1154,12 @@ export default function App() {
             <p>নিচের লিংকগুলো সরকারি ওয়েবসাইটে নিয়ে যাবে। স্থানীয় থানার ঠিকানা ও যোগাযোগ নম্বর ব্যবহারের আগে সংশ্লিষ্ট সরকারি ডিরেক্টরিতে যাচাই করুন।</p>
             <div className="law-directory-links">
               <a href="https://www.police.gov.bd/" target="_blank" rel="noreferrer">বাংলাদেশ পুলিশ ↗</a>
+              <a href="https://www.police.gov.bd/en/metropolitan_police" target="_blank" rel="noreferrer">মেট্রোপলিটন পুলিশ ও থানা তালিকা ↗</a>
+              <a href="https://www.police.gov.bd/en/units_dhaka_range" target="_blank" rel="noreferrer">ঢাকা রেঞ্জ জেলা পুলিশ ও থানা তালিকা ↗</a>
+              <a href="https://www.grs.gov.bd/" target="_blank" rel="noreferrer">সরকারি GRS নাগরিক/অজ্ঞাতনামা অভিযোগ ↗</a>
+              <a href="https://db.nlaso.gov.bd/Pages/OnlineApplications.aspx" target="_blank" rel="noreferrer">সরকারি আইনগত সহায়তার অনলাইন আবেদন ↗</a>
+              <a href="https://ictd.gov.bd/pages/laws?page=1&page_size=100" target="_blank" rel="noreferrer">আইসিটি বিভাগের আইন ও বিধির তালিকা ↗</a>
+              <a href="https://legislativediv.gov.bd/pages/static-pages/69df4f84e252a315b7e6b8db" target="_blank" rel="noreferrer">২০২৬ সালে প্রণীত সকল আইন: সরকারি তালিকা ↗</a>
               <a href="https://dmp.gov.bd/" target="_blank" rel="noreferrer">ঢাকা মেট্রোপলিটন পুলিশ ↗</a>
               <a href="https://bjsa.judiciary.gov.bd/en/" target="_blank" rel="noreferrer">আদালত ও বিচার বিভাগীয় ই-সেবা ↗</a>
               <a href="https://www.grs.gov.bd/" target="_blank" rel="noreferrer">সরকারি অভিযোগ প্রতিকার (GRS) ↗</a>
