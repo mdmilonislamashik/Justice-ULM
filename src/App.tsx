@@ -1089,7 +1089,7 @@ export default function App() {
             <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'} <span>→</span></button>
           </form>
           {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
-          {!isSupabaseConfigured && <p className="auth-inline-notice">সার্ভার সংযোগ প্রস্তুত নয়। পরে আবার চেষ্টা করুন।</p>}
+          {!isSupabaseConfigured && <p className="auth-inline-notice">Server connection is not ready. Please try again later.</p>}
           {notice && <p className="notice">{notice}</p>}
           <div className="auth-switch">{authMode==='login'?'New here?':'Already have an account?'} <button type="button" onClick={()=>{setNotice('');setAuthMode(authMode==='login'?'signup':'login')}}>{authMode==='login'?'Create an account':'Log in'}</button></div>
           <div className="auth-legal-note"><LockKeyhole size={13}/> Keep your login information secure.</div>
