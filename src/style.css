@@ -2689,3 +2689,49 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 /* Raised 3D styling for the Public audience button */
 .composer-toolbar .composer-field:last-child select{min-height:39px;padding:7px 30px 7px 11px;border:1px solid #9cc4e5;border-bottom:4px solid #4c83b2;border-radius:12px;background:linear-gradient(145deg,#effaff,#b9def7);color:#123f68;font-size:12px;font-weight:900;letter-spacing:.02em;box-shadow:0 3px 0 #d4eafa,0 7px 13px rgba(30,100,160,.2),inset 0 1px 0 #fff;cursor:pointer}
 .composer-toolbar .composer-field:last-child select:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #d4eafa,0 2px 5px rgba(30,100,160,.14)}
+
+
+/* Mobile: prevent accidental text-selection popups on tappable controls.
+   Keep post text and editable fields selectable. */
+button, summary, [role="button"], .post-options, .post-options-menu,
+.post-actions, .post-collection-tabs, .primary-navigation a,
+.post-follow-btn, .composer-toolbar label {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.post-visibility-label {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border: 1px solid #d8e5ef;
+  border-radius: 999px;
+  background: linear-gradient(145deg,#f8fbff,#eaf2f9);
+  color: #45627d;
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 800;
+}
+.post-visibility-label.visibility-public {
+  border-color: #b8e4d0;
+  background: linear-gradient(145deg,#f0fff7,#d8f5e6);
+  color: #087443;
+}
+.post-visibility-label.visibility-followers {
+  border-color: #c8d8f3;
+  background: linear-gradient(145deg,#f3f7ff,#e0eaff);
+  color: #28558b;
+}
+.post-visibility-label.visibility-private {
+  border-color: #e2d5f4;
+  background: linear-gradient(145deg,#fbf7ff,#eee4fb);
+  color: #69439a;
+}
+.post-head>div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
