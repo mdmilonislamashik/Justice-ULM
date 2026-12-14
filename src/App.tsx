@@ -71,7 +71,7 @@ async function inspectUploadFile(file: File, sha256: string): Promise<FileScan> 
   }
   return { file_name: file.name, mime_type: file.type || 'unknown', detected_format: detected, size_bytes: file.size, sha256, signature_match: signatureMatch, ...(file.type.startsWith('video/') ? {video_duration_seconds: duration} : {}), checked_at: new Date().toISOString() }
 }
-type Profile = { id: string; display_name: string | null; username: string | null; avatar_url: string | null }
+type Profile = { id: string; display_name: string | null; username: string | null; avatar_url: string | null; profile_locked?: boolean }
 type Comment = { id: string; user_id: string; body: string; created_at: string; parent_comment_id?: string | null; profiles?: Profile }
 type Post = { id: string; user_id: string; content: string; media_url: string | null; file_scan?: FileScan | null; visibility?: 'public' | 'followers' | 'private'; media_type?: string | null; content_hash?: string | null; declared_source?: string | null; detection_status?: string; is_ai_content?: boolean; tagged_user_ids?: string[]; tagged_profiles?: Profile[]; archived_at?: string | null; trashed_at?: string | null; created_at: string; profiles?: Profile; likes?: { user_id: string; reaction_type?: string }[]; comments?: Comment[] }
 
@@ -286,6 +286,7 @@ export default function App() {
   }
   async function uploadProfileDocument(file?: File) {
     if (!supabase || !session || !viewedProfile || viewedProfile.id !== session.user.id || !file) return
+    const client = supabase
     const ext = file.name.split('.').pop()?.toLowerCase() || ''
     const blocked = ['exe','dll','msi','bat','cmd','sh','ps1','js','mjs','cjs','jar','apk','dmg','iso','hta','reg','lnk','url','php','svg']
     if (blocked.includes(ext)) { setNotice('নিরাপত্তার কারণে এই ধরনের ফাইল আপলোড করা যাবে না।'); return }
@@ -294,10 +295,10 @@ export default function App() {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)
     const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
     try {
-      const { error: uploadError } = await supabase.storage.from('profile-documents').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
+      const { error: uploadError } = await client.storage.from('profile-documents').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
       if (uploadError) throw uploadError
-      const { error: rowError } = await supabase.from('profile_documents').insert({ owner_id: session.user.id, file_name: file.name, storage_path: path, mime_type: file.type || 'application/octet-stream', size_bytes: file.size, audience: profileDocumentAudience })
-      if (rowError) { await supabase.storage.from('profile-documents').remove([path]); throw rowError }
+      const { error: rowError } = await client.from('profile_documents').insert({ owner_id: session.user.id, file_name: file.name, storage_path: path, mime_type: file.type || 'application/octet-stream', size_bytes: file.size, audience: profileDocumentAudience })
+      if (rowError) { await client.storage.from('profile-documents').remove([path]); throw rowError }
       setNotice('ডকুমেন্ট নিরাপদে আপলোড হয়েছে।')
       await openUserProfile(session.user.id)
     } catch (error: any) { setNotice(error?.message || 'ডকুমেন্ট আপলোড করা যায়নি।') }
