@@ -2841,3 +2841,5 @@ html img, html video, html svg, html canvas {
  .socialhub .socialhub-row{flex-wrap:wrap!important}
  .socialhub .friend-person-meta{flex-basis:calc(100% - 62px)}
 }
+/* Ensure the restored Comment action is visible over legacy styles. */
+.post-actions .post-comment-action{display:inline-flex!important;align-items:center!important;justify-content:center!important}
