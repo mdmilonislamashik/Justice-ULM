@@ -2511,3 +2511,10 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 
 /* Profile opened from the Friends dialog must render above the dialog. */
 .modal-backdrop.profile-view-backdrop{z-index:1300!important}
+
+
+/* Ensure a profile opened from Friends is interactive and layered above the hub. */
+.socialhub-backdrop{z-index:1200!important}
+.modal-backdrop.profile-view-backdrop{z-index:1400!important}
+.friend-avatar-open{position:relative;z-index:1;pointer-events:auto}
+.friend-avatar-open .profile-avatar>img{display:block;opacity:1;visibility:visible}
