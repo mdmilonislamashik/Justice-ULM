@@ -2676,3 +2676,12 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 .composer-bottom .visibility-select select:active,.composer-bottom select.visibility-select:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #c8dfef,0 2px 5px rgba(20,85,130,.12)}
 @media(max-width:650px){.post{padding:13px}.post-image{max-height:72vh;border-radius:11px}.post-video-media{max-height:76vh;border-radius:11px}.post-document-preview iframe{height:74vh;min-height:360px}.post-follow-btn{min-height:25px;padding:3px 9px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.post,.post-follow-btn{transition:none}}
+
+/* Public / audience selector: raised 3D control */
+.composer-bottom select,.composer select,.composer-bottom .audience-select{min-height:38px;padding:7px 32px 7px 12px;border:1px solid #a8c6df;border-bottom:4px solid #6e9fc1;border-radius:12px;background:linear-gradient(145deg,#f8fdff,#dceefa);color:#16466c;font-weight:850;box-shadow:0 3px 0 #c8dfef,0 7px 12px rgba(20,85,130,.14),inset 0 1px 0 #fff;cursor:pointer}
+.composer-bottom select:active,.composer select:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #c8dfef,0 2px 5px rgba(20,85,130,.12)}
+.post-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.post-grid .post{min-width:0;border-radius:19px;background:linear-gradient(155deg,#fff 0%,#fbfdff 75%,#f4f8fc 100%)}
+.post-grid .post-head{padding-bottom:10px;border-bottom:1px solid #eef2f7;margin-bottom:10px}
+.post-grid .post-view-count{padding-top:2px}
+@media(max-width:650px){.post-grid{gap:10px}.post-grid .post{border-radius:15px}}
