@@ -2488,3 +2488,7 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 .profile-page-backdrop{align-items:start!important;padding:clamp(44px,7vh,76px) 18px 22px!important;}
 .profile-settings-page{max-height:calc(100dvh - clamp(66px,9vh,98px))!important;}
 @media(max-width:650px){.profile-page-backdrop{padding:calc(env(safe-area-inset-top, 0px) + 46px) 0 0!important;}.profile-settings-page{height:calc(100dvh - env(safe-area-inset-top, 0px) - 46px)!important;max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 46px)!important;border-radius:18px 18px 0 0!important;}}
+
+/* Lower the account modal instead of pinning it against the top edge. */
+.modal-backdrop{align-items:start!important;padding:clamp(48px,7vh,72px) 18px 18px!important;}
+@media(max-width:650px){.modal-backdrop{padding:calc(env(safe-area-inset-top, 0px) + 48px) 10px 12px!important;}.modal-backdrop>.settings-modal{max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 62px)!important;}}
