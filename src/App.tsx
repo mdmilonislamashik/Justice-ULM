@@ -140,7 +140,7 @@ export default function App() {
   const [globalSearchError, setGlobalSearchError] = useState('')
   const [showProfileSettings, setShowProfileSettings] = useState(false)
   const [activeProfileSettingsTab, setActiveProfileSettingsTab] = useState<'Profile'|'Privacy'|'Notifications'|'Appearance'|'Security'>('Profile')
-  const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null }) | null>(null)
+  const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null; profile_locked?: boolean }) | null>(null)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
   const [profileLoading, setProfileLoading] = useState(false)
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
@@ -277,7 +277,7 @@ export default function App() {
       const { data: docs, error: docsError } = await supabase.from('profile_documents').select('id,owner_id,file_name,storage_path,mime_type,size_bytes,audience,created_at').eq('owner_id', userId).order('created_at', { ascending: false })
       if (docsError) throw docsError
       const docsWithLinks = await Promise.all((docs || []).map(async (doc: any) => {
-        const { data: signed, error: signedError } = await supabase.storage.from('profile-documents').createSignedUrl(doc.storage_path, 600)
+        const { data: signed, error: signedError } = await supabase!.storage.from('profile-documents').createSignedUrl(doc.storage_path, 600)
         return { ...doc, signedUrl: signedError ? null : signed?.signedUrl || null }
       }))
       setProfileDocuments(docsWithLinks)
