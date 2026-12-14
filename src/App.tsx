@@ -132,6 +132,7 @@ export default function App() {
   const [profileLoading, setProfileLoading] = useState(false)
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
   const [activePrimaryNav, setActivePrimaryNav] = useState(() => getRouteSection() || ('News Feed'))
+  const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [showHelpSupport, setShowHelpSupport] = useState(false)
   const [showAddAccount, setShowAddAccount] = useState(false)
   const [showKycPanel, setShowKycPanel] = useState(false)
@@ -373,6 +374,46 @@ export default function App() {
       setKycStatus(error ? 'unverified' : (data?.status || 'unverified'))
     })
   }, [session?.user?.id, postCollection])
+
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId || !supabase) { setUnreadMessageCount(0); return }
+    let active = true
+    const refreshUnreadMessages = async () => {
+      const { data: memberships, error: membershipError } = await supabase!
+        .from('conversations')
+        .select('id,conversation_members!inner(user_id)')
+        .eq('conversation_members.user_id', userId)
+      if (membershipError || !active) return
+      const conversationIds = (memberships || []).map((row: any) => row.id)
+      if (!conversationIds.length) { setUnreadMessageCount(0); return }
+      const { data: incoming, error: messageError } = await supabase!
+        .from('messages')
+        .select('id')
+        .in('conversation_id', conversationIds)
+        .neq('sender_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(2000)
+      if (messageError || !active) return
+      const messageIds = (incoming || []).map((row: any) => row.id)
+      if (!messageIds.length) { setUnreadMessageCount(0); return }
+      const { data: seenRows, error: receiptError } = await supabase!
+        .from('message_receipts')
+        .select('message_id,read_at')
+        .eq('user_id', userId)
+        .in('message_id', messageIds)
+      if (receiptError || !active) return
+      const receiptByMessage = new Map((seenRows || []).map((row: any) => [row.message_id, row.read_at]))
+      const unread = messageIds.filter((id: string) => !receiptByMessage.has(id) || !receiptByMessage.get(id))
+      setUnreadMessageCount(unread.length)
+    }
+    void refreshUnreadMessages()
+    const channel = supabase.channel('justice-unread-' + userId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => { void refreshUnreadMessages() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'message_receipts', filter: 'user_id=eq.' + userId }, () => { void refreshUnreadMessages() })
+      .subscribe()
+    return () => { active = false; void supabase?.removeChannel(channel) }
+  }, [session?.user?.id])
 
   async function ensureActiveAccountForPosting(): Promise<boolean> {
     if (!supabase || !session) return false
@@ -813,11 +854,11 @@ export default function App() {
       <aside className="left-panel">
         <div className="welcome"><div className="avatar big">{session && avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : 'J'}</div><h2>ন্যায়ের পক্ষে আপনার কণ্ঠ</h2><p>Share responsibly. Speak freely. Respect everyone.</p></div>
         <nav className="primary-navigation" aria-label="Primary navigation">
-          <a aria-label="News Feed" title="News Feed" className={activePrimaryNav === 'News Feed' ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setActivePrimaryNav('News Feed'); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}><span className="nav-icon"><Newspaper/></span><span>News Feed</span></a>
-          <a className={activePrimaryNav === 'Messages' ? 'active' : ''} aria-label="Messages" title="Messages" href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}><span className="nav-icon"><MessageSquare/></span><span>Messages</span></a>
-          <a className={activePrimaryNav === 'Creator Dashboard' ? 'active' : ''} aria-label="Dashboard" title="Dashboard" href="#creator-dashboard" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Creator Dashboard') }}><span className="nav-icon"><LayoutDashboard/></span><span>Dashboard</span></a>
-          <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="Profile" title="Profile" href="#profile-settings" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><span className="nav-icon"><UserRoundCog/></span><span>Profile</span></a>
-          <a className={activePrimaryNav === 'Menu' ? 'active' : ''} aria-label="Menu" title="Menu" href="#menu" onClick={e => { e.preventDefault(); setActivePrimaryNav('Menu'); setShowSettings(true); }}><span className="nav-icon"><MoreVertical/></span><span>Menu</span></a>
+          <a aria-label="News Feed" title="News Feed" className={activePrimaryNav === 'News Feed' ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setActivePrimaryNav('News Feed'); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}><span className="nav-icon"><Newspaper strokeWidth={2.2}/></span><span>News Feed</span></a>
+          <a className={activePrimaryNav === 'Messages' ? 'active' : ''} aria-label={unreadMessageCount ? `Messages, ${unreadMessageCount} unread` : 'Messages'} title={unreadMessageCount ? `${unreadMessageCount} unread messages` : 'Messages'} href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}><span className="nav-icon message-nav-icon"><MessageSquare strokeWidth={2.2}/>{unreadMessageCount > 0 && <span className="message-unread-badge" aria-live="polite">{unreadMessageCount > 99 ? '99+' : unreadMessageCount}</span>}</span><span>Messages</span></a>
+          <a className={activePrimaryNav === 'Creator Dashboard' ? 'active' : ''} aria-label="Dashboard" title="Dashboard" href="#creator-dashboard" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Creator Dashboard') }}><span className="nav-icon"><LayoutDashboard strokeWidth={2.2}/></span><span>Dashboard</span></a>
+          <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="Profile" title="Profile" href="#profile-settings" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><span className="nav-icon"><UserRoundCog strokeWidth={2.2}/></span><span>Profile</span></a>
+          <a className={activePrimaryNav === 'Menu' ? 'active' : ''} aria-label="Menu" title="Menu" href="#menu" onClick={e => { e.preventDefault(); setActivePrimaryNav('Menu'); setShowSettings(true); }}><span className="nav-icon"><MoreVertical strokeWidth={2.5}/></span><span>Menu</span></a>
         </nav>
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
