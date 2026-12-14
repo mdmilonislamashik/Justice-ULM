@@ -14,7 +14,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
       timer = window.setTimeout(async () => {
         if (recorded) return
         recorded = true
-        const { error } = await supabase!.rpc('record_post_view', { p_post_id: postId })
+        const { data, error } = await supabase!.rpc('record_post_view', { p_post_id: postId })
         if (error) console.warn('Post view was not recorded:', error.message)
         else if (data === true) onRecorded()
         observer.disconnect()
