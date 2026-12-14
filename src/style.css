@@ -2492,3 +2492,10 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 /* Lower the account modal instead of pinning it against the top edge. */
 .modal-backdrop{align-items:start!important;padding:clamp(48px,7vh,72px) 18px 18px!important;}
 @media(max-width:650px){.modal-backdrop{padding:calc(env(safe-area-inset-top, 0px) + 48px) 10px 12px!important;}.modal-backdrop>.settings-modal{max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 62px)!important;}}
+
+
+/* Locked-profile privacy notice */
+.profile-locked-notice{display:flex;align-items:flex-start;gap:12px;margin:16px 0;padding:16px;border:1px solid var(--border,#d8dee8);border-radius:16px;background:var(--soft,#f3f6fa);color:var(--text,#172033)}
+.profile-locked-notice>svg{flex:0 0 auto;margin-top:2px;color:var(--muted,#667085)}
+.profile-locked-notice b{display:block;margin-bottom:5px}
+.profile-locked-notice p{margin:0;color:var(--muted,#667085);line-height:1.55}
