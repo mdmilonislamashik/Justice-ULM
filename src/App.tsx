@@ -626,7 +626,7 @@ export default function App() {
       }
       const voteSummaryResult = rows.length ? await supabase.rpc('get_post_protest_vote_summary', { post_ids: rows.map(post => post.id) }) : { data: [], error: null }
       if (voteSummaryResult.error) setNotice('প্রতিবাদ ভোট লোড করা যায়নি: ' + voteSummaryResult.error.message)
-      const voteSummaryMap = new Map<string, NonNullable<Post['protest_votes']>>((voteSummaryResult.data || []).map((vote: any) => [vote.post_id, { yes_count: Number(vote.yes_count || 0), no_count: Number(vote.no_count || 0), my_vote: (vote.my_vote === 'yes' || vote.my_vote === 'no' ? vote.my_vote : null) }]))
+      const voteSummaryMap = new Map<string, NonNullable<Post['protest_votes']>>((voteSummaryResult.data || []).map((vote: any) => [vote.post_id, { yes_count: Number(vote.yes_count || 0), no_count: Number(vote.no_count || 0), my_vote: (vote.my_vote === 'yes' || vote.my_vote === 'no' ? vote.my_vote : null) }] as [string, NonNullable<Post['protest_votes']>]))
       rows = rows.map(post => ({ ...post, protest_votes: voteSummaryMap.get(post.id) || { yes_count: 0, no_count: 0, my_vote: null } }))
       const taggedIds = [...new Set(rows.flatMap(post => post.tagged_user_ids || []))]
       if (taggedIds.length) {
