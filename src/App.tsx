@@ -734,17 +734,37 @@ export default function App() {
       else setNotice(data.message || 'অ্যাকাউন্ট তৈরির অনুরোধ সফল। ইমেইল যাচাই করতে হবে।')
       return
     }
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
-    setBusy(false)
-    if (error) {
-      if (error.message.toLowerCase().includes('invalid login credentials')) {
-        setNotice('ইমেইল বা পাসওয়ার্ড সঠিক নয়। ইমেইলটি ভালোভাবে মিলিয়ে দেখুন। পাসওয়ার্ড মনে না থাকলে “Forgot password?” চাপুন।')
-      } else if (error.message.toLowerCase().includes('email not confirmed')) {
-        setNotice('আপনার ইমেইল এখনো যাচাই করা হয়নি। ইনবক্সে Justice ULM-এর যাচাইকরণ লিংক খুলুন।')
-      } else {
-        setNotice(error.message)
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+      if (error) {
+        const message = error.message.toLowerCase()
+        if (message.includes('invalid login credentials')) {
+          setNotice('Email or password is incorrect. Check your details or use Forgot password.')
+        } else if (message.includes('email not confirmed')) {
+          setNotice('Your email address has not been verified. Open the verification link sent by Justice ULM.')
+        } else {
+          setNotice(error.message)
+        }
+        return
       }
-    } else { setShowSettings(false); setShowProfileSettings(false); setEmail(''); setPassword(''); setNotice('লগইন সফল হয়েছে। স্বাগতম!') }
+      const activeSession = data.session || (await supabase.auth.getSession()).data.session
+      if (!activeSession) {
+        setNotice('Authentication did not return an active session. Please try again.')
+        return
+      }
+      setSession(activeSession)
+      setAuthInitialized(true)
+      setShowSettings(false)
+      setShowProfileSettings(false)
+      setShowAddAccount(false)
+      setEmail('')
+      setPassword('')
+      setNotice('Login successful. Welcome!')
+    } catch (error: any) {
+      setNotice(error?.message || 'Login could not be completed. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function createPost(e: FormEvent) {
@@ -1048,31 +1068,31 @@ export default function App() {
         <div className="guidelines" id="guidelines"><ShieldCheck size={20}/><div><b>দায়িত্বশীলভাবে শেয়ার করুন</b><p>অপ্রমাণিত অভিযোগকে সত্য হিসেবে উপস্থাপন করবেন না। কারও ঠিকানা, ফোন নম্বর বা ব্যক্তিগত নথি অনুমতি ছাড়া প্রকাশ করবেন না। হুমকি, হয়রানি ও ঘৃণামূলক বক্তব্য গ্রহণযোগ্য নয়।</p></div></div>
       </section>
       <aside className="right-panel"><div className="side-card"><h3>Justice ULM</h3><p>একটি কমিউনিটি-ভিত্তিক সামাজিক যোগাযোগমাধ্যম।</p><div className="stat"><b>01</b><span>নিরাপত্তা আগে</span></div><div className="stat"><b>02</b><span>সবার মত প্রকাশের অধিকার</span></div><div className="stat"><b>03</b><span>তথ্য যাচাই ও দায়িত্বশীলতা</span></div></div><div className="side-card"><h3>কমিউনিটি</h3><p>কমিউনিটি ফিচার পরবর্তী সংস্করণে যুক্ত হবে।</p></div><div className="side-card"><h3>সার্ভিস অবস্থা</h3><p className="status-line"><i/> ওয়েব অ্যাপ প্রোটোটাইপ</p><p className="muted">মেসেজিং, ভিডিও, লাইভ ও রিপোর্টিং এখনো চালু নয়।</p></div></aside>
-    </main> : null) : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Justice ULM-এ স্বাগতম</h1><p>প্ল্যাটফর্মের সব ফিচার, পোস্ট ও কমিউনিটি ব্যবহার করতে প্রথমে লগইন করুন।</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>লগইন করুন</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>নতুন অ্যাকাউন্ট তৈরি করুন</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> আপনার অ্যাকাউন্টের নিরাপত্তা আমাদের অগ্রাধিকার</small></div></main>}
+    </main> : null) : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Welcome to Justice ULM</h1><p>Log in to access all platform features, posts, and communities.</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>Log in</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>Create a new account</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> Your account security is our priority.</small></div></main>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
-      <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> অ্যাকাউন্ট সেটিংস</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
-      {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><UserRound size={18}/></span><span>প্রোফাইল সেটিংস</span></button> : <>
+      <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> Account settings</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="Close"><X size={20}/></button></div>
+      {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><UserRound size={18}/></span><span>Profile settings</span></button> : <>
         <div className="auth-brand-panel">
           <div className="auth-brand-symbol"><Scale size={38}/></div>
           <span className="auth-brand-kicker">JUSTICE ULM · SOCIAL NETWORK</span>
-          <h2>আপনার কণ্ঠ, আপনার অধিকার</h2>
-          <p>একটি নিরাপদ ও দায়িত্বশীল কমিউনিটিতে যুক্ত হোন। মতামত শেয়ার করুন, মানুষের সঙ্গে সংযুক্ত থাকুন এবং ন্যায়ের পাশে থাকুন।</p>
-          <div className="auth-brand-points"><span><ShieldCheck size={16}/> দায়িত্বশীল কমিউনিটি</span><span><LockKeyhole size={16}/> নিরাপদ অ্যাকাউন্ট</span></div>
+          <h2>Your Voice. Your Rights.</h2>
+          <p>Join a safe and responsible community. Share your views, connect with people, and stand for justice.</p>
+          <div className="auth-brand-points"><span><ShieldCheck size={16}/> Responsible community</span><span><LockKeyhole size={16}/> Secure account</span></div>
         </div>
         <div className="auth-card settings-auth-card">
           <span className="auth-form-kicker">{authMode === 'login' ? 'WELCOME BACK' : 'JOIN OUR COMMUNITY'}</span>
-          <div className="section-title"><h2>{authMode === 'login' ? 'আপনার অ্যাকাউন্টে লগইন করুন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'}</h2></div>
-          <p className="auth-form-description">{authMode === 'login' ? 'আপনার ইমেইল ও পাসওয়ার্ড দিয়ে Justice ULM-এ প্রবেশ করুন।' : 'Justice ULM কমিউনিটিতে যোগ দিতে নিচের তথ্য দিন।'}</p>
+          <div className="section-title"><h2>{authMode === 'login' ? 'Log in to your account' : 'Create a new account'}</h2></div>
+          <p className="auth-form-description">{authMode === 'login' ? 'Enter your email and password to access Justice ULM.' : 'Enter the details below to join the Justice ULM community.'}</p>
           <form onSubmit={authenticate}>
-            <label className="auth-field"><span>ইমেইল ঠিকানা</span><input type="email" autoComplete="email" required placeholder="আপনার ইমেইল লিখুন" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-            <label className="auth-field"><span>পাসওয়ার্ড</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="কমপক্ষে ৬ অক্ষর" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-            <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'অপেক্ষা করুন…':authMode==='login'?'লগইন করুন':'অ্যাকাউন্ট তৈরি করুন'} <span>→</span></button>
+            <label className="auth-field"><span>Email address</span><input type="email" autoComplete="email" required placeholder="Enter your email address" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+            <label className="auth-field"><span>Password</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="At least 6 characters" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+            <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'} <span>→</span></button>
           </form>
           {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
           {!isSupabaseConfigured && <p className="auth-inline-notice">সার্ভার সংযোগ প্রস্তুত নয়। পরে আবার চেষ্টা করুন।</p>}
           {notice && <p className="notice">{notice}</p>}
-          <div className="auth-switch">{authMode==='login'?'নতুন এখানে?':'আগে থেকেই অ্যাকাউন্ট আছে?'} <button type="button" onClick={()=>{setNotice('');setAuthMode(authMode==='login'?'signup':'login')}}>{authMode==='login'?'নতুন অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button></div>
-          <div className="auth-legal-note"><LockKeyhole size={13}/> আপনার লগইন তথ্য সুরক্ষিত রাখুন।</div>
+          <div className="auth-switch">{authMode==='login'?'New here?':'Already have an account?'} <button type="button" onClick={()=>{setNotice('');setAuthMode(authMode==='login'?'signup':'login')}}>{authMode==='login'?'Create an account':'Log in'}</button></div>
+          <div className="auth-legal-note"><LockKeyhole size={13}/> Keep your login information secure.</div>
         </div>
       </>}
       {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{MENU_ITEMS.filter(item => item !== "Admin Control" || isPlatformAdmin).map((item, index) => { const MenuIcon = MENU_ICONS[index]; return <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon"><MenuIcon size={18} strokeWidth={2.1}/></span><span>{item}</span><span className="settings-menu-arrow">›</span></button> })}</div></div>}
