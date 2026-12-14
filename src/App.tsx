@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Pencil, Archive, Trash2, Copy, Megaphone, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard } from 'lucide-react'
+import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Pencil, Archive, Trash2, Copy, Megaphone, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard, MapPin } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import SocialHub from './SocialHub'
 import Marketplace from './Marketplace'
@@ -13,6 +13,8 @@ import Memories from './Memories'
 import AdminControlPanel from './AdminControlPanel'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
+const PROFILE_DIVISIONS=['Barishal','Chattogram','Dhaka','Khulna','Mymensingh','Rajshahi','Rangpur','Sylhet']
+const PROFILE_DISTRICTS:Record<string,string[]>={Barishal:['Barguna','Barishal','Bhola','Jhalokati','Patuakhali','Pirojpur'],Chattogram:['Bandarban','Brahmanbaria','Chandpur','Chattogram','Cumilla','Cox’s Bazar','Feni','Khagrachhari','Lakshmipur','Noakhali','Rangamati'],Dhaka:['Dhaka','Faridpur','Gazipur','Gopalganj','Kishoreganj','Madaripur','Manikganj','Munshiganj','Narayanganj','Narsingdi','Rajbari','Shariatpur','Tangail'],Khulna:['Bagerhat','Chuadanga','Jashore','Jhenaidah','Khulna','Kushtia','Magura','Meherpur','Narail','Satkhira'],Mymensingh:['Jamalpur','Mymensingh','Netrokona','Sherpur'],Rajshahi:['Bogura','Joypurhat','Naogaon','Natore','Chapainawabganj','Pabna','Rajshahi','Sirajganj'],Rangpur:['Dinajpur','Gaibandha','Kurigram','Lalmonirhat','Nilphamari','Panchagarh','Rangpur','Thakurgaon'],Sylhet:['Habiganj','Moulvibazar','Sunamganj','Sylhet']}
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
@@ -168,6 +170,12 @@ export default function App() {
     return () => media.removeEventListener?.('change', apply)
   }, [colorMode])
   const [preferredRegion, setPreferredRegion] = useState(() => localStorage.getItem('justice-ulm-region') || 'BD')
+  const [profileCountry,setProfileCountry]=useState('Bangladesh')
+  const [profileDivision,setProfileDivision]=useState('')
+  const [profileDistrict,setProfileDistrict]=useState('')
+  const [profileUpazila,setProfileUpazila]=useState('')
+  const [profileUnion,setProfileUnion]=useState('')
+  const [profileVillage,setProfileVillage]=useState('')
 
   useEffect(() => {
     const handleLanguageChange = (event: Event) => {
@@ -503,10 +511,10 @@ export default function App() {
     Promise.all([
       loadPosts(),
       (async () => {
-        const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle()
+        const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active,country,division,district,upazila,union_name,village').eq('id', session.user.id).maybeSingle()
         if (!mounted) return
         if (error) setNotice(error.message)
-        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false) }
+        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false); setProfileCountry(data.country||'Bangladesh'); setProfileDivision(data.division||''); setProfileDistrict(data.district||''); setProfileUpazila(data.upazila||''); setProfileUnion(data.union_name||''); setProfileVillage(data.village||'') }
         const { data: prefs } = await client.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
         if (mounted && prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
       })()
@@ -552,7 +560,7 @@ export default function App() {
       setUsername(finalUsername)
     }
     if (!/^[a-z0-9_.]{3,30}$/.test(finalUsername)) { setBusy(false); setNotice('ইউজারনেম ৩-৩০ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।'); return }
-    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() })
+    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, country: profileCountry.trim() || null, division: profileDivision.trim() || null, district: profileDistrict.trim() || null, upazila: profileUpazila.trim() || null, union_name: profileUnion.trim() || null, village: profileVillage.trim() || null, updated_at: new Date().toISOString() })
     let prefError: any = null
     if (!error) {
       const result = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() })
@@ -968,9 +976,9 @@ export default function App() {
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>লগ আউট</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
-      <div className="profile-page-heading"><button type="button" className="profile-back-btn" onClick={() => { setShowProfileSettings(false); setShowSettings(true) }}>‹ <span>Back to settings</span></button><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="profile-settings-title"><UserRound size={21}/> Profile settings</h2></div><button type="button" className="close-btn" onClick={() => setShowProfileSettings(false)} aria-label="Close settings"><X size={20}/></button></div>
+      <div className="profile-page-heading"><button type="button" className="profile-back-btn" onClick={() => { setShowProfileSettings(false); setShowSettings(true) }}>‹ <span>Back to settings</span></button><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="profile-settings-title"><UserRound size={21}/> Account settings</h2></div><button type="button" className="close-btn" onClick={() => setShowProfileSettings(false)} aria-label="Close settings"><X size={20}/></button></div>
       <div className="profile-settings-content">
-        <div className="profile-settings-intro"><div><span className="profile-settings-kicker">ACCOUNT CENTER</span><h3>Manage your digital identity</h3><p>Update your public profile, privacy preferences, notifications and account security.</p></div><div className="profile-settings-status"><span className="profile-status-dot"/><span>Account active</span></div></div>
+        <div className="profile-settings-intro"><div><span className="profile-settings-kicker">ACCOUNT CENTER</span><h3>Account settings and profile</h3><p>Manage your profile, location, privacy, notifications, appearance and account security from one place.</p></div><div className="profile-settings-status"><span className="profile-status-dot"/><span>Account active</span></div></div>
         <nav className="profile-settings-nav" aria-label="Profile settings sections"><a href="#profile-details">Profile</a><a href="#profile-privacy">Privacy</a><a href="#profile-notifications">Notifications</a><a href="#profile-appearance">Appearance</a><a href="#profile-security">Security</a></nav>
         <form className="profile-settings-form" onSubmit={saveSettings}>
           <section className="settings-profile-form profile-settings-card" id="profile-details">
@@ -982,6 +990,7 @@ export default function App() {
             <label>Display name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="Enter your display name"/><small>Use the name you want other members to see.</small></label>
             <label>Username<div className="profile-username-input"><span>@</span><input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} minLength={3} placeholder="your_username"/></div><small>3–30 characters. Use English letters, numbers, underscores or periods.</small><button type="button" className="forgot-password-link" onClick={suggestUniqueUsername} disabled={busy}>Suggest an available username</button></label>
             <label>About you<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="Write a short introduction about yourself..." /><small>{bio.length}/250 characters</small></label>
+            <div className="profile-location-editor"><div className="profile-location-title"><MapPin size={17}/><span><b>Location</b><small>Choose where you live to help nearby members discover you.</small></span></div><div className="profile-location-grid"><label>Country<select value={profileCountry} onChange={e=>{setProfileCountry(e.target.value);setProfileDivision('');setProfileDistrict('')}}><option>Bangladesh</option><option>India</option><option>Other</option></select></label><label>Division<select value={profileDivision} onChange={e=>{setProfileDivision(e.target.value);setProfileDistrict('')}}><option value="">Select division</option>{PROFILE_DIVISIONS.map(v=><option key={v}>{v}</option>)}</select></label><label>District<select value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)}><option value="">Select district</option>{(PROFILE_DISTRICTS[profileDivision]||Object.values(PROFILE_DISTRICTS).flat()).map(v=><option key={v}>{v}</option>)}</select></label><label>Upazila / Thana<input list="profile-upazila-list" value={profileUpazila} onChange={e=>setProfileUpazila(e.target.value)} placeholder="Select or type upazila"/><datalist id="profile-upazila-list"><option value="Dhanmondi"/><option value="Mirpur"/><option value="Uttara"/><option value="Savar"/><option value="Keraniganj"/></datalist></label><label>Union / Ward<input value={profileUnion} onChange={e=>setProfileUnion(e.target.value)} placeholder="Enter union or ward"/></label><label>Village / Area<input value={profileVillage} onChange={e=>setProfileVillage(e.target.value)} placeholder="Enter village or area"/></label></div><small className="profile-location-note">Location details are optional. You control what you share on your profile.</small></div>
           </section>
           <section className="settings-preferences-form profile-settings-card" id="profile-privacy">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">CONTROL YOUR AUDIENCE</span><h3>Privacy preferences</h3><p>Choose the default audience for your future posts.</p></div><span className="settings-card-icon"><ShieldCheck size={19}/></span></div>
