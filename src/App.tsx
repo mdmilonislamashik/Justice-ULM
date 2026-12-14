@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Pencil, Archive, Trash2, Copy, Megaphone, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard, MapPin } from 'lucide-react'
+import { Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Pencil, Archive, Trash2, Copy, Megaphone, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import SocialHub from './SocialHub'
 import Marketplace from './Marketplace'
@@ -178,6 +178,8 @@ export default function App() {
   const [profileUpazila,setProfileUpazila]=useState('')
   const [profileUnion,setProfileUnion]=useState('')
   const [profileVillage,setProfileVillage]=useState('')
+  const [profileLocked,setProfileLocked]=useState(false)
+  const [viewedProfileSaved,setViewedProfileSaved]=useState(false)
 
   useEffect(() => {
     const handleLanguageChange = (event: Event) => {
@@ -253,12 +255,16 @@ export default function App() {
     setViewedProfile(null)
     setViewedProfilePosts([])
     try {
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,username,avatar_url,bio').eq('id', userId).maybeSingle()
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,username,avatar_url,bio,profile_locked,country,division,district,upazila,union_name,village').eq('id', userId).maybeSingle()
       if (profileError) throw profileError
       if (!profile) { setNotice('এই ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি।'); return }
-      setViewedProfile(profile as Profile & { bio?: string | null })
+      setViewedProfile(profile as Profile & { bio?: string | null; profile_locked?: boolean })
+      if (userId !== session?.user?.id) {
+        const { data: savedRow, error: savedError } = await supabase.from('saved_profiles').select('saved_profile_id').eq('user_id', session?.user?.id || '').eq('saved_profile_id', userId).maybeSingle()
+        if (savedError) throw savedError
+        setViewedProfileSaved(!!savedRow)
+      } else setViewedProfileSaved(false)
       let query = supabase.from('posts').select('id,user_id,content,media_url,media_type,visibility,created_at').eq('user_id', userId).is('archived_at', null).is('trashed_at', null).order('created_at', { ascending: false }).limit(1000)
-      if (userId !== session?.user?.id) query = query.eq('visibility', 'public')
       const { data: profilePosts, error: postsError } = await query
       if (postsError) throw postsError
       setViewedProfilePosts((profilePosts || []) as Post[])
@@ -266,6 +272,18 @@ export default function App() {
       setNotice(error?.message || 'প্রোফাইল লোড করা যায়নি।')
       setViewedProfile(null)
     } finally { setProfileLoading(false) }
+  }
+  async function toggleViewedProfileSaved() {
+    if (!supabase || !session || !viewedProfile || viewedProfile.id === session.user.id) return
+    if (viewedProfileSaved) {
+      const { error } = await supabase.from('saved_profiles').delete().eq('user_id', session.user.id).eq('saved_profile_id', viewedProfile.id)
+      if (error) setNotice('প্রোফাইল সেভ থেকে সরানো যায়নি: ' + error.message)
+      else { setViewedProfileSaved(false); setNotice('প্রোফাইল Saved Profiles থেকে সরানো হয়েছে।') }
+    } else {
+      const { error } = await supabase.from('saved_profiles').insert({ user_id: session.user.id, saved_profile_id: viewedProfile.id })
+      if (error) setNotice('প্রোফাইল সেভ করা যায়নি: ' + error.message)
+      else { setViewedProfileSaved(true); setNotice('প্রোফাইল Saved Profiles-এ সেভ হয়েছে।') }
+    }
   }
   const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
   async function runGlobalSearch(value = globalSearchQuery) {
@@ -471,6 +489,19 @@ export default function App() {
     return true
   }
 
+  async function ensureProfileLocationForPosting(): Promise<boolean> {
+    if (!supabase || !session) return false
+    const { data, error } = await supabase.from('profiles').select('country,division,district').eq('id', session.user.id).maybeSingle()
+    if (error) { setNotice('আপনার লোকেশন যাচাই করা যায়নি: ' + error.message); return false }
+    if (!data?.country?.trim() || !data?.division?.trim() || !data?.district?.trim()) {
+      setNotice('পোস্ট করার আগে Account settings → Profile থেকে Country, Division/State এবং District/City সেট করে Save changes করুন।')
+      setShowProfileSettings(true)
+      setActiveProfileSettingsTab('Profile')
+      return false
+    }
+    return true
+  }
+
   async function ensureKycForPublishing(): Promise<boolean> {
     if (!supabase || !session) return false
     const { data, error } = await supabase
@@ -520,10 +551,10 @@ export default function App() {
     Promise.all([
       loadPosts(),
       (async () => {
-        const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle()
+        const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active,country,division,district,upazila,union_name,village,profile_locked').eq('id', session.user.id).maybeSingle()
         if (!mounted) return
         if (error) setNotice(error.message)
-        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false); setProfileCountry('Bangladesh'); setProfileDivision(''); setProfileDistrict(''); setProfileUpazila(''); setProfileUnion(''); setProfileVillage('') }
+        if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false); setProfileCountry(data.country || 'Bangladesh'); setProfileDivision(data.division || ''); setProfileDistrict(data.district || ''); setProfileUpazila(data.upazila || ''); setProfileUnion(data.union_name || ''); setProfileVillage(data.village || ''); setProfileLocked(data.profile_locked === true) }
         const { data: prefs } = await client.from('user_notification_settings').select('in_app_enabled,email_enabled').eq('user_id', session.user.id).maybeSingle()
         if (mounted && prefs) { setInAppNotifications(prefs.in_app_enabled); setEmailNotifications(prefs.email_enabled) }
       })()
@@ -562,7 +593,7 @@ export default function App() {
       setUsername(finalUsername)
     }
     if (!/^[a-z0-9_.]{3,30}$/.test(finalUsername)) { setBusy(false); setNotice('ইউজারনেম ৩-৩০ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।'); return }
-    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() })
+    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, country: profileCountry.trim() || null, division: profileDivision.trim() || null, district: profileDistrict.trim() || null, upazila: profileUpazila.trim() || null, union_name: profileUnion.trim() || null, village: profileVillage.trim() || null, profile_locked: profileLocked, updated_at: new Date().toISOString() })
     let prefError: any = null
     if (!error) {
       const result = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() })
@@ -668,6 +699,7 @@ export default function App() {
   async function createPost(e: FormEvent) {
     e.preventDefault()
     if (!supabase || !session || (!content.trim() && !selectedAttachment)) return
+    if (!(await ensureProfileLocationForPosting())) return
     if (selectedAttachment) { await uploadMedia(selectedAttachment); return }
     if (!(await ensureActiveAccountForPosting())) return
     setBusy(true)
@@ -823,6 +855,7 @@ export default function App() {
   async function uploadMedia(file?: File) {
     if (!supabase || !session || !file) return
     if (!(await ensureActiveAccountForPosting())) return
+    if (!(await ensureProfileLocationForPosting())) return
     const extension = file.name.split('.').pop()?.toLowerCase() || ''
     const blockedExtensions = ['exe','dll','msi','msp','com','bat','cmd','scr','ps1','psm1','sh','bash','zsh','vbs','vbe','js','mjs','cjs','jse','wsf','wsh','jar','apk','aab','appx','dmg','iso','hta','reg','lnk','url','php','phtml','asp','aspx','jsp','svg']
     if (blockedExtensions.includes(extension)) { setNotice('নিরাপত্তার কারণে executable, script ও installable ফাইল আপলোড করা যাবে না।'); return }
@@ -1011,11 +1044,12 @@ export default function App() {
             <label>Display name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} placeholder="Enter your display name"/><small>Use the name you want other members to see.</small></label>
             <label>Username<div className="profile-username-input"><span>@</span><input value={username} onChange={e=>setUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))} maxLength={30} minLength={3} placeholder="your_username"/></div><small>3–30 characters. Use English letters, numbers, underscores or periods.</small><button type="button" className="forgot-password-link" onClick={suggestUniqueUsername} disabled={busy}>Suggest an available username</button></label>
             <label>About you<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} placeholder="Write a short introduction about yourself..." /><small>{bio.length}/250 characters</small></label>
-            <div className="profile-location-editor"><div className="profile-location-title"><MapPin size={17}/><span><b>Location</b><small>Choose where you live to help nearby members discover you.</small></span></div><div className="profile-location-grid"><label>Country<select value={profileCountry} onChange={e=>{setProfileCountry(e.target.value);setProfileDivision('');setProfileDistrict('')}}><option>Bangladesh</option><option>India</option><option>Pakistan</option><option>Nepal</option><option>Saudi Arabia</option><option>United Arab Emirates</option><option>Malaysia</option><option>Singapore</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>Other</option></select></label>{profileCountry==='Bangladesh'?<><label>Division<select value={profileDivision} onChange={e=>{setProfileDivision(e.target.value);setProfileDistrict('')}}><option value="">Select division</option>{PROFILE_DIVISIONS.map(v=><option key={v}>{v}</option>)}</select></label><label>District<select value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)}><option value="">Select district</option>{(PROFILE_DISTRICTS[profileDivision]||Object.values(PROFILE_DISTRICTS).flat()).map(v=><option key={v}>{v}</option>)}</select></label></>:<><label>State / Province<input value={profileDivision} onChange={e=>setProfileDivision(e.target.value)} placeholder="Enter state or province"/></label><label>City / District<input value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)} placeholder="Enter city or district"/></label></>}<label>Upazila / Thana<input list="profile-upazila-list" value={profileUpazila} onChange={e=>setProfileUpazila(e.target.value)} placeholder="Select or type upazila"/><datalist id="profile-upazila-list"><option value="Dhanmondi"/><option value="Mirpur"/><option value="Uttara"/><option value="Savar"/><option value="Keraniganj"/></datalist></label><label>Union / Ward<input value={profileUnion} onChange={e=>setProfileUnion(e.target.value)} placeholder="Enter union or ward"/></label><label>Village / Area<input value={profileVillage} onChange={e=>setProfileVillage(e.target.value)} placeholder="Enter village or area"/></label></div><small className="profile-location-note">Location details are optional. You control what you share on your profile.</small></div>
+            <div className="profile-location-editor"><div className="profile-location-title"><MapPin size={17}/><span><b>Location</b><small>Choose where you live to help nearby members discover you.</small></span></div><div className="profile-location-grid"><label>Country<select value={profileCountry} onChange={e=>{setProfileCountry(e.target.value);setProfileDivision('');setProfileDistrict('')}}><option>Bangladesh</option><option>India</option><option>Pakistan</option><option>Nepal</option><option>Saudi Arabia</option><option>United Arab Emirates</option><option>Malaysia</option><option>Singapore</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>Other</option></select></label>{profileCountry==='Bangladesh'?<><label>Division<select value={profileDivision} onChange={e=>{setProfileDivision(e.target.value);setProfileDistrict('')}}><option value="">Select division</option>{PROFILE_DIVISIONS.map(v=><option key={v}>{v}</option>)}</select></label><label>District<select value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)}><option value="">Select district</option>{(PROFILE_DISTRICTS[profileDivision]||Object.values(PROFILE_DISTRICTS).flat()).map(v=><option key={v}>{v}</option>)}</select></label></>:<><label>State / Province<input value={profileDivision} onChange={e=>setProfileDivision(e.target.value)} placeholder="Enter state or province"/></label><label>City / District<input value={profileDistrict} onChange={e=>setProfileDistrict(e.target.value)} placeholder="Enter city or district"/></label></>}<label>Upazila / Thana<input list="profile-upazila-list" value={profileUpazila} onChange={e=>setProfileUpazila(e.target.value)} placeholder="Select or type upazila"/><datalist id="profile-upazila-list"><option value="Dhanmondi"/><option value="Mirpur"/><option value="Uttara"/><option value="Savar"/><option value="Keraniganj"/></datalist></label><label>Union / Ward<input value={profileUnion} onChange={e=>setProfileUnion(e.target.value)} placeholder="Enter union or ward"/></label><label>Village / Area<input value={profileVillage} onChange={e=>setProfileVillage(e.target.value)} placeholder="Enter village or area"/></label></div><small className="profile-location-note">Country, Division/State and District/City are required before you can publish a post.</small></div>
 </section>}
           {activeProfileSettingsTab === 'Privacy' && <section className="settings-preferences-form profile-settings-card" id="profile-privacy">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">CONTROL YOUR AUDIENCE</span><h3>Privacy preferences</h3><p>Choose the default audience for your future posts.</p></div><span className="settings-card-icon"><ShieldCheck size={19}/></span></div>
             <label>Default post audience<select className="settings-visibility" value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')}><option value="public">Public · Everyone</option><option value="followers">Followers only</option><option value="private">Only me</option></select></label>
+            <label className="profile-setting-toggle"><span><b>Lock my profile</b><small>Only you and accepted friends can view your profile, posts and friend-only documents.</small></span><input type="checkbox" checked={profileLocked} onChange={e=>setProfileLocked(e.target.checked)}/></label>
             <label>Region<select className="settings-visibility" value={preferredRegion} onChange={e=>setPreferredRegion(e.target.value)}><option value="BD">Bangladesh</option><option value="IN">India</option><option value="GLOBAL">International</option></select><small>Used for regional content and experience preferences on this device.</small></label>
             <div className="settings-info-note"><ShieldCheck size={17}/><span><b>Privacy reminder</b><small>Never publish private documents, personal addresses or sensitive information without permission.</small></span></div>
 </section>}
@@ -1048,7 +1082,7 @@ export default function App() {
     {viewedProfile && <div className="modal-backdrop profile-view-backdrop" onClick={() => setViewedProfile(null)}><section className="settings-modal profile-view-modal" role="dialog" aria-modal="true" aria-labelledby="viewed-profile-name" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM MEMBER</span><h2 id="viewed-profile-name">প্রোফাইল</h2></div><button type="button" className="close-btn" onClick={() => setViewedProfile(null)} aria-label="বন্ধ করুন"><X size={20}/></button></div>
       <div className="profile-view-identity"><div className="profile-view-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="প্রোফাইল ছবি"/> : (viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</div><div><h3>{viewedProfile.display_name || viewedProfile.username || "Justice Member"}</h3>{viewedProfile.username && <p>@{viewedProfile.username}</p>}</div></div>
-      {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}<div className="profile-view-posts"><h3>পোস্টসমূহ</h3>{profileLoading ? <p>প্রোফাইল লোড হচ্ছে…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="পোস্টের ছবি"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">সংযুক্ত ফাইল দেখুন</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>এখনো কোনো পাবলিক পোস্ট নেই।</p>}</div>
+      {viewedProfile.bio && <p className="profile-view-bio">{viewedProfile.bio}</p>}{session && viewedProfile.id !== session.user.id && <div className="profile-view-actions"><button type="button" className="outline-btn" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>{viewedProfile.profile_locked && <span className="profile-locked-label"><Lock size={14}/> Locked profile</span>}</div>}<div className="profile-view-posts"><h3>পোস্টসমূহ</h3>{profileLoading ? <p>প্রোফাইল লোড হচ্ছে…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="পোস্টের ছবি"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">সংযুক্ত ফাইল দেখুন</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>এখনো কোনো পাবলিক পোস্ট নেই।</p>}</div>
     </section></div>}
     {activeSocialSection === 'Memories' && session && <Memories userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Creator Dashboard' && session && <CreatorDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
