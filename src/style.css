@@ -2869,3 +2869,30 @@ html img, html video, html svg, html canvas {
  .socialhub .socialhub-row{flex-wrap:wrap!important}
  .socialhub .friend-person-meta{flex:1 1 calc(100% - 65px)!important}
 }
+
+/* Expandable Total Reactions with member-level details */
+button.post-total-reactions{
+ width:100%;min-width:0;text-align:left;font:inherit;cursor:pointer;
+}
+button.post-total-reactions:hover{transform:translateY(-2px);filter:brightness(1.02)}
+button.post-total-reactions:focus-visible{outline:3px solid #7c9fe8;outline-offset:2px}
+.post-reaction-details{
+ display:grid;gap:9px;margin:9px 0 13px;padding:12px;
+ border:1px solid #dce7f5;border-radius:16px;
+ background:linear-gradient(145deg,#fff,#f1f6ff);
+ box-shadow:inset 1px 1px 4px #fff,0 7px 16px rgba(30,64,100,.10)
+}
+.post-reaction-detail-row{padding:9px;border:1px solid #e5edf7;border-radius:12px;background:linear-gradient(145deg,#fff,#f6f9fe)}
+.post-reaction-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#304968;font-size:12px;font-weight:800}
+.post-reaction-detail-heading b{padding:4px 8px;border-radius:999px;background:#e8f1ff;color:#315c8c;font-size:10px;white-space:nowrap}
+.post-reaction-member-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.post-reaction-member{max-width:100%;padding:5px 8px;border-radius:999px;background:linear-gradient(145deg,#edf5ff,#dce9f8);color:#36516f;font-size:10px;font-weight:700;overflow-wrap:anywhere}
+.post-actions .post-protest-action{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;padding:8px 12px;border:1px solid rgba(225,29,72,.22);border-radius:13px;color:#9f1239;background:linear-gradient(145deg,#fff1f2,#fecdd3);box-shadow:5px 6px 11px rgba(159,18,57,.16),-2px -2px 6px #fff;font-size:11px;font-weight:900}
+.post-actions .post-protest-action.is-active{color:#fff;background:linear-gradient(145deg,#e11d48,#9f1239)}
+.post-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:520px){
+ .post-reaction-details{padding:9px;gap:7px}
+ .post-reaction-detail-row{padding:8px}
+ .post-actions{gap:6px}
+ .post-actions .post-protest-action{padding:7px 9px;font-size:10px}
+}
