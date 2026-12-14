@@ -2802,13 +2802,7 @@ html img, html video, html svg, html canvas {
  box-shadow:3px 4px 7px rgba(30,64,100,.09),-2px -2px 4px #fff;cursor:pointer
 }
 .post-share-menu button:active,.post-share-menu a:active{transform:translateY(2px);box-shadow:inset 2px 2px 5px rgba(30,64,100,.15)}
-/* Comment replaces the former protest action; keep the discussion area focused on comments. */
-.protest-vote-panel>.protest-vote-heading,
-.protest-vote-panel>.protest-vote-buttons,
-.protest-vote-panel>.protest-vote-bar,
-.protest-vote-panel>.protest-vote-counts,
-.protest-vote-panel>.protest-legal-note,
-.protest-vote-panel>.protest-legal-link{display:none!important}
+/* Restore protest voting above the dedicated comments and replies section. */
 .protest-vote-panel{margin-top:10px!important}
 .protest-discussion-heading b{letter-spacing:.02em}
 .socialhub .socialhub-row{
@@ -3131,3 +3125,33 @@ button.post-protest-metric.is-active{
   .post-actions>button{min-height:35px!important;padding:5px 2px!important}
   .post-actions>button span{font-size:9px!important}
 }
+
+
+/* Justice ULM: compact top metrics, visible save actions and native shared-post cards */
+.post-metrics-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;padding:6px!important;margin:8px 0 9px!important}
+.post-metrics-grid .post-views-metric,.post-metrics-grid button.post-total-reactions,.post-metrics-grid button.post-protest-metric{min-width:0!important;min-height:46px!important;padding:5px 4px!important;gap:4px!important;border-radius:10px!important}
+.post-metrics-grid .post-metric-card>svg{width:15px!important;height:15px!important}
+.post-metrics-grid .post-metric-card b{font-size:12px!important;line-height:1.1!important}
+.post-metrics-grid .post-metric-card small{font-size:7.5px!important;white-space:normal!important;line-height:1.1!important}
+.post-metrics-grid .post-metric-card>span{min-width:0!important}
+@media(max-width:420px){.post-metrics-grid{gap:4px!important;padding:5px!important}.post-metrics-grid .post-views-metric,.post-metrics-grid button.post-total-reactions,.post-metrics-grid button.post-protest-metric{min-height:43px!important;padding:4px 2px!important}.post-metrics-grid .post-metric-card b{font-size:11px!important}.post-metrics-grid .post-metric-card small{font-size:7px!important}}
+.profile-settings-form .settings-actions.profile-settings-global-actions{position:sticky!important;bottom:0!important;z-index:8!important;margin:0!important;padding:12px 0 calc(12px + env(safe-area-inset-bottom))!important;background:linear-gradient(180deg,rgba(255,255,255,.78),#fff 28%)!important;backdrop-filter:blur(12px);box-shadow:0 -8px 18px rgba(20,40,70,.05)}
+.profile-settings-page{scroll-padding-bottom:110px}
+.profile-settings-form{padding-bottom:10px}
+.shared-original-post{margin:10px 0 12px;padding:12px;border:1px solid #dce5ef;border-radius:15px;background:linear-gradient(145deg,#fff,#f4f8fd);box-shadow:inset 0 1px 0 #fff,0 5px 15px rgba(20,40,70,.07)}
+.shared-original-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.shared-original-avatar{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;overflow:hidden;padding:0;border:0;border-radius:50%;background:#e7edf6;color:#27466a;font-weight:800;cursor:pointer}
+.shared-original-avatar img{width:100%;height:100%;object-fit:cover}
+.shared-original-head>div{display:grid;gap:2px;min-width:0}
+.shared-original-author{width:max-content;max-width:100%;padding:0;border:0;background:transparent;color:#1d3d62;font:inherit;font-size:12px;font-weight:850;text-align:left;cursor:pointer}
+.shared-original-head small{font-size:10px;color:#8290a2}
+.shared-original-post .post-content{margin:6px 0 10px;font-size:13px}
+.shared-original-video{display:block;width:100%;max-height:min(75vh,760px);object-fit:contain;background:#0b1220;border-radius:11px}
+.shared-original-post .post-image{max-height:420px}
+.post-video-media,.shared-original-video{scroll-margin-top:90px}
+.protest-vote-panel>.protest-vote-heading{display:flex}
+.protest-vote-panel>.protest-vote-buttons{display:grid}
+.protest-vote-panel>.protest-vote-bar{display:block}
+.protest-vote-panel>.protest-vote-counts{display:flex}
+.protest-vote-panel>.protest-legal-note{display:block}
+.protest-vote-panel>.protest-legal-link{display:inline-flex}
