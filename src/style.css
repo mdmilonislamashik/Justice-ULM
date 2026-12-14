@@ -2507,3 +2507,7 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 .friend-avatar-open .profile-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .friend-person-meta .profile-name-link{display:inline-flex;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 .friend-person-meta .profile-name-link:hover{text-decoration:underline}
+
+
+/* Profile opened from the Friends dialog must render above the dialog. */
+.modal-backdrop.profile-view-backdrop{z-index:1300!important}
