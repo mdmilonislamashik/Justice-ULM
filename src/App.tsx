@@ -351,6 +351,7 @@ export default function App() {
     if (label === 'Add account') { clearActiveRoute(); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
     if (label === 'Settings & privacy') {
       clearActiveRoute()
+      setActiveProfileSettingsTab('Security')
       setShowSecuritySettings(true)
       setShowProfileSettings(true)
       window.setTimeout(() => document.querySelector('.settings-security-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180)
@@ -908,7 +909,7 @@ export default function App() {
           <a aria-label="News Feed" title="News Feed" className={activePrimaryNav === 'News Feed' ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setActivePrimaryNav('News Feed'); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}><span className="nav-icon"><Newspaper strokeWidth={2.2}/></span><span>News Feed</span></a>
           <a className={activePrimaryNav === 'Messages' ? 'active' : ''} aria-label={unreadMessageCount ? `Messages, ${unreadMessageCount} unread` : 'Messages'} title={unreadMessageCount ? `${unreadMessageCount} unread messages` : 'Messages'} href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}><span className="nav-icon message-nav-icon"><MessageSquare strokeWidth={2.2}/>{unreadMessageCount > 0 && <span className="message-unread-badge" aria-live="polite">{unreadMessageCount > 99 ? '99+' : unreadMessageCount}</span>}</span><span>Messages</span></a>
           <a className={activePrimaryNav === 'Creator Dashboard' ? 'active' : ''} aria-label="Dashboard" title="Dashboard" href="#creator-dashboard" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Creator Dashboard') }}><span className="nav-icon"><LayoutDashboard strokeWidth={2.2}/></span><span>Dashboard</span></a>
-          <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="Profile" title="Profile" href="#profile-settings" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><span className="nav-icon"><UserRoundCog strokeWidth={2.2}/></span><span>Profile</span></a>
+          <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="Profile" title="Profile" href="#profile-settings" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><span className="nav-icon"><UserRoundCog strokeWidth={2.2}/></span><span>Profile</span></a>
           <a className={activePrimaryNav === 'Menu' ? 'active' : ''} aria-label="Menu" title="Menu" href="#menu" onClick={e => { e.preventDefault(); setActivePrimaryNav('Menu'); setShowSettings(true); }}><span className="nav-icon"><MoreVertical strokeWidth={2.5}/></span><span>Menu</span></a>
         </nav>
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
