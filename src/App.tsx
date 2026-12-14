@@ -180,7 +180,6 @@ export default function App() {
     document.documentElement.lang = preferredLanguage
     document.documentElement.dir = 'ltr'
     localStorage.setItem('justice-ulm-site-language', preferredLanguage)
-    const dictionary = preferredLanguage === 'en' ? translations : reverseTranslations
     const excluded = 'input,textarea, .post-content,.comment-body,.user-generated,.profile-name,.chat-messages p,.chat-reply-preview,.chat-reply-bar,.group-post p,[contenteditable="true"],script,style'
     const translateTree = (root: Node) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
