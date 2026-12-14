@@ -590,8 +590,8 @@ export default function App() {
     else setNotice('যদি এই ইমেইলে অ্যাকাউন্ট থাকে, তাহলে পাসওয়ার্ড রিসেটের লিংক পাঠানো হয়েছে। আপনার ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।')
   }
 
-  async function changePassword(e: FormEvent) {
-    e.preventDefault()
+  async function changePassword(e?: FormEvent) {
+    e?.preventDefault()
     if (!supabase || newPassword.length < 8 || newPassword !== confirmPassword) { setNotice(newPassword !== confirmPassword ? 'পাসওয়ার্ড দুটি মিলছে না।' : 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।'); return }
     setBusy(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setBusy(false)
     if (error) setNotice(error.message); else { setNewPassword(''); setConfirmPassword(''); setNotice('পাসওয়ার্ড পরিবর্তন হয়েছে।') }
@@ -1002,7 +1002,7 @@ export default function App() {
           <section className="profile-settings-card" id="profile-security">
             <div className="profile-card-heading"><div><span className="settings-card-kicker">PROTECT YOUR ACCOUNT</span><h3>Security & account</h3><p>Manage your password and account status.</p></div><span className="settings-card-icon"><LockKeyhole size={19}/></span></div>
             <button type="button" className="profile-security-action" onClick={()=>setShowSecuritySettings(v=>!v)}><LockKeyhole size={17}/><span>{showSecuritySettings ? "Hide password controls" : "Change password"}</span><span>→</span></button>
-            {showSecuritySettings && <div className="profile-password-panel"><form className="password-form" onSubmit={changePassword}><label>New password<input type="password" minLength={8} required autoComplete="new-password" placeholder="At least 8 characters" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label><label>Confirm new password<input type="password" minLength={8} required autoComplete="new-password" placeholder="Enter your new password again" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label><button className="primary" disabled={busy}>{busy?'Updating…':'Update password'}</button></form><button type="button" className="forgot-password-link" disabled={busy} onClick={() => requestPasswordReset(session?.user.email || '')}>Send password reset email</button></div>}
+            {showSecuritySettings && <div className="profile-password-panel"><div className="password-form"><label>New password<input type="password" minLength={8} required autoComplete="new-password" placeholder="At least 8 characters" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label><label>Confirm new password<input type="password" minLength={8} required autoComplete="new-password" placeholder="Enter your new password again" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label><button type="button" className="primary" disabled={busy} onClick={()=>changePassword()}>{busy?'Updating…':'Update password'}</button></div><button type="button" className="forgot-password-link" disabled={busy} onClick={() => requestPasswordReset(session?.user.email || '')}>Send password reset email</button></div>}
             <div className="profile-account-meta"><span>Signed in as</span><b>{session.user.email || "Email unavailable"}</b></div>
             <button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>Temporarily deactivate account</button>
             <small className="profile-danger-help">Deactivation may hide your public posts. You can reactivate by signing in again.</small>
