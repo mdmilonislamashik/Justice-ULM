@@ -148,6 +148,16 @@ export default function App() {
   const [isDeactivated, setIsDeactivated] = useState(false)
   const [defaultVisibility, setDefaultVisibility] = useState<'public'|'followers'|'private'>(() => (localStorage.getItem('justice-ulm-visibility') as 'public'|'followers'|'private') || 'public')
   const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>('en')
+  const [colorMode, setColorMode] = useState<'light'|'dark'|'system'>(() => (localStorage.getItem('justice-ulm-color-mode') as 'light'|'dark'|'system') || 'system')
+  useEffect(() => {
+    const root = document.documentElement
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => { root.dataset.theme = colorMode === 'system' ? (media.matches ? 'dark' : 'light') : colorMode }
+    apply()
+    localStorage.setItem('justice-ulm-color-mode', colorMode)
+    media.addEventListener?.('change', apply)
+    return () => media.removeEventListener?.('change', apply)
+  }, [colorMode])
   const [preferredRegion, setPreferredRegion] = useState(() => localStorage.getItem('justice-ulm-region') || 'BD')
 
   useEffect(() => {
@@ -848,7 +858,7 @@ export default function App() {
 
     <header className="topbar">
       <a className="brand" href="#law-library" onClick={e => { e.preventDefault(); setLawLibraryOpen(true); setLawSearch(''); window.history.pushState({ justicePage: 'legal-library' }, '', '#legal-library'); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }} aria-label="Open Justice ULM Legal Library" title="Open Justice ULM Legal Library"><span className="brand-mark"><Scale size={23}/></span><span>Justice <b>ULM</b><small>Your Voice. Your Rights. Your Justice.</small></span></a>
-      <div className="top-actions">{session && <button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button>}<button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
+      <div className="top-actions"><label className="color-mode-control" title="Display mode"><span aria-hidden="true">{colorMode === "dark" ? "☾" : colorMode === "light" ? "☀" : "◐"}</span><select aria-label="Display mode" value={colorMode} onChange={e=>setColorMode(e.target.value as "light"|"dark"|"system")}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>{session && <button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button>}<button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
     </header>
     {session ? <main className="layout">
       <aside className="left-panel">
