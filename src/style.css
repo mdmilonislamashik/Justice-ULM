@@ -2685,3 +2685,7 @@ html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40
 .post-grid .post-head{padding-bottom:10px;border-bottom:1px solid #eef2f7;margin-bottom:10px}
 .post-grid .post-view-count{padding-top:2px}
 @media(max-width:650px){.post-grid{gap:10px}.post-grid .post{border-radius:15px}}
+
+/* Raised 3D styling for the Public audience button */
+.composer-toolbar .composer-field:last-child select{min-height:39px;padding:7px 30px 7px 11px;border:1px solid #9cc4e5;border-bottom:4px solid #4c83b2;border-radius:12px;background:linear-gradient(145deg,#effaff,#b9def7);color:#123f68;font-size:12px;font-weight:900;letter-spacing:.02em;box-shadow:0 3px 0 #d4eafa,0 7px 13px rgba(30,100,160,.2),inset 0 1px 0 #fff;cursor:pointer}
+.composer-toolbar .composer-field:last-child select:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 1px 0 #d4eafa,0 2px 5px rgba(30,100,160,.14)}
