@@ -163,9 +163,9 @@ export default function App() {
   useEffect(() => {
     const handleLanguageChange = (event: Event) => {
       const next = (event as CustomEvent<string>).detail
-      if (next === 'bn' || next === 'en') {
-        localStorage.setItem('justice-ulm-site-language', next)
-        setPreferredLanguage(next)
+      if (next === 'en') {
+        localStorage.setItem('justice-ulm-site-language', 'en')
+        setPreferredLanguage('en')
       }
     }
     window.addEventListener('justice-language-change', handleLanguageChange)
