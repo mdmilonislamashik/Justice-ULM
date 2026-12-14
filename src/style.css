@@ -2237,8 +2237,8 @@ html[data-theme="dark"] .chat-panel{border-color:#344257}
 .profile-settings-status{display:flex;align-items:center;gap:8px;white-space:nowrap;padding:8px 11px;border:1px solid #ffffff35;border-radius:30px;font-size:11px;color:#eff8f1}
 .profile-status-dot{width:8px;height:8px;border-radius:50%;background:#63d39a;box-shadow:0 0 0 4px #63d39a25}
 .profile-settings-nav{position:sticky;top:76px;z-index:2;display:flex;gap:7px;overflow-x:auto;padding:8px;background:#fff;border:1px solid #e5eaf1;border-radius:12px;scrollbar-width:thin}
-.profile-settings-nav a{flex:0 0 auto;padding:9px 12px;border-radius:8px;text-decoration:none;color:#53647c;font-size:12px;font-weight:650}
-.profile-settings-nav a:hover,.profile-settings-nav a:focus{background:#edf3fa;color:#1c416b}
+.profile-settings-nav a,.profile-settings-nav button{flex:0 0 auto;padding:9px 12px;border:0;border-radius:8px;background:transparent;text-decoration:none;color:#53647c;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.profile-settings-nav a:hover,.profile-settings-nav a:focus,.profile-settings-nav button:hover,.profile-settings-nav button:focus-visible{background:#edf3fa;color:#1c416b}
 .profile-settings-form{display:grid;gap:15px}
 .profile-settings-card{scroll-margin-top:150px;background:#fff;border:1px solid #e4e9f0;border-radius:16px;padding:20px;box-shadow:0 5px 18px #19263b06;display:grid;gap:15px}
 .profile-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:13px;border-bottom:1px solid #edf0f4}
@@ -2288,7 +2288,7 @@ html[data-theme="dark"] .chat-panel{border-color:#344257}
  .profile-settings-intro{padding:17px;align-items:flex-start;flex-direction:column}
  .profile-settings-intro h3{font-size:19px}
  .profile-settings-nav{top:64px}
- .profile-settings-nav a{padding:8px 10px;font-size:11px}
+ .profile-settings-nav a,.profile-settings-nav button{padding:8px 10px;font-size:11px}
  .profile-settings-card{padding:15px;border-radius:13px;gap:13px}
  .profile-card-heading h3{font-size:16px}
  .profile-settings-global-actions{margin:0 -12px -22px;padding:12px}
@@ -2308,8 +2308,8 @@ html[data-theme="dark"] .profile-settings-card>label input,html[data-theme="dark
 html[data-theme="dark"] .profile-avatar-setting,html[data-theme="dark"] .profile-security-action,html[data-theme="dark"] .profile-password-panel{background:#202f44;border-color:#3a4b63;color:#e7edf6}
 html[data-theme="dark"] .settings-info-note{background:#20344b;border-color:#3a526e;color:#dceaff}
 html[data-theme="dark"] .settings-info-note small{color:#b3c4d8}
-html[data-theme="dark"] .profile-settings-nav a{color:#c2cfe0}
-html[data-theme="dark"] .profile-settings-nav a:hover{background:#293d57;color:#fff}
+html[data-theme="dark"] .profile-settings-nav a,html[data-theme="dark"] .profile-settings-nav button{color:#c2cfe0}
+html[data-theme="dark"] .profile-settings-nav a:hover,html[data-theme="dark"] .profile-settings-nav button:hover,html[data-theme="dark"] .profile-settings-nav button:focus-visible{background:#293d57;color:#fff}
 html[data-theme="dark"] .profile-settings-global-actions{background:#1b283aee;border-color:#34445a}
 html[data-theme="dark"] .profile-password-panel .password-form label{color:#dbe5f2}
 html[data-theme="dark"] .profile-password-panel .password-form input{background:#152235;color:#e7edf6;border-color:#40516a}
