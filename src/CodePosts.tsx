@@ -88,3 +88,13 @@ export function CodePostCard({ content }: { content: string }) {
     {showCode && <pre className="julm-code-source"><code>{project.code}</code></pre>}
   </section>
 }
+
+
+export function isLegacyHtmlPost(content: string) {
+  const value = (content || '').trim()
+  return /^(?:<!doctype\\s+html|<html(?:\\s|>))/i.test(value)
+}
+
+export function LegacyHtmlPostCard({ content }: { content: string }) {
+  return <CodePostCard content={encodeCodePost({ title: 'HTML Website', language: 'HTML', code: content })}/>
+}
