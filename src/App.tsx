@@ -1010,7 +1010,7 @@ export default function App() {
             <div className="composer-toolbar composer-toolbar-inline">
               <label className="composer-tool attach-3d"><Paperclip size={17}/><span>ফাইল যোগ</span><input type="file" accept="*/*" hidden onChange={e=>setSelectedAttachment(e.target.files?.[0] || null)}/></label>
               <label className="composer-field"><span>উৎস</span><select value={declaredSource} onChange={e=>setDeclaredSource(e.target.value)} aria-label="কনটেন্টের উৎস"><option value="original">নিজের তৈরি</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="other">অন্যান্য</option></select></label>
-              <label className="composer-field"><span>দর্শক</span><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="পোস্টের গোপনীয়তা"><option value="public">পাবলিক</option><option value="followers">অনুসারী</option><option value="private">শুধু আমি</option></select></label>
+              <label className="composer-field"><span>Post audience</span><select value={defaultVisibility} onChange={e=>setDefaultVisibility(e.target.value as 'public'|'followers'|'private')} aria-label="Post audience"><option value="public">Public Post</option><option value="followers">Friends</option><option value="private">Only me</option></select></label>
               <button className="primary publish-3d" type="submit" disabled={busy || (!content.trim() && !selectedAttachment)}>{busy ? <><span className="publish-spinner"/> প্রকাশ হচ্ছে</> : <><UploadCloud size={17}/> পোস্ট করুন</>}</button>
             </div>
           </div>
