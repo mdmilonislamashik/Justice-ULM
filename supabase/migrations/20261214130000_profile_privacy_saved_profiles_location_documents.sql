@@ -39,7 +39,7 @@ create policy "Profiles visible by privacy" on public.profiles
   for select to authenticated
   using (
     id = (select auth.uid())
-    or coalesce(profile_locked, false) = false
+    or (private.is_profile_visible(id) and coalesce(profile_locked, false) = false)
     or exists (
       select 1 from public.friend_requests fr
       where fr.status = 'accepted'
@@ -62,12 +62,15 @@ create policy "Users can update own profile" on public.profiles
 
 -- Posts follow both per-post audience and profile lock.
 drop policy if exists "Public posts are viewable" on public.posts;
+drop policy if exists "Follower posts are viewable by followers" on public.posts;
 drop policy if exists "Posts visible by profile and audience" on public.posts;
 create policy "Posts visible by profile and audience" on public.posts
   for select to authenticated
   using (
     user_id = (select auth.uid())
     or (
+      private.is_profile_visible(user_id)
+      and (
       coalesce((select p.profile_locked from public.profiles p where p.id = posts.user_id), false) = false
       and visibility = 'public'
     )
@@ -95,13 +98,14 @@ create policy "Posts visible by profile and audience" on public.posts
     )
   );
 
--- Location is enforced in the database as well as the UI. Existing KYC gate is preserved.
+-- Location is enforced in the database as well as the UI while preserving active-account controls.
+drop policy if exists "Active users can create own posts" on public.posts;
 drop policy if exists "Users can create own posts" on public.posts;
-create policy "Users can create own posts"
+create policy "Active users with location can create own posts"
   on public.posts for insert to authenticated
   with check (
     (select auth.uid()) = user_id
-    and private.is_kyc_verified()
+    and private.is_current_user_active()
     and exists (
       select 1 from public.profiles p
       where p.id = (select auth.uid())
