@@ -511,7 +511,8 @@ export default function App() {
     Promise.all([
       loadPosts(),
       (async () => {
-        const { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active,country,division,district,upazila,union_name,village').eq('id', session.user.id).maybeSingle()
+        let { data, error } = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active,country,division,district,upazila,union_name,village').eq('id', session.user.id).maybeSingle()
+        if (error && /column|schema cache|could not find/i.test(error.message||'')) { const fallback = await client.from('profiles').select('display_name,username,bio,avatar_url,is_active').eq('id', session.user.id).maybeSingle(); data = fallback.data as typeof data; error = fallback.error }
         if (!mounted) return
         if (error) setNotice(error.message)
         if (data) { setDisplayName(data.display_name || ''); setUsername(data.username || ''); setBio(data.bio || ''); setAvatarUrl(data.avatar_url || ''); setIsDeactivated(data.is_active === false); setProfileCountry(data.country||'Bangladesh'); setProfileDivision(data.division||''); setProfileDistrict(data.district||''); setProfileUpazila(data.upazila||''); setProfileUnion(data.union_name||''); setProfileVillage(data.village||'') }
@@ -560,7 +561,9 @@ export default function App() {
       setUsername(finalUsername)
     }
     if (!/^[a-z0-9_.]{3,30}$/.test(finalUsername)) { setBusy(false); setNotice('ইউজারনেম ৩-৩০ অক্ষরের হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও ডট ব্যবহার করুন।'); return }
-    const { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, country: profileCountry.trim() || null, division: profileDivision.trim() || null, district: profileDistrict.trim() || null, upazila: profileUpazila.trim() || null, union_name: profileUnion.trim() || null, village: profileVillage.trim() || null, updated_at: new Date().toISOString() })
+    let { error } = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, country: profileCountry.trim() || null, division: profileDivision.trim() || null, district: profileDistrict.trim() || null, upazila: profileUpazila.trim() || null, union_name: profileUnion.trim() || null, village: profileVillage.trim() || null, updated_at: new Date().toISOString() })
+    let locationSchemaMissing = false
+    if (error && /column|schema cache|could not find/i.test(error.message||'')) { locationSchemaMissing = true; const fallback = await supabase.from('profiles').upsert({ id: session.user.id, display_name: displayName.trim() || null, username: finalUsername, bio: bio.trim() || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() }); error = fallback.error }
     let prefError: any = null
     if (!error) {
       const result = await supabase.from('user_notification_settings').upsert({ user_id: session.user.id, in_app_enabled: inAppNotifications, email_enabled: emailNotifications, updated_at: new Date().toISOString() })
@@ -570,7 +573,7 @@ export default function App() {
     if (error?.code === '23505') setNotice('এই ইউজারনেমটি অন্য অ্যাকাউন্ট ব্যবহার করছে। নতুন একটি ইউজারনেম সাজেস্ট করুন।')
     else if (error) setNotice(error.message)
     else if (prefError) setNotice('প্রোফাইল সংরক্ষিত হয়েছে, তবে নোটিফিকেশন সেটিংস সংরক্ষণ হয়নি: ' + prefError.message)
-    else { localStorage.setItem('justice-ulm-visibility', defaultVisibility); localStorage.setItem('justice-ulm-language', 'en'); localStorage.setItem('justice-ulm-region', preferredRegion); setNotice('আপনার সেটিংস সংরক্ষণ হয়েছে।'); setShowProfileSettings(false) }
+    else { localStorage.setItem('justice-ulm-visibility', defaultVisibility); localStorage.setItem('justice-ulm-language', 'en'); localStorage.setItem('justice-ulm-region', preferredRegion); setNotice(locationSchemaMissing ? 'Profile settings saved. Run the location setup SQL in Supabase to save and search by location.' : 'আপনার সেটিংস সংরক্ষণ হয়েছে।'); setShowProfileSettings(false) }
   }
 
   async function uploadAvatar(file?: File) {
