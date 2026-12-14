@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { X, Users, MessageCircle, UserPlus, UserMinus, UserCheck, Search, Send, Plus, Lock, Paperclip, Pencil, Trash2, FileText, Settings2, Palette, Type, RotateCcw, MapPin, Filter } from 'lucide-react'
+import { X, Users, MessageCircle, UserPlus, UserMinus, UserCheck, Search, Send, Plus, Lock, Paperclip, Pencil, Trash2, FileText, Settings2, Palette, Type, RotateCcw, MapPin, Filter, Bookmark, BookmarkCheck } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Person={id:string;display_name:string|null;username:string|null;avatar_url:string|null;country?:string|null;division?:string|null;district?:string|null;upazila?:string|null;union_name?:string|null;village?:string|null}
@@ -46,9 +46,10 @@ function ProfileAvatar({person,className=''}:{person?:Person|null;className?:str
  return <span className={'profile-avatar '+className} aria-label={label}>{label.trim().charAt(0).toUpperCase()||'U'}{person?.avatar_url&&<img src={person.avatar_url} alt="" onError={e=>{e.currentTarget.style.display='none'}}/>}</span>
 }
 
-export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}:{section:string;userId:string;onClose:()=>void;onNotice:(s:string)=>void;onRequireKyc:()=>Promise<boolean>}){
+export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc,onOpenProfile}:{section:string;userId:string;onClose:()=>void;onNotice:(s:string)=>void;onRequireKyc:()=>Promise<boolean>;onOpenProfile:(id:string)=>void}){
  const [tab,setTab]=useState(section==='Friends'?'friends':section==='Groups'?'groups':'messages')
- const [friendView,setFriendView]=useState<'requests'|'friends'|'suggested'|'discover'>('requests')
+ const [friendView,setFriendView]=useState<'requests'|'friends'|'suggested'|'discover'|'saved'>('requests')
+ const [savedPeople,setSavedPeople]=useState<Person[]>([])
  const [people,setPeople]=useState<Person[]>([]),[requests,setRequests]=useState<Request[]>([]),[friends,setFriends]=useState<Person[]>([]),[myLocation,setMyLocation]=useState<Partial<Person>>({})
  const [groups,setGroups]=useState<Group[]>([]),[joined,setJoined]=useState<string[]>([]),[chats,setChats]=useState<Chat[]>([]),[chatSummaries,setChatSummaries]=useState<Record<string,ChatSummary>>({})
  const [conversation,setConversation]=useState<string|null>(null),[messages,setMessages]=useState<Msg[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]),[reactions,setReactions]=useState<Reaction[]>([]),[replyTo,setReplyTo]=useState<Msg|null>(null)
@@ -58,12 +59,13 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
  const [editingId,setEditingId]=useState<string|null>(null),[editDraft,setEditDraft]=useState(''),[selectedFile,setSelectedFile]=useState<File|null>(null),[signedMedia,setSignedMedia]=useState<Record<string,string>>({}),[onlineUsers,setOnlineUsers]=useState<string[]>([])
  async function refresh(){
   if(!supabase)return;setLoading(true)
-  const [p,r,g,c,j]=await Promise.all([
+  const [p,r,g,c,j,sp]=await Promise.all([
    supabase.from('profiles').select('id,display_name,username,avatar_url').neq('id',userId).order('display_name').limit(500),
    supabase.from('friend_requests').select('id,sender_id,recipient_id,status').or('sender_id.eq.'+userId+',recipient_id.eq.'+userId).order('created_at',{ascending:false}),
    supabase.from('community_groups').select('id,title,description,privacy').order('created_at',{ascending:false}).limit(100),
    supabase.from('conversations').select('id,kind,title,conversation_members(user_id,profiles(id,display_name,username,avatar_url))').order('created_at',{ascending:false}),
-   supabase.from('group_members').select('group_id').eq('user_id',userId)
+   supabase.from('group_members').select('group_id').eq('user_id',userId),
+   supabase.from('saved_profiles').select('saved_profile_id').eq('user_id',userId)
   ])
   const profileResult=p
   if(profileResult.error)onNotice(profileResult.error.message);else setPeople((profileResult.data||[]) as Person[])
@@ -71,6 +73,7 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
   if(g.error)onNotice(g.error.message);else setGroups((g.data||[]) as Group[])
   if(c.error)onNotice(c.error.message);else {const chatRows=(c.data||[]) as Chat[];setChats(chatRows);setConversation(current=>current&&chatRows.some(row=>row.id===current)?current:(chatRows[0]?.id||null));const chatIds=chatRows.map(x=>x.id);if(chatIds.length){const {data:messageRows,error:messageError}=await supabase.from('messages').select('id,conversation_id,sender_id,body,created_at,media_type,file_name').in('conversation_id',chatIds).order('created_at',{ascending:false}).limit(1500);if(messageError)onNotice(messageError.message);else{const summary:Record<string,ChatSummary>={};for(const m of messageRows||[]){const item=summary[m.conversation_id]||{lastMessage:'',lastSenderId:'',lastRecipientId:'',receivedCount:0,totalCount:0};item.totalCount++;if(m.sender_id!==userId)item.receivedCount++;if(!item.lastSenderId){const chat=chatRows.find(row=>row.id===m.conversation_id);const recipient=chat?.conversation_members.find(member=>member.user_id!==m.sender_id)?.user_id;item.lastMessage=m.body||m.file_name||'মিডিয়া মেসেজ';item.lastSenderId=m.sender_id;item.lastRecipientId=chat?.kind==='group'?'গ্রুপ: '+(chat.title||chat.id):(recipient||'অজানা');}summary[m.conversation_id]=item;}setChatSummaries(summary);}}else setChatSummaries({});}
   if(j.error)onNotice(j.error.message);else setJoined((j.data||[]).map((x:any)=>x.group_id))
+  if(sp.error)onNotice(sp.error.message);else { const ids=(sp.data||[]).map((x:any)=>x.saved_profile_id); if(ids.length){const {data:savedRows,error:savedError}=await supabase.from('profiles').select('id,display_name,username,avatar_url,country,division,district,upazila,union_name,village').in('id',ids);if(savedError)onNotice(savedError.message);else setSavedPeople((savedRows||[]) as Person[])}else setSavedPeople([]) }
   setLoading(false)
  }
  useEffect(()=>{try{const saved=localStorage.getItem('justice-message-settings-'+userId);if(saved)setMessagePrefs({...MESSAGE_PREF_DEFAULTS,...JSON.parse(saved)})}catch{}},[userId])
@@ -108,7 +111,8 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
  const relatedIds=new Set(requests.map(x=>x.sender_id===userId?x.recipient_id:x.sender_id))
  const suggestedPeople=people.filter(p=>!relatedIds.has(p.id)).sort((a,b)=>{const score=(p:Person)=>Number(!!p.district&&!!myLocation.district&&p.district.toLowerCase()===myLocation.district.toLowerCase())*8+Number(!!p.upazila&&!!myLocation.upazila&&p.upazila.toLowerCase()===myLocation.upazila.toLowerCase())*6+Number(!!p.union_name&&!!myLocation.union_name&&p.union_name.toLowerCase()===myLocation.union_name.toLowerCase())*5+Number(!!p.village&&!!myLocation.village&&p.village.toLowerCase()===myLocation.village.toLowerCase())*4+Number(!!p.division&&!!myLocation.division&&p.division.toLowerCase()===myLocation.division.toLowerCase())*2;return score(b)-score(a)}).slice(0,12)
  const locationLabel=(p:Person)=>[p.village,p.union_name,p.upazila,p.district,p.division,p.country].filter(Boolean).join(', ')
- const personRow=(p:Person)=>{const r=requests.find(x=>(x.sender_id===userId&&x.recipient_id===p.id)||(x.sender_id===p.id&&x.recipient_id===userId));return <div className="socialhub-row friend-discovery-row" key={p.id}><span className="friend-person-meta"><b>{p.display_name||p.username||'Member'}</b><small>@{p.username||'user'}</small>{locationLabel(p)&&<small className="friend-location"><MapPin size={12}/>{locationLabel(p)}</small>}</span>{r?.status==='accepted'?<><button type="button" onClick={()=>openChat(p)}>Message</button><button type="button" className="muted-btn" onClick={()=>removeFriend(r.id)}><UserMinus size={14}/> Remove</button></>:r?.status==='pending'?r.sender_id===userId?<><small>Request sent</small><button type="button" className="muted-btn" onClick={()=>cancelFriendRequest(r.id)}>Cancel</button></>:<><button type="button" onClick={()=>answer(r.id,'accepted')}>Accept</button><button type="button" className="muted-btn" onClick={()=>answer(r.id,'declined')}>Decline</button></>:<button type="button" onClick={()=>requestFriend(p.id)}><UserPlus size={14}/> Add friend</button>}</div>}
+ const toggleSavedProfile=async(p:Person)=>{const exists=savedPeople.some(x=>x.id===p.id);const result=exists?await supabase.from('saved_profiles').delete().eq('user_id',userId).eq('saved_profile_id',p.id):await supabase.from('saved_profiles').insert({user_id:userId,saved_profile_id:p.id});if(result.error)onNotice(result.error.message);else{onNotice(exists?'Profile removed from Saved Profiles.':'Profile saved.');await refresh()}}
+ const personRow=(p:Person)=>{const r=requests.find(x=>(x.sender_id===userId&&x.recipient_id===p.id)||(x.sender_id===p.id&&x.recipient_id===userId));const saved=savedPeople.some(x=>x.id===p.id);return <div className="socialhub-row friend-discovery-row" key={p.id}><span className="friend-person-meta"><button type="button" className="profile-name-link" onClick={()=>onOpenProfile(p.id)}>{p.display_name||p.username||'Member'}</button><small>@{p.username||'user'}</small>{locationLabel(p)&&<small className="friend-location"><MapPin size={12}/>{locationLabel(p)}</small>}</span><button type="button" className="muted-btn save-profile-mini" onClick={()=>void toggleSavedProfile(p)}>{saved?<BookmarkCheck size={14}/>:<Bookmark size={14}/>} {saved?'Saved':'Save'}</button>{r?.status==='accepted'?<><button type="button" onClick={()=>openChat(p)}>Message</button><button type="button" className="muted-btn" onClick={()=>removeFriend(r.id)}><UserMinus size={14}/> Remove</button></>:r?.status==='pending'?r.sender_id===userId?<><small>Request sent</small><button type="button" className="muted-btn" onClick={()=>cancelFriendRequest(r.id)}>Cancel</button></>:<><button type="button" onClick={()=>answer(r.id,'accepted')}>Accept</button><button type="button" className="muted-btn" onClick={()=>answer(r.id,'declined')}>Decline</button></>:<button type="button" onClick={()=>requestFriend(p.id)}><UserPlus size={14}/> Add friend</button>}</div>}
  return <div className="socialhub-backdrop"><section className="socialhub" role="dialog" aria-modal="true"><header className="socialhub-head"><div><small>JUSTICE ULM SOCIAL</small><h2>{tab==='friends'?'Friends':tab==='groups'?'Groups':'Messages'}</h2></div><button onClick={onClose}><X/></button></header>
  <nav className="socialhub-tabs"><button className={tab==='friends'?'active':''} onClick={()=>setTab('friends')}><Users size={16}/> Friends</button><button className={tab==='messages'?'active':''} onClick={()=>setTab('messages')}><MessageCircle size={16}/> Messages</button><button className={tab==='groups'?'active':''} onClick={()=>setTab('groups')}><Users size={16}/> Groups</button></nav>
  {loading&&<p className="socialhub-loading">তথ্য লোড হচ্ছে…</p>}
@@ -118,6 +122,7 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
   <button type="button" className={friendView==='friends'?'active':''} onClick={()=>setFriendView('friends')}><Users size={16}/> My friends <span>{friends.length}</span></button>
   <button type="button" className={friendView==='suggested'?'active':''} onClick={()=>setFriendView('suggested')}><UserPlus size={16}/> Suggestions</button>
   <button type="button" className={friendView==='discover'?'active':''} onClick={()=>setFriendView('discover')}><MapPin size={16}/> Find people</button>
+  <button type="button" className={friendView==='saved'?'active':''} onClick={()=>setFriendView('saved')}><Bookmark size={16}/> Saved <span>{savedPeople.length}</span></button>
  </nav>
  {friendView==='requests'&&<section className="friend-view-panel">
   <div className="friends-section-heading"><div><h3>Friend requests</h3><p>Accept or decline invitations sent to you.</p></div><span className="friends-count">{requests.filter(x=>x.status==='pending'&&x.recipient_id===userId).length} incoming</span></div>
@@ -135,6 +140,7 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc}
   {suggestedPeople.map(personRow)}
   {suggestedPeople.length===0&&<p className="socialhub-empty">No suggestions are available yet.</p>}
  </section>}
+ {friendView==='saved'&&<section className="friend-view-panel"><div className="friends-section-heading"><div><h3>Saved profiles</h3><p>Profiles you have bookmarked from anywhere in Justice ULM.</p></div><span className="friends-count">{savedPeople.length} saved</span></div>{savedPeople.map(p=><div className="socialhub-row friend-discovery-row" key={p.id}><span className="friend-person-meta"><button type="button" className="profile-name-link" onClick={()=>onOpenProfile(p.id)}>{p.display_name||p.username||'Member'}</button><small>@{p.username||'user'}</small>{locationLabel(p)&&<small className="friend-location"><MapPin size={12}/>{locationLabel(p)}</small>}</span><button type="button" className="muted-btn" onClick={()=>void toggleSavedProfile(p)}><BookmarkCheck size={14}/> Unsave</button><button type="button" onClick={()=>onOpenProfile(p.id)}>View profile</button></div>)}{savedPeople.length===0&&<p className="socialhub-empty">You have not saved any profiles yet.</p>}</section>}
  {friendView==='discover'&&<section className="friend-view-panel">
   <div className="friends-section-heading"><div><h3>Find people by location</h3><p>Search members by country, division, district, upazila, union or village.</p></div><span className="settings-card-icon"><MapPin size={18}/></span></div>
   <label className="socialhub-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name, username or location"/></label>
