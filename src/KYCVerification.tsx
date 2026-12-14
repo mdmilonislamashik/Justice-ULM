@@ -141,7 +141,7 @@ export default function KYCVerification({userId,onVerified,onLogout}:{userId:str
     <p className="kyc-pending-count">অপেক্ষমাণ ফেস যাচাই: {rows.filter(row=>row.status==="pending_review").length}</p>
     {rows.filter(row=>row.status==="pending_review").length===0?<p>এখন কোনো অপেক্ষমাণ আবেদন নেই।</p>:rows.filter(row=>row.status==="pending_review").map(row=><article className="kyc-review-row" key={row.id}>
       <div className="kyc-review-head"><b>{row.user_id}</b><span className={'kyc-status '+row.status}>{row.status==='pending_review'?'পর্যালোচনাধীন':row.status==='approved'?'অনুমোদিত':'বাতিল'}</span></div>
-      <small>জমা: {new Date(row.submitted_at).toLocaleString('bn-BD')}</small>
+      <small>জমা: {new Date(row.submitted_at).toLocaleString('en-US')}</small>
       {row.selfie_path&&<div className="kyc-images"><a href={urls[row.selfie_path]} target="_blank" rel="noreferrer"><img src={urls[row.selfie_path]} alt="ফেস ভেরিফিকেশন ছবি"/><span><Eye size={14}/>ফেস ভেরিফিকেশন ছবি</span></a></div>}
       {row.review_note&&<p className="kyc-review-note">আগের নোট: {row.review_note}</p>}
       {row.status==='pending_review'&&<><textarea value={reviewNotes[row.id]||''} onChange={e=>setReviewNotes(v=>({...v,[row.id]:e.target.value}))} placeholder="ঐচ্ছিক পর্যালোচনা নোট / বাতিলের কারণ"/><div className="kyc-review-actions"><button disabled={busyId===row.id} onClick={()=>review(row,'rejected')} className="kyc-reject"><XCircle size={16}/> বাতিল</button><button disabled={busyId===row.id} onClick={()=>review(row,'approved')} className="kyc-approve"><CheckCircle2 size={16}/> অনুমোদন</button></div></>}
