@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 const LANGUAGES = [
-  { code: "bn", label: "বাংলা" },
   { code: "en", label: "English" },
 ] as const;
 
@@ -14,9 +13,9 @@ function isSupportedLanguage(value: string | null): value is LanguageCode {
 }
 
 function readLanguage(): LanguageCode {
-  if (typeof window === "undefined") return "bn";
+  if (typeof window === "undefined") return "en";
   const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-  return isSupportedLanguage(saved) ? saved : "bn";
+  return "en";
 }
 
 export default function LanguageSelector() {
@@ -38,7 +37,7 @@ export default function LanguageSelector() {
   return (
     <div className="settings-language-control">
       <span aria-hidden="true">🌐</span>
-      <label htmlFor="justice-site-language">ওয়েবসাইটের ভাষা / Website language</label>
+      <label htmlFor="justice-site-language">Website language</label>
       <select
         id="justice-site-language"
         value={language}
