@@ -67,6 +67,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
     document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
+      intersecting = false
       clearTimer()
       observer.disconnect()
       document.removeEventListener('visibilitychange', onVisibilityChange)
