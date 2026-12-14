@@ -812,6 +812,22 @@ export default function App() {
     if (selectedAttachment) { await uploadMedia(selectedAttachment); return }
     if (!(await ensureActiveAccountForPosting())) return
     setBusy(true)
+    if (codeProject?.code.trim()) {
+      try {
+        const { data: safety, error: safetyError } = await supabase.functions.invoke('code-safety-check', {
+          body: { code: codeProject.code, language: codeProject.language, title: codeProject.title, caption: content.trim() },
+        })
+        if (safetyError || !safety?.allowed) {
+          setBusy(false)
+          setNotice(safety?.message || 'নিরাপত্তা যাচাই করা যায়নি। তাই পোস্টটি প্রকাশ করা হয়নি।')
+          return
+        }
+      } catch {
+        setBusy(false)
+        setNotice('নিরাপত্তা যাচাই সার্ভার এখন অনুপলব্ধ। যাচাই ছাড়া কোড পোস্ট করা যাবে না।')
+        return
+      }
+    }
     const postContent = codeProject?.code.trim() ? encodeCodePost(codeProject, content.trim()) : content.trim()
     const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: postContent, visibility: defaultVisibility, declared_source: declaredSource })
     setBusy(false)
