@@ -11,7 +11,6 @@ import AdApprovalDashboard from './AdApprovalDashboard'
 import KYCVerification from './KYCVerification'
 import Memories from './Memories'
 import AdminControlPanel from './AdminControlPanel'
-import LanguageSelector from './LanguageSelector'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -258,7 +257,7 @@ export default function App() {
       setViewedProfile(null)
     } finally { setProfileLoading(false) }
   }
-  const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'ভাষা', detail: '১০টি ওয়েবসাইট ভাষা নির্বাচন' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
+  const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
   async function runGlobalSearch(value = globalSearchQuery) {
     const tokens = [...new Set(value.toLocaleLowerCase().trim().split(/\s+/).map(x=>x.replace(/[^\p{L}\p{N}_-]/gu,'')).filter(x=>x.length>=2))].slice(0,8)
     if (!tokens.length) { setGlobalSearchResults([]); setGlobalSearchError('কমপক্ষে ২টি অক্ষর লিখুন।'); return }
