@@ -807,6 +807,7 @@ export default function App() {
   async function createPost(e: FormEvent) {
     e.preventDefault()
     if (!supabase || !session || (!content.trim() && !selectedAttachment && !codeProject?.code.trim())) return
+    if (selectedAttachment && codeProject?.code.trim()) { setNotice('একটি পোস্টে কোড প্রজেক্ট অথবা ফাইল অ্যাটাচমেন্ট দিন; দুটো একসঙ্গে এখনো সমর্থিত নয়।'); return }
     if (!(await ensureProfileLocationForPosting())) return
     if (selectedAttachment) { await uploadMedia(selectedAttachment); return }
     if (!(await ensureActiveAccountForPosting())) return
@@ -902,6 +903,13 @@ export default function App() {
   }
 
   async function editPost(post: Post) {
+    const codeProject = decodeCodePost(post.content)
+    if (codeProject) {
+      const nextCode = window.prompt('কোড সম্পাদনা করুন:', codeProject.code)
+      if (nextCode === null || nextCode === codeProject.code) return
+      await updatePostFields(post, { content: encodeCodePost({ ...codeProject, code: nextCode }, codeProject.caption || '') }, 'কোড প্রজেক্ট আপডেট হয়েছে।')
+      return
+    }
     const next = window.prompt('পোস্টের লেখা সম্পাদনা করুন:', post.content)
     if (next === null || next.trim() === post.content) return
     if (!next.trim()) { setNotice('পোস্টের লেখা খালি রাখা যাবে না।'); return }
