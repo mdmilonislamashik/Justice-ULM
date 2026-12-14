@@ -2735,3 +2735,29 @@ button, summary, [role="button"], .post-options, .post-options-menu,
   flex-direction: column;
   align-items: flex-start;
 }
+
+/* Site-wide mobile selection and long-press suppression.
+   Editable fields remain selectable so typing and paste continue to work. */
+html, body, #root, #root * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html input, html textarea, html select,
+html [contenteditable="true"], html [contenteditable=""],
+html [role="textbox"], html .ProseMirror {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default;
+}
+html img, html video, html svg, html canvas {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+/* Remove the legacy top-right audience badge. The canonical audience
+   label remains directly below the post date. */
+.public-tag {
+  display: none !important;
+}
