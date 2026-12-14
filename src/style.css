@@ -2359,3 +2359,81 @@ html[data-theme="dark"] .friends-count{background:#293d57;color:#dceaff}
  .friends-section-heading{align-items:flex-start;padding:11px}
 }
 @media(max-width:380px){.friend-location-filters{grid-template-columns:1fr}.friends-results-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Justice ULM 3D operational interface refresh */
+:root{
+ --j-primary:#155e75;--j-secondary:#2563eb;--j-accent:#d6a64b;
+ --j-elevated:0 16px 34px rgba(15,35,65,.12),0 3px 8px rgba(15,35,65,.07);
+ --j-raised:7px 8px 16px rgba(15,35,65,.13),-4px -4px 12px rgba(255,255,255,.92);
+}
+.app-shell{background:radial-gradient(ellipse at 12% 0%,rgba(37,99,235,.08),transparent 32%),radial-gradient(ellipse at 95% 18%,rgba(13,148,136,.07),transparent 30%),var(--page,#f3f5f9)}
+.topbar{box-shadow:0 10px 28px rgba(7,20,42,.22);border-bottom:1px solid rgba(255,255,255,.1)}
+.brand-mark,.nav-icon,.settings-card-icon,.profile-settings-status,.avatar-preview{
+ box-shadow:var(--j-raised);
+}
+.primary-navigation a{display:flex;align-items:center;gap:11px;min-height:47px;border:1px solid transparent;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.primary-navigation a:hover{transform:translateY(-2px);background:linear-gradient(145deg,#fff,#e8eef7);box-shadow:var(--j-raised)}
+.primary-navigation a.active{background:linear-gradient(135deg,#eaf3ff,#dceafe);border-color:rgba(37,99,235,.16);box-shadow:inset 1px 1px 3px rgba(255,255,255,.9),0 7px 14px rgba(37,99,235,.12)}
+.nav-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#fff,#e6edf7);color:#24517c;flex:0 0 34px}
+.welcome,.side-card,.safety,.auth-card,.composer,.post,.guidelines,.profile-settings-card,.feature-route-card{
+ box-shadow:var(--j-elevated);border-color:rgba(148,163,184,.2)
+}
+.hero{position:relative;background:linear-gradient(125deg,#10243d 0%,#164e63 54%,#1d4ed8 100%);box-shadow:0 18px 34px rgba(12,35,65,.24);border:1px solid rgba(255,255,255,.14)}
+.hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.09) 55%,transparent 75%);opacity:.8}
+.hero-icon{filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
+button,.primary,.outline-btn,.text-btn,.icon-btn{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+button:active,.primary:active{transform:translateY(1px)}
+.primary,.publish-3d{background:linear-gradient(135deg,#164e63,#2563eb);box-shadow:0 7px 0 #123a5a,0 12px 22px rgba(37,99,235,.22);border-radius:12px}
+.primary:hover,.publish-3d:hover{filter:brightness(1.07);transform:translateY(-2px);box-shadow:0 9px 0 #123a5a,0 16px 26px rgba(37,99,235,.25)}
+.post,.composer{border-radius:20px}
+.post:hover{box-shadow:0 18px 36px rgba(15,35,65,.14);transform:translateY(-1px)}
+.profile-page-heading,.profile-settings-intro{background:linear-gradient(125deg,#10243d,#155e75 65%,#2563eb);color:#fff;border-radius:22px;box-shadow:0 18px 35px rgba(15,35,65,.2)}
+.profile-settings-intro p,.profile-settings-intro h3,.profile-settings-intro .profile-settings-kicker{color:#e7f2ff}
+.profile-settings-status{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff}
+.profile-settings-nav{padding:9px;border-radius:16px;background:linear-gradient(145deg,#fff,#e9eff8);box-shadow:var(--j-raised)}
+.profile-settings-nav button{display:flex;align-items:center;gap:8px;min-height:40px;padding:9px 14px;border:1px solid transparent;border-radius:12px}
+.profile-settings-nav button span{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:linear-gradient(145deg,#fff,#dce7f5);color:#24517c;box-shadow:2px 3px 6px rgba(15,35,65,.12)}
+.profile-settings-nav button.active{background:linear-gradient(135deg,#e5f1ff,#dbeafe);border-color:rgba(37,99,235,.2);color:#174b77;box-shadow:inset 2px 2px 5px rgba(37,99,235,.08),0 5px 12px rgba(37,99,235,.12)}
+.profile-settings-card{border-radius:19px;background:linear-gradient(145deg,#fff,#f7faff);animation:panel-enter .22s ease both}
+.profile-card-heading{align-items:center}
+.profile-card-heading .settings-card-icon{background:linear-gradient(145deg,#fff,#dce9f8);box-shadow:5px 6px 12px rgba(15,35,65,.13),-3px -3px 8px #fff}
+.avatar-preview{overflow:hidden;border:3px solid #fff;box-shadow:0 9px 20px rgba(15,35,65,.18)}
+.avatar-upload{position:relative;overflow:hidden;box-shadow:4px 5px 10px rgba(15,35,65,.12);background:linear-gradient(135deg,#eaf3ff,#dceafe)!important;color:#164e63!important}
+.avatar-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.avatar-upload[aria-disabled=true]{opacity:.65;pointer-events:none}
+.profile-settings-form{gap:14px}
+.profile-settings-global-actions{position:sticky;bottom:10px;z-index:3;padding:12px;border:1px solid rgba(148,163,184,.25);border-radius:16px;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);box-shadow:0 12px 28px rgba(15,35,65,.16)}
+.socialhub-backdrop{background:rgba(7,19,38,.68);backdrop-filter:blur(10px)}
+.socialhub{border:1px solid rgba(255,255,255,.7);border-radius:25px;box-shadow:0 30px 90px rgba(2,12,30,.4);background:linear-gradient(145deg,#fff,#f4f8ff)}
+.socialhub-head{background:linear-gradient(120deg,#10243d,#155e75);color:#fff;border:0}
+.socialhub-head small,.socialhub-head h2{color:#fff}
+.socialhub-head>button{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22)}
+.socialhub-tabs{background:#f8fbff}
+.socialhub-tabs button{border-radius:12px}
+.socialhub-tabs button.active{background:linear-gradient(135deg,#e4f1ff,#dceafe);border-color:#c9ddf6;box-shadow:inset 1px 1px 3px #fff,0 5px 12px rgba(37,99,235,.12)}
+.socialhub-row{border-radius:15px;box-shadow:0 5px 12px rgba(15,35,65,.05);transition:transform .18s ease,box-shadow .18s ease}
+.socialhub-row:hover{transform:translateY(-1px);box-shadow:0 10px 18px rgba(15,35,65,.1)}
+.socialhub-row button,.create-group-form button,.group-post-form button{border-radius:11px;background:linear-gradient(135deg,#155e75,#2563eb);box-shadow:0 4px 0 #164e63,0 8px 14px rgba(37,99,235,.15)}
+.socialhub-row button.muted-btn{background:linear-gradient(145deg,#fff,#e7edf6);color:#40536c;box-shadow:3px 4px 8px rgba(15,35,65,.1)}
+.friend-subnav{display:flex;gap:8px;flex-wrap:wrap;padding:10px;margin:0 0 16px;border:1px solid #e3eaf4;border-radius:16px;background:linear-gradient(145deg,#fff,#edf3fb);box-shadow:var(--j-raised)}
+.friend-subnav button{display:flex;align-items:center;gap:8px;min-height:42px;padding:9px 13px;border:1px solid transparent;border-radius:12px;background:transparent;color:#52647c;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.friend-subnav button span{min-width:22px;height:22px;padding:0 5px;display:grid;place-items:center;border-radius:8px;background:#e5edf8;color:#24517c;font-size:11px}
+.friend-subnav button.active{background:linear-gradient(135deg,#e5f1ff,#dbeafe);border-color:#c9ddf6;color:#174b77;box-shadow:0 5px 12px rgba(37,99,235,.12)}
+.friend-view-panel{min-height:260px;padding:4px 2px;animation:panel-enter .2s ease both}
+.feature-route-page{background:radial-gradient(ellipse at 50% 0%,rgba(37,99,235,.12),transparent 52%),var(--page,#f5f7fb)}
+.feature-route-card{border-radius:25px!important;background:linear-gradient(145deg,#fff,#f0f6ff)!important;box-shadow:0 22px 55px rgba(15,35,65,.16)!important}
+.app-shell.route-only-mode>.modal-backdrop:not(.global-loading),.app-shell.route-only-mode>.profile-page-backdrop{display:none!important}
+.global-loading{background:rgba(7,19,38,.38);backdrop-filter:blur(7px)}
+.loading-card{border-radius:22px;box-shadow:0 22px 55px rgba(7,18,36,.3);border:1px solid rgba(255,255,255,.7)}
+@keyframes panel-enter{from{opacity:0;transform:translateY(8px) scale(.992)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:680px){
+ .profile-settings-nav{top:64px;gap:5px}
+ .profile-settings-nav button{padding:8px 10px;font-size:11px}
+ .friend-subnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .friend-subnav button{justify-content:flex-start;padding:9px}
+ .socialhub{height:100dvh;max-height:100dvh;width:100%;border-radius:0}
+ .socialhub-backdrop{padding:0}
+ .socialhub-content{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.profile-settings-card,.friend-view-panel{animation:none}}
