@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ShieldCheck, FileText, Search, LockKeyhole, CheckCircle2, AlertTriangle } from 'lucide-react'
 import './JusticeCaseCenter.css'
 
@@ -30,6 +30,31 @@ export default function JusticeCaseCenter({ supabase }: Props) {
   const [caseResult,setCaseResult] = useState<any>(null)
   const [evidenceFiles,setEvidenceFiles] = useState<File[]>([])
   const [uploadNotice,setUploadNotice] = useState('')
+  const [isAdmin,setIsAdmin] = useState(false)
+  const [adminCases,setAdminCases] = useState<any[]>([])
+  const [adminNotice,setAdminNotice] = useState('')
+  const [adminDrafts,setAdminDrafts] = useState<Record<string,{status:string;notes:string;summary:string}>>({})
+  const [adminEvidenceUrls,setAdminEvidenceUrls] = useState<Record<string,string>>({})
+
+  async function loadAdminCases() {
+    const {data,error}=await supabase.functions.invoke('justice-case-intake',{body:{action:'admin-list'}})
+    if(error||!data?.ok){setIsAdmin(false);return}
+    setIsAdmin(true);setAdminCases(data.cases||[])
+    setAdminDrafts(Object.fromEntries((data.cases||[]).map((item:any)=>[item.id,{status:item.status,notes:item.admin_notes||'',summary:item.public_summary||''}])))
+  }
+  useEffect(()=>{loadAdminCases()},[])
+  async function saveAdminCase(id:string){
+    const draft=adminDrafts[id];if(!draft)return
+    setAdminNotice('আপডেট হচ্ছে…')
+    const {data,error}=await supabase.functions.invoke('justice-case-intake',{body:{action:'admin-update',case_id:id,status:draft.status,admin_notes:draft.notes,public_summary:draft.summary}})
+    if(error||!data?.ok){setAdminNotice(data?.message||'কেস আপডেট হয়নি।');return}
+    setAdminNotice(data.message);await loadAdminCases()
+  }
+  async function revealAdminEvidence(caseId:string,path:string){
+    const {data,error}=await supabase.functions.invoke('justice-case-intake',{body:{action:'admin-evidence',case_id:caseId,path}})
+    if(error||!data?.ok){setAdminNotice(data?.message||'ফাইল খোলা যায়নি।');return}
+    setAdminEvidenceUrls(current=>({...current,[path]:data.url}))
+  }
 
   async function submit(e:FormEvent) {
     e.preventDefault()
@@ -70,6 +95,7 @@ export default function JusticeCaseCenter({ supabase }: Props) {
 
   return <section className="justice-case-center" id="justice-case-center">
     <div className="jcc-heading"><span className="jcc-kicker">JUSTICE ULM · CITIZEN HELP DESK</span><h3><ShieldCheck size={22}/> নাগরিক অভিযোগ ও ন্যায়বিচার সহায়তা কেন্দ্র</h3><p>নিরাপদে অভিযোগ জমা দিন, গোপন কেস নম্বর দিয়ে অগ্রগতি দেখুন।</p></div>
+    {isAdmin && <section className="jcc-admin"><div className="jcc-admin-head"><b>অ্যাডমিন অভিযোগ ব্যবস্থাপনা</b><button type="button" onClick={loadAdminCases}>রিফ্রেশ</button></div><p>শুধু অনুমোদিত Justice ULM অ্যাডমিন এই তালিকা দেখতে ও কেস আপডেট করতে পারবেন। ব্যক্তিগত অভিযোগের তথ্য পাবলিক নয়।</p>{adminCases.length===0?<small>এখনো কোনো অভিযোগ নেই।</small>:adminCases.map((item:any)=><article className="jcc-admin-case" key={item.id}><div className="jcc-admin-case-top"><b>{item.case_number}</b><small>{new Date(item.created_at).toLocaleString('bn-BD')}</small></div><h4>{item.title}</h4><p>{item.description}</p><small>{item.category} · {item.district||'জেলা উল্লেখ নেই'} · {item.upazila||'থানা উল্লেখ নেই'} · {item.is_anonymous?'অজ্ঞাতনামা':'অ্যাকাউন্ট-সংযুক্ত'} · জরুরিতা: {item.urgency}</small>{item.alleged_entity&&<p>সংশ্লিষ্ট ব্যক্তি/প্রতিষ্ঠান: {item.alleged_entity}</p>}<label>কেসের অবস্থা<select value={adminDrafts[item.id]?.status||item.status} onChange={e=>setAdminDrafts(current=>({...current,[item.id]:{...(current[item.id]||{notes:'',summary:''}),status:e.target.value}}))}><option value="submitted">জমা হয়েছে</option><option value="under_review">পর্যালোচনাধীন</option><option value="need_information">অতিরিক্ত তথ্য প্রয়োজন</option><option value="referred">রেফার করার জন্য চিহ্নিত</option><option value="resolved">নিষ্পত্তি হয়েছে</option><option value="closed">বন্ধ</option><option value="rejected">গ্রহণ করা হয়নি</option></select></label><label>অভ্যন্তরীণ নোট<textarea rows={2} value={adminDrafts[item.id]?.notes||''} onChange={e=>setAdminDrafts(current=>({...current,[item.id]:{...(current[item.id]||{status:item.status,summary:''}),notes:e.target.value}}))}/></label><label>অভিযোগকারীকে দেখানো সারাংশ<textarea rows={2} value={adminDrafts[item.id]?.summary||''} onChange={e=>setAdminDrafts(current=>({...current,[item.id]:{...(current[item.id]||{status:item.status,notes:''}),summary:e.target.value}}))}/></label>{(item.evidence_paths||[]).map((path:string)=><div className="jcc-admin-evidence" key={path}>{adminEvidenceUrls[path]?<a href={adminEvidenceUrls[path]} target="_blank" rel="noreferrer">প্রমাণ ফাইল খুলুন (২ মিনিটের নিরাপদ লিংক)</a>:<button type="button" onClick={()=>revealAdminEvidence(item.id,path)}>প্রমাণ ফাইলের নিরাপদ লিংক তৈরি করুন</button>}</div>)}<button className="jcc-submit" type="button" onClick={()=>saveAdminCase(item.id)}>কেস আপডেট সংরক্ষণ করুন</button></article>)}</section>}{adminNotice&&<p className="jcc-notice" role="status">{adminNotice}</p>}
     <div className="jcc-tabs"><button type="button" className={tab==='submit'?'active':''} onClick={()=>{setTab('submit');setNotice('')}}><FileText size={16}/> অভিযোগ জমা দিন</button><button type="button" className={tab==='track'?'active':''} onClick={()=>{setTab('track');setNotice('')}}><Search size={16}/> অভিযোগের অবস্থা</button></div>
     {tab==='submit' ? <form className="jcc-form" onSubmit={submit}>
       <label className="jcc-anonymous"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/><span><b><LockKeyhole size={16}/> পরিচয় গোপন রাখুন (Anonymous)</b><small>এটি চালু থাকলে আপনার Justice ULM অ্যাকাউন্টের পরিচয় অভিযোগের সঙ্গে যুক্ত হবে না।</small></span></label>
