@@ -2482,3 +2482,9 @@ html[data-theme="dark"] .profile-document-row,html[data-theme="dark"] .profile-d
 .profile-friend-chip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 html[data-theme="dark"] .profile-view-friends{background:#202f44;border-color:#3a4b63}
 html[data-theme="dark"] .profile-friend-chip{background:#152235;border-color:#40516a;color:#e7edf6}
+
+
+/* Keep account settings lower on mobile and desktop, with a safe scroll area. */
+.profile-page-backdrop{align-items:start!important;padding:clamp(44px,7vh,76px) 18px 22px!important;}
+.profile-settings-page{max-height:calc(100dvh - clamp(66px,9vh,98px))!important;}
+@media(max-width:650px){.profile-page-backdrop{padding:calc(env(safe-area-inset-top, 0px) + 46px) 0 0!important;}.profile-settings-page{height:calc(100dvh - env(safe-area-inset-top, 0px) - 46px)!important;max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 46px)!important;border-radius:18px 18px 0 0!important;}}
