@@ -207,7 +207,7 @@ export default function App() {
       for (const element of elements) {
         for (const attr of ['placeholder', 'aria-label', 'aria-description', 'title', 'alt']) {
           const value = element.getAttribute(attr)
-          if (value) { const translated = translate(value, preferredLanguage); if (translated !== value) element.setAttribute(attr, translated) }
+          if (value && (attr !== 'alt' || /(প্রোফাইল ছবি|ফেস ভেরিফিকেশন ছবি|পুরোনো পোস্টের ছবি)/.test(value))) { const translated = translate(value, preferredLanguage); if (translated !== value) element.setAttribute(attr, translated) }
         }
       }
     }
@@ -215,7 +215,7 @@ export default function App() {
     const observer = new MutationObserver(records => {
       for (const record of records) {
         if (record.type === 'childList') record.addedNodes.forEach(node => translateTree(node))
-        else if (record.type === 'attributes' && record.target instanceof Element) { const attr = record.attributeName; const value = attr ? record.target.getAttribute(attr) : null; if (attr && value) { const translated = translate(value, preferredLanguage); if (translated !== value) record.target.setAttribute(attr, translated) } }
+        else if (record.type === 'attributes' && record.target instanceof Element) { const attr = record.attributeName; const value = attr ? record.target.getAttribute(attr) : null; if (attr && value && (attr !== 'alt' || /(প্রোফাইল ছবি|ফেস ভেরিফিকেশন ছবি|পুরোনো পোস্টের ছবি)/.test(value))) { const translated = translate(value, preferredLanguage); if (translated !== value) record.target.setAttribute(attr, translated) } }
         else if (record.type === 'characterData' && record.target.parentElement?.closest(excluded) === null) {
           const node = record.target as Text
           const value = (node.nodeValue || '').trim()
