@@ -876,7 +876,7 @@ export default function App() {
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
       <section className="feed" id="feed">
-        <div className="hero"><div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1><p>মতামত, অভিজ্ঞতা, ছবি ও তথ্য দায়িত্বশীলভাবে শেয়ার করুন।</p>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
+        <div className="hero"><div><button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={() => { setRouteLoading(true); window.location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); window.setTimeout(() => setRouteLoading(false), 650); }}>JUSTICE ULM SOCIAL NETWORK</button><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1><p>মতামত, অভিজ্ঞতা, ছবি ও তথ্য দায়িত্বশীলভাবে শেয়ার করুন।</p>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
         {!isSupabaseConfigured && <div className="notice warning">Supabase সংযোগের তথ্য সেট করা হয়নি। `.env.example` কপি করে `.env.local` তৈরি করুন এবং আপনার Publishable Key বসান।</div>}
         {notice && <div className="notice">{notice}</div>}
 
