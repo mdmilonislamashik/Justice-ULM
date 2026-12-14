@@ -216,7 +216,7 @@
 
 
 /* Keep the profile settings shortcut visible in the mobile header */
-.top-actions .icon-btn[aria-label="প্রোফাইল সেটিংস"]{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:8px;border-color:#65748a;background:#26364d;color:#fff}
+.top-actions .icon-btn[aria-label="Profile settings"]{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:8px;border-color:#65748a;background:#26364d;color:#fff}
 
 
 /* Keep both header settings shortcuts visible on small screens */
@@ -1483,7 +1483,7 @@ body{top:0!important}
     visibility: visible !important;
     opacity: 1 !important;
   }
-  .primary-navigation a[aria-label="মেসেজ"] .nav-icon {
+  .primary-navigation a[aria-label="Messages"] .nav-icon {
     display: grid !important;
     visibility: visible !important;
     opacity: 1 !important;
@@ -1492,7 +1492,7 @@ body{top:0!important}
     height: 22px !important;
     color: #315987 !important;
   }
-  .primary-navigation a[aria-label="মেসেজ"] .nav-icon svg {
+  .primary-navigation a[aria-label="Messages"] .nav-icon svg {
     display: block !important;
     width: 20px !important;
     height: 20px !important;
