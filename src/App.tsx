@@ -202,7 +202,7 @@ export default function App() {
     document.documentElement.lang = preferredLanguage
     document.documentElement.dir = 'ltr'
     localStorage.setItem('justice-ulm-site-language', preferredLanguage)
-    const excluded = 'input,textarea,.auth-card,.auth-brand-panel,.settings-auth-card,.post-content,.comment-body,.user-generated,.profile-name,.chat-messages p,.chat-reply-preview,.chat-reply-bar,.group-post p,[contenteditable="true"],script,style'
+    const excluded = 'input,textarea,.auth-gate,.auth-gate-card,.auth-card,.auth-brand-panel,.settings-auth-card,.settings-modal,.post-content,.comment-body,.user-generated,.profile-name,.chat-messages p,.chat-reply-preview,.chat-reply-bar,.group-post p,[contenteditable="true"],script,style'
     const translateTree = (root: Node) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
@@ -237,7 +237,7 @@ export default function App() {
       for (const record of records) {
         if (record.type === 'childList') record.addedNodes.forEach(node => translateTree(node))
         else if (record.type === 'attributes' && record.target instanceof Element) { const attr = record.attributeName; const value = attr ? record.target.getAttribute(attr) : null; if (attr && value && !record.target.closest(excluded) && (attr !== 'alt' || /(প্রোফাইল ছবি|ফেস ভেরিফিকেশন ছবি|পুরোনো পোস্টের ছবি)/.test(value))) { const translated = translate(value, preferredLanguage); if (translated !== value) record.target.setAttribute(attr, translated) } }
-        else if (record.type === 'characterData' && record.target.parentElement?.closest(excluded) === null) {
+        else if (record.type === 'characterData' && record.target.parentElement && !record.target.parentElement.closest(excluded)) {
           const node = record.target as Text
           const value = (node.nodeValue || '').trim()
           if (value) { const translated = translate(value, preferredLanguage); if (translated !== value) node.nodeValue = translated }
