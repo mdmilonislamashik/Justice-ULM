@@ -12,6 +12,7 @@ import KYCVerification from './KYCVerification'
 import Memories from './Memories'
 import AdminControlPanel from './AdminControlPanel'
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
+import JusticeCaseCenter from './JusticeCaseCenter'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
 const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Newspaper,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,LockKeyhole,Newspaper,Settings,UserRound,LogIn]
@@ -1105,6 +1106,7 @@ export default function App() {
         {session && !isDeactivated && posts.length===0 && <div className="empty">{postCollection==='archive'?'Archive-এ কোনো পোস্ট নেই।':postCollection==='trash'?'Trash খালি।':'এখনো কোনো পোস্ট নেই। প্রথম পোস্টটি আপনিই করুন।'}</div>}
         <section className={`law-library ${lawLibraryOpen ? "is-open" : "is-hidden"}`} id="law-library">
           <div className="law-heading"><div><span className="eyebrow-dark">JUSTICE ULM LEGAL LIBRARY</span><h2><Scale size={22}/> Justice ULM Legal Library</h2><p>Browse Bangladesh laws, chapters and sections.</p></div><div className="law-heading-actions"><span className="law-count">Legal index</span><button type="button" className="law-back-button" onClick={() => { setLawLibraryOpen(false); window.history.replaceState(null, '', window.location.pathname + window.location.search); }}>← Back to News Feed</button></div></div>
+          <JusticeCaseCenter supabase={supabase}/>
           <input className="law-search" type="search" placeholder="আইনের নাম লিখে খুঁজুন…" value={lawSearch} onChange={e=>setLawSearch(e.target.value)} aria-label="আইনের নাম খুঁজুন"/>
           <div className="law-list">
             {[
