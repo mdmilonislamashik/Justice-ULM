@@ -9,38 +9,63 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
     if (!supabase || !viewerId || viewerId === ownerId || !targetRef.current || recordedRef.current) return
     let timer: number | undefined
     let observer: IntersectionObserver
+    let intersecting = false
+    let starting = false
+    let activeSessionId: string | null = null
+
     const clearTimer = () => {
       if (timer !== undefined) window.clearTimeout(timer)
       timer = undefined
+      activeSessionId = null
     }
-    const record = async () => {
-      if (recordedRef.current) return
-      recordedRef.current = true
-      const { data, error } = await supabase!.rpc('record_post_view', {
-        p_post_id: postId,
-        p_visible_seconds: 5
-      })
+
+    const beginVisibleSession = async () => {
+      if (starting || activeSessionId || recordedRef.current || !intersecting || document.visibilityState !== 'visible') return
+      starting = true
+      const { data, error } = await supabase!.rpc('start_post_view', { p_post_id: postId })
+      starting = false
       if (error) {
-        recordedRef.current = false
-        console.warn('Post view was not recorded:', error.message)
-      } else if (data === true) {
-        onRecorded()
+        console.warn('Could not start post view session:', error.message)
+        return
       }
-      observer.disconnect()
+      if (!data || !intersecting || document.visibilityState !== 'visible') return
+      activeSessionId = String(data)
+      timer = window.setTimeout(async () => {
+        const sessionId = activeSessionId
+        activeSessionId = null
+        timer = undefined
+        if (!sessionId || !intersecting || document.visibilityState !== 'visible' || recordedRef.current) return
+        recordedRef.current = true
+        const { data: completed, error: completeError } = await supabase!.rpc('complete_post_view', { p_session_id: sessionId })
+        if (completeError) {
+          recordedRef.current = false
+          console.warn('Post view was not recorded:', completeError.message)
+        } else if (completed === true) {
+          onRecorded()
+        }
+        observer.disconnect()
+      }, 5000)
     }
+
     observer = new IntersectionObserver(entries => {
-      const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)
-      if (visible && document.visibilityState === 'visible') {
-        if (timer === undefined) timer = window.setTimeout(() => void record(), 5000)
+      intersecting = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)
+      if (intersecting && document.visibilityState === 'visible') {
+        void beginVisibleSession()
       } else {
         clearTimer()
       }
     }, { threshold: [0.5] })
     observer.observe(targetRef.current)
+
     const onVisibilityChange = () => {
-      if (document.visibilityState !== 'visible') clearTimer()
+      if (document.visibilityState !== 'visible') {
+        clearTimer()
+      } else if (intersecting) {
+        void beginVisibleSession()
+      }
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
+
     return () => {
       clearTimer()
       observer.disconnect()
