@@ -225,8 +225,24 @@ Deno.serve(async (req: Request) => {
       }).eq("id", caseId);
       if (updateError) throw updateError;
 
+      if (decision === "clear" && moderationCase.post_id) {
+        const { data: post, error: readPostError } = await admin.from("posts")
+          .select("id,moderation_original_visibility").eq("id", moderationCase.post_id).maybeSingle();
+        if (readPostError) throw readPostError;
+        if (post) {
+          const { error } = await admin.from("posts").update({
+            visibility: post.moderation_original_visibility || "public",
+            moderation_hold: false,
+            moderation_original_visibility: null,
+            detection_status: "review_cleared",
+          }).eq("id", moderationCase.post_id);
+          if (error) throw error;
+        }
+      }
       if (decision === "remove" && moderationCase.post_id) {
-        const { error } = await admin.from("posts").update({ trashed_at: new Date().toISOString() }).eq("id", moderationCase.post_id);
+        const { error } = await admin.from("posts").update({
+          trashed_at: new Date().toISOString(), moderation_hold: false, moderation_original_visibility: null,
+        }).eq("id", moderationCase.post_id);
         if (error) throw error;
       }
       if ((decision === "warning" || decision === "copyright_strike") && moderationCase.owner_id) {
