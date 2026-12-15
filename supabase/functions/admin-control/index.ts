@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
         admin.from("comments").select("id,user_id,post_id,body,created_at,trashed_at,profiles!comments_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
         admin.from("kyc_submissions").select("id,user_id,selfie_path,status,review_note,submitted_at,reviewed_at").order("submitted_at", { ascending: false }).limit(200),
         admin.from("admin_audit_logs").select("id,actor_id,target_user_id,entity_type,entity_id,action,details,created_at").order("created_at", { ascending: false }).limit(100),
-        admin.from("content_moderation_cases").select("id,post_id,owner_id,content_hash,media_type,media_url,declared_source,match_type,matched_post_id,matched_platform,match_confidence,status,decision,decision_note,evidence_url,strike_issued,created_at,reviewed_at").order("created_at", { ascending: false }).limit(250),
+        admin.from("content_moderation_cases").select("id,post_id,owner_id,content_hash,content_excerpt,media_type,media_url,declared_source,match_type,matched_post_id,matched_platform,match_confidence,status,decision,decision_note,evidence_url,strike_issued,created_at,reviewed_at").order("created_at", { ascending: false }).limit(250),
       ]);
       for (const result of [profilesRes, postsRes, commentsRes, kycRes, auditRes, moderationRes]) {
         if (result.error) throw result.error;
