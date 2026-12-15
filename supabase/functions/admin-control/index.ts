@@ -76,14 +76,15 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (action === "list") {
-      const [profilesRes, postsRes, commentsRes, kycRes, auditRes] = await Promise.all([
+      const [profilesRes, postsRes, commentsRes, kycRes, auditRes, moderationRes] = await Promise.all([
         admin.from("profiles").select("id,username,display_name,avatar_url,is_active,admin_deleted_at,admin_banned_until,admin_ban_reason,created_at").order("created_at", { ascending: false }).limit(500),
-        admin.from("posts").select("id,user_id,content,media_url,created_at,trashed_at,profiles!posts_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
+        admin.from("posts").select("id,user_id,content,media_url,media_type,content_hash,declared_source,detection_status,file_scan,created_at,trashed_at,profiles!posts_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
         admin.from("comments").select("id,user_id,post_id,body,created_at,trashed_at,profiles!comments_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
         admin.from("kyc_submissions").select("id,user_id,selfie_path,status,review_note,submitted_at,reviewed_at").order("submitted_at", { ascending: false }).limit(200),
         admin.from("admin_audit_logs").select("id,actor_id,target_user_id,entity_type,entity_id,action,details,created_at").order("created_at", { ascending: false }).limit(100),
+        admin.from("content_moderation_cases").select("id,post_id,owner_id,content_hash,media_type,media_url,declared_source,match_type,matched_post_id,matched_platform,match_confidence,status,decision,decision_note,evidence_url,strike_issued,created_at,reviewed_at").order("created_at", { ascending: false }).limit(250),
       ]);
-      for (const result of [profilesRes, postsRes, commentsRes, kycRes, auditRes]) {
+      for (const result of [profilesRes, postsRes, commentsRes, kycRes, auditRes, moderationRes]) {
         if (result.error) throw result.error;
       }
 
@@ -116,6 +117,7 @@ Deno.serve(async (req: Request) => {
         comments: commentsRes.data || [],
         verifications: kycRows,
         audit: auditRes.data || [],
+        moderation: moderationRes.data || [],
       });
     }
 
@@ -184,6 +186,55 @@ Deno.serve(async (req: Request) => {
       }
       await log("user", targetId, action, targetId, { account_deleted: true });
       return reply({ success: true, message: "অ্যাকাউন্ট ও সংশ্লিষ্ট ডেটা স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+    }
+
+    if (action === "moderation_decision") {
+      const caseId = String(body.caseId || "");
+      const decision = String(body.decision || "");
+      const note = String(body.note || "").trim().slice(0, 2000);
+      const evidenceUrl = String(body.evidenceUrl || "").trim().slice(0, 2000);
+      if (!validUuid(caseId) || !["clear", "remove", "warning", "copyright_strike"].includes(decision)) {
+        return reply({ success: false, error: "Moderation case বা সিদ্ধান্ত সঠিক নয়।" }, 400);
+      }
+      if (["warning", "copyright_strike", "remove"].includes(decision) && note.length < 10) {
+        return reply({ success: false, error: "সিদ্ধান্তের কারণ কমপক্ষে ১০ অক্ষরে লিখুন।" }, 400);
+      }
+      if (decision === "copyright_strike" && !evidenceUrl.startsWith("https://")) {
+        return reply({ success: false, error: "Copyright strike দেওয়ার আগে অধিকার/মূল উৎসের প্রমাণ URL দিতে হবে।" }, 400);
+      }
+      const { data: moderationCase, error: caseError } = await admin.from("content_moderation_cases")
+        .select("id,post_id,owner_id,match_type,status")
+        .eq("id", caseId).maybeSingle();
+      if (caseError) throw caseError;
+      if (!moderationCase) return reply({ success: false, error: "Moderation case পাওয়া যায়নি।" }, 404);
+
+      const { error: updateError } = await admin.from("content_moderation_cases").update({
+        status: decision === "clear" ? "cleared" : "action_taken",
+        decision,
+        decision_note: note || null,
+        evidence_url: evidenceUrl || null,
+        strike_issued: decision === "copyright_strike",
+        reviewer_id: actorId,
+        reviewed_at: new Date().toISOString(),
+      }).eq("id", caseId);
+      if (updateError) throw updateError;
+
+      if (decision === "remove" && moderationCase.post_id) {
+        const { error } = await admin.from("posts").update({ trashed_at: new Date().toISOString() }).eq("id", moderationCase.post_id);
+        if (error) throw error;
+      }
+      if ((decision === "warning" || decision === "copyright_strike") && moderationCase.owner_id) {
+        const { error } = await admin.from("content_enforcement_events").insert({
+          case_id: caseId, post_id: moderationCase.post_id, user_id: moderationCase.owner_id,
+          event_type: decision === "warning" ? "warning" : "copyright_strike",
+          reason: note, evidence_url: evidenceUrl || null,
+        });
+        if (error) throw error;
+      }
+      await log("content_moderation", caseId, "moderation_" + decision, moderationCase.owner_id, {
+        post_id: moderationCase.post_id, match_type: moderationCase.match_type, evidence_url: evidenceUrl || null,
+      });
+      return reply({ success: true, message: decision === "clear" ? "কোনো নীতিভঙ্গ পাওয়া যায়নি। Case clear করা হয়েছে।" : decision === "remove" ? "পোস্টটি Trash-এ পাঠানো হয়েছে।" : decision === "warning" ? "ব্যবহারকারীকে সতর্কবার্তা রেকর্ড করা হয়েছে।" : "প্রমাণসহ Copyright strike রেকর্ড করা হয়েছে।" });
     }
 
     if (action === "post_soft_delete" || action === "post_restore" || action === "post_permanent_delete") {
