@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "list") {
       const { data, error } = await caller.from("posts")
-        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(user_id)")
+        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(user_id),comments(id)")
         .eq("is_reel", true).eq("visibility", "public").eq("moderation_hold", false)
         .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
@@ -82,6 +82,29 @@ Deno.serve(async (req: Request) => {
       }).select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_audio_title").single();
       if (error) throw error;
       return reply({ success: true, reel: post, message: "আপনার Reel প্রকাশিত হয়েছে।" }, 201);
+    }
+
+    if (action === "list_comments" || action === "add_comment") {
+      const postId = String(body.post_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(postId)) return reply({ success: false, error: "Reel ID সঠিক নয়।" }, 400);
+      const { data: visibleReel, error: reelError } = await caller.from("posts")
+        .select("id").eq("id", postId).eq("is_reel", true).maybeSingle();
+      if (reelError) throw reelError;
+      if (!visibleReel) return reply({ success: false, error: "এই Reel দেখা যাচ্ছে না।" }, 404);
+      if (action === "list_comments") {
+        const { data, error } = await caller.from("comments")
+          .select("id,body,created_at,user_id,profiles!comments_user_id_fkey(display_name,username,avatar_url)")
+          .eq("post_id", postId).is("trashed_at", null).order("created_at", { ascending: true }).limit(100);
+        if (error) throw error;
+        return reply({ success: true, comments: data || [] });
+      }
+      const content = String(body.body || "").trim().slice(0, 1000);
+      if (!content) return reply({ success: false, error: "কমেন্ট লিখুন।" }, 400);
+      const { data, error } = await caller.from("comments")
+        .insert({ post_id: postId, user_id: actorId, body: content })
+        .select("id,body,created_at,user_id").single();
+      if (error) throw error;
+      return reply({ success: true, comment: data }, 201);
     }
 
     if (action === "record_view") {
