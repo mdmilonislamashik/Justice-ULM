@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 const LANGUAGES = [
+  { code: "bn", label: "বাংলা" },
   { code: "en", label: "English" },
 ] as const;
 
@@ -14,8 +15,8 @@ function isSupportedLanguage(value: string | null): value is LanguageCode {
 
 function readLanguage(): LanguageCode {
   if (typeof window === "undefined") return "en";
-  const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-  return "en";
+  const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) || localStorage.getItem("justice-ulm-site-language");
+  return isSupportedLanguage(saved) ? saved : "en";
 }
 
 export default function LanguageSelector() {
