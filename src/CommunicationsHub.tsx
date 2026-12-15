@@ -14,7 +14,7 @@ const field:CSSProperties={width:'100%',boxSizing:'border-box',border:'1px solid
 const btn:CSSProperties={border:0,borderRadius:10,padding:'10px 13px',background:'linear-gradient(135deg,#6179ef,#895cf6)',color:'#fff',fontWeight:700,cursor:'pointer'}
 export default function CommunicationsHub({userId,onClose,onNotice}:{userId:string;onClose:()=>void;onNotice:(s:string)=>void}){
  const [tab,setTab]=useState<'calls'|'chat'|'sessions'>('calls'),[query,setQuery]=useState(''),[people,setPeople]=useState<Person[]>([]),[calls,setCalls]=useState<Call[]>([]),[sessions,setSessions]=useState<Session[]>([]),[activeConnection,setActiveConnection]=useState<ActiveConnection|null>(null),[liveStreams,setLiveStreams]=useState<Session[]>([]),[selected,setSelected]=useState<Session|null>(null),[messages,setMessages]=useState<any[]>([]),[message,setMessage]=useState(''),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[scheduledAt,setScheduledAt]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('')
-  const [micEnabled,setMicEnabled]=useState(true),[cameraEnabled,setCameraEnabled]=useState(false),[mediaStatus,setMediaStatus]=useState('')
+  const [micEnabled,setMicEnabled]=useState(true),[cameraEnabled,setCameraEnabled]=useState(false),[mediaStatus,setMediaStatus]=useState(''),[audioNeedsGesture,setAudioNeedsGesture]=useState(false)
  const roomRef=useRef<Room|null>(null),mediaRef=useRef<HTMLDivElement|null>(null)
  const api=useCallback(async(payload:Record<string,unknown>):Promise<Api>=>{if(!supabase)throw Error('Supabase সংযোগ নেই');const {data,error}=await supabase.functions.invoke('communications-api',{body:payload});if(error)throw Error(error.message);if(!data?.success)throw Error(data?.error||'অনুরোধ সম্পন্ন হয়নি');return data as Api},[])
  const loadCalls=useCallback(async()=>{try{const d=await api({action:'call_list'});setCalls(d.calls||[])}catch(e){setError(e instanceof Error?e.message:'কল তালিকা লোড হয়নি')}},[api])
@@ -36,13 +36,13 @@ export default function CommunicationsHub({userId,onClose,onNotice}:{userId:stri
   const timer=window.setInterval(()=>{void refreshChat()},2500)
   return()=>{active=false;window.clearInterval(timer)}
  },[tab,selected?.id,api])
-  const closeRoom=useCallback(async()=>{await roomRef.current?.disconnect();roomRef.current=null;mediaRef.current?.replaceChildren();setActiveConnection(null);setMicEnabled(true);setCameraEnabled(false);setMediaStatus('')},[])
+  const closeRoom=useCallback(async()=>{await roomRef.current?.disconnect();roomRef.current=null;mediaRef.current?.replaceChildren();setActiveConnection(null);setMicEnabled(true);setCameraEnabled(false);setMediaStatus('');setAudioNeedsGesture(false)},[])
  useEffect(()=>()=>{void roomRef.current?.disconnect()},[])
   const connect=async(d:Api,kind:'voice'|'video',connectionKind:'call'|'session'='call')=>{
    if(!d.token||!d.server_url)throw Error('LiveKit token পাওয়া যায়নি');
    if(!window.isSecureContext)throw Error('ক্যামেরা ও মাইক্রোফোন ব্যবহারের জন্য HTTPS সংযোগ প্রয়োজন।');
    if(!navigator.mediaDevices?.getUserMedia)throw Error('এই ব্রাউজারে ক্যামেরা ও মাইক্রোফোন সুবিধা পাওয়া যাচ্ছে না।');
-   const room=new Room({adaptiveStream:true,dynacast:true,stopLocalTrackOnUnpublish:true});
+   const room=new Room({adaptiveStream:true,dynacast:true});
    roomRef.current=room;
    setActiveConnection({id:d.call?.id||d.session?.id||'',kind:connectionKind,callType:kind,createdBy:d.call?.created_by||d.session?.host_user_id||userId});
    setMediaStatus('LiveKit-এ সংযোগ হচ্ছে…');
@@ -57,12 +57,12 @@ export default function CommunicationsHub({userId,onClose,onNotice}:{userId:stri
      el.setAttribute('data-livekit-audio','remote');
     }
     mediaRef.current?.appendChild(el);
-    void el.play().catch(()=>setMediaStatus('অডিও চালাতে ব্রাউজারের অনুমতি প্রয়োজন।'));
+    void el.play().then(()=>setAudioNeedsGesture(false)).catch(()=>{setAudioNeedsGesture(true);setMediaStatus('অডিও চালু করতে নিচের অডিও চালু করুন বাটনে চাপ দিন।')});
    });
    room.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
    room.on(RoomEvent.Disconnected,()=>setMediaStatus('কল সংযোগ বিচ্ছিন্ন হয়েছে।'));
    try{
-    await room.connect(d.server_url,d.token,{autoSubscribe:true});
+    await room.connect(d.server_url,d.token);
     await room.localParticipant.setMicrophoneEnabled(true);
     setMicEnabled(true);
     if(kind==='video'){
@@ -86,6 +86,7 @@ export default function CommunicationsHub({userId,onClose,onNotice}:{userId:stri
     throw e;
    }
   };
+  const enableAudioPlayback=async()=>{const audio=mediaRef.current?.querySelectorAll<HTMLMediaElement>('[data-livekit-audio="remote"]');if(!audio?.length){setAudioNeedsGesture(false);return}try{await Promise.all(Array.from(audio).map(el=>el.play()));setAudioNeedsGesture(false);setMediaStatus('অপর পক্ষের অডিও চালু হয়েছে।')}catch{setAudioNeedsGesture(true);setMediaStatus('অডিও চালু হয়নি। ব্রাউজারের সাইট সেটিংসে সাউন্ড অনুমতি পরীক্ষা করুন।'}};
   const toggleMicrophone=async()=>{const room=roomRef.current;if(!room)return;try{const next=!micEnabled;await room.localParticipant.setMicrophoneEnabled(next);setMicEnabled(next);setMediaStatus(next?'মাইক্রোফোন চালু হয়েছে।':'মাইক্রোফোন বন্ধ আছে।')}catch(e){setError(e instanceof Error?e.message:'মাইক্রোফোন নিয়ন্ত্রণ করা যায়নি')}};
   const toggleCamera=async()=>{const room=roomRef.current;if(!room||activeConnection?.callType!=='video')return;try{const next=!cameraEnabled;await room.localParticipant.setCameraEnabled(next);setCameraEnabled(next);if(!next)mediaRef.current?.querySelectorAll('[data-local-preview]').forEach(el=>el.remove());else for(const pub of room.localParticipant.videoTrackPublications.values()){if(pub.track){const el=pub.track.attach();el.autoplay=true;(el as HTMLVideoElement).playsInline=true;el.style.width='min(100%,420px)';el.style.maxHeight='380px';el.style.objectFit='cover';el.style.borderRadius='14px';el.setAttribute('data-local-preview','true');mediaRef.current?.appendChild(el);void el.play().catch(()=>{})}}setMediaStatus(next?'ক্যামেরা চালু হয়েছে।':'ক্যামেরা বন্ধ আছে।')}catch(e){setError(e instanceof Error?e.message:'ক্যামেরা নিয়ন্ত্রণ করা যায়নি')}};
   const finishActiveConnection=async()=>{if(!activeConnection)return;setBusy(true);try{if(activeConnection.kind==='session'){const {data,error}=await supabase!.functions.invoke('live-video-api',{body:{action:'end',session_id:activeConnection.id}});if(error||!data?.success)throw error||Error(data?.error||'লাইভ শেষ করা যায়নি');await closeRoom();await loadSessions();onNotice('লাইভ সেশন শেষ হয়েছে')}else{await api({action:activeConnection.createdBy===userId?(activeConnection.callType==='voice'?'call_end':'video_call_end'):'call_leave',call_id:activeConnection.id});await closeRoom();await loadCalls();onNotice('কল শেষ হয়েছে')}}catch(e){setError(e instanceof Error?e.message:'কল শেষ করা যায়নি')}finally{setBusy(false)}}
@@ -108,6 +109,7 @@ export default function CommunicationsHub({userId,onClose,onNotice}:{userId:stri
    </div>
    <div ref={mediaRef} style={{minHeight:activeConnection.callType==='video'?220:40,display:'flex',alignItems:'center',justifyContent:'center',gap:10,flexWrap:'wrap',margin:'12px 0',padding:8,borderRadius:14,background:'#080f1d'}}/>
    <div style={{display:'flex',gap:9,flexWrap:'wrap',justifyContent:'center'}}>
+    {audioNeedsGesture&&<button type="button" style={{...btn,background:'#0f766e'}} onClick={()=>void enableAudioPlayback()}>🔊 অডিও চালু করুন</button>}
     <button type="button" style={{...btn,background:micEnabled?'#2563eb':'#b91c1c'}} disabled={busy} onClick={()=>void toggleMicrophone()}>{micEnabled?'🎙 মাইক্রোফোন বন্ধ':'🔇 মাইক্রোফোন চালু'}</button>
     {activeConnection.callType==='video'&&<button type="button" style={{...btn,background:cameraEnabled?'#2563eb':'#b91c1c'}} disabled={busy} onClick={()=>void toggleCamera()}>{cameraEnabled?'📷 ক্যামেরা বন্ধ':'📷 ক্যামেরা চালু'}</button>}
     <button type="button" style={{...btn,background:'#b91c1c'}} disabled={busy} onClick={()=>void finishActiveConnection()}>কল শেষ করুন</button>
