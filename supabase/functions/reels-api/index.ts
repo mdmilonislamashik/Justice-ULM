@@ -57,11 +57,21 @@ Deno.serve(async (req: Request) => {
 
     if (action === "list") {
       const { data, error } = await caller.from("posts")
-        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(user_id),comments(id)")
-        .eq("is_reel", true).eq("visibility", "public").eq("moderation_hold", false)
+        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,reel_media_path,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(user_id),comments(id)")
+        .eq("is_reel", true).eq("moderation_hold", false)
         .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
-      return reply({ success: true, reels: data || [] });
+      const reels = await Promise.all((data || []).map(async (reel: Record<string, any>) => {
+        if (!reel.reel_media_path) return reel; // Older public Reels remain playable.
+        const { data: signed, error: signError } = await admin.storage.from("reels-private")
+          .createSignedUrl(String(reel.reel_media_path), 60 * 60);
+        if (signError || !signed?.signedUrl) {
+          console.error("reel signed URL error", signError);
+          return { ...reel, media_url: null };
+        }
+        return { ...reel, media_url: signed.signedUrl };
+      }));
+      return reply({ success: true, reels });
     }
 
     if (action === "publish") {
@@ -72,14 +82,24 @@ Deno.serve(async (req: Request) => {
       const audioTitle = String(body.audio_title || "").trim().slice(0, 120) || null;
       if (!path.startsWith(actorId + "/") || path.includes("..")) return reply({ success: false, error: "ভিডিও ফাইলের পথ সঠিক নয়।" }, 400);
       if (!Number.isInteger(duration) || duration < 1 || duration > 180) return reply({ success: false, error: "Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।" }, 400);
-      if (visibility !== "public") return reply({ success: false, error: "Reels-এর private media delivery এখনো চালু হয়নি। আপাতত শুধু Public Reel প্রকাশ করা যাবে।" }, 400);
-      const { data: file } = await caller.storage.from("post-media").list(actorId, { search: path.split("/").pop(), limit: 5 });
-      if (!file?.some((item) => item.name === path.split("/").pop())) return reply({ success: false, error: "আপলোড করা ভিডিওটি পাওয়া যায়নি।" }, 400);
-      const { data: publicUrl } = caller.storage.from("post-media").getPublicUrl(path);
+      if (!["public", "followers", "private"].includes(visibility)) return reply({ success: false, error: "Reel-এর privacy নির্বাচন সঠিক নয়।" }, 400);
+      const segments = path.split("/");
+      if (segments.length !== 2 || segments[0] !== actorId || !/^[a-zA-Z0-9._-]{1,120}$/.test(segments[1])) {
+        return reply({ success: false, error: "ভিডিও ফাইলের পথ সঠিক নয়।" }, 400);
+      }
+      const { data: files, error: storageError } = await admin.storage.from("reels-private")
+        .list(actorId, { search: segments[1], limit: 10 });
+      if (storageError) throw storageError;
+      const file = files?.find((item) => item.name === segments[1]);
+      const mime = String(file?.metadata?.mimetype || "");
+      const size = Number(file?.metadata?.size || 0);
+      if (!file || !["video/mp4", "video/webm"].includes(mime) || size < 1 || size > 25 * 1024 * 1024) {
+        return reply({ success: false, error: "ভিডিও ফাইল যাচাই করা যায়নি। MP4/WebM এবং সর্বোচ্চ ২৫ MB ফাইল দিন।" }, 400);
+      }
       const { data: post, error } = await caller.from("posts").insert({
-        user_id: actorId, content: caption, media_url: publicUrl.publicUrl, media_type: "video",
+        user_id: actorId, content: caption, media_url: null, reel_media_path: path, media_type: "video",
         visibility, is_reel: true, reel_duration_seconds: duration, reel_audio_title: audioTitle,
-      }).select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_audio_title").single();
+      }).select("id,user_id,content,media_url,reel_media_path,media_type,visibility,created_at,reel_duration_seconds,reel_audio_title").single();
       if (error) throw error;
       return reply({ success: true, reel: post, message: "আপনার Reel প্রকাশিত হয়েছে।" }, 201);
     }
