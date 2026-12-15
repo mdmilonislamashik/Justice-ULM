@@ -4,8 +4,8 @@ import { supabase } from "./lib/supabase";
 import CreatorFinanceAdmin from "./CreatorFinanceAdmin";
 
 type Row = Record<string, any>;
-type Snapshot = { users:Row[]; posts:Row[]; comments:Row[]; verifications:Row[]; audit:Row[] };
-const empty:Snapshot={users:[],posts:[],comments:[],verifications:[],audit:[]};
+type Snapshot = { users:Row[]; posts:Row[]; comments:Row[]; verifications:Row[]; audit:Row[]; moderation:Row[] };
+const empty:Snapshot={users:[],posts:[],comments:[],verifications:[],audit:[],moderation:[]};
 const card:CSSProperties={background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 88%,#6478ff 12%))",border:"1px solid color-mix(in srgb,var(--border,#e5e7eb) 65%,#818cf8 35%)",borderRadius:18,padding:16,minWidth:0,boxShadow:"0 10px 26px rgba(30,41,59,.09),inset 0 1px 0 rgba(255,255,255,.7)"};
 const btn:CSSProperties={border:"1px solid rgba(99,102,241,.25)",borderRadius:11,padding:"9px 13px",background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 86%,#a5b4fc 14%))",color:"inherit",cursor:"pointer",fontSize:13,fontWeight:750,boxShadow:"0 5px 12px rgba(30,41,59,.09),inset 0 1px 0 rgba(255,255,255,.8)",transition:"transform .18s,box-shadow .18s"};
 const danger:CSSProperties={...btn,color:"#b42318",borderColor:"#f2b8b5",background:"linear-gradient(145deg,#fff7f6,#fee4e2)"};
@@ -20,13 +20,14 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
   const [message,setMessage]=useState("");
   const [denied,setDenied]=useState(false);
   const [selectedKyc,setSelectedKyc]=useState<string[]>([]);
+  const [evidenceUrls,setEvidenceUrls]=useState<Record<string,string>>({});
 
   const load=useCallback(async()=>{
     if(!supabase){setMessage("Supabase সংযোগ পাওয়া যায়নি।");setLoading(false);return;}
     setLoading(true);setDenied(false);
     const {data:result,error}=await supabase.functions.invoke("admin-control",{body:{action:"list"}});
     if(error||!result?.success){const m=result?.error||error?.message||"Admin তথ্য লোড করা যায়নি।";setMessage(m);setDenied(m.includes("Admin অনুমতি")||m.includes("403"));setLoading(false);return;}
-    setData({users:result.users||[],posts:result.posts||[],comments:result.comments||[],verifications:result.verifications||[],audit:result.audit||[]});
+    setData({users:result.users||[],posts:result.posts||[],comments:result.comments||[],verifications:result.verifications||[],audit:result.audit||[],moderation:result.moderation||[]});
     setMessage("");setLoading(false);
   },[]);
   useEffect(()=>{void load()},[load]);
@@ -38,6 +39,8 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
   const filteredPosts=data.posts.filter(p=>matches(p.id,p.user_id,p.content,p.profiles?.display_name,p.profiles?.username));
   const filteredComments=data.comments.filter(c=>matches(c.id,c.user_id,c.body,c.profiles?.display_name,c.profiles?.username));
   const filteredKyc=data.verifications.filter(v=>["pending_review","pending"].includes(String(v.status))&&matches(v.id,v.user_id,userMap.get(v.user_id)?.email,userMap.get(v.user_id)?.display_name));
+  const filteredModeration=data.moderation.filter(v=>matches(v.id,v.post_id,v.owner_id,v.media_type,v.match_type,v.status,v.declared_source,userMap.get(v.owner_id)?.display_name,userMap.get(v.owner_id)?.username));
+
   const visibleKycIds=filteredKyc.map(v=>v.id);
   const allVisibleKycSelected=visibleKycIds.length>0&&visibleKycIds.every(id=>selectedKyc.includes(id));
   function toggleKyc(id:string){setSelectedKyc(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
@@ -70,7 +73,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
     if(!window.confirm(what+" স্থায়ীভাবে মুছে ফেলবেন? এই কাজ ফিরিয়ে আনা যাবে না।"))return false;
     return window.prompt('নিশ্চিত করতে DELETE লিখুন:')==="DELETE";
   }
-  const tabs=[["users","ব্যবহারকারী",data.users.length],["posts","পোস্ট",data.posts.length],["comments","মন্তব্য",data.comments.length],["verification","ফেস যাচাই",data.verifications.filter(v=>["pending_review","pending"].includes(String(v.status))).length],["finance","আয় ও উত্তোলন",0],["audit","অ্যাক্টিভিটি লগ",data.audit.length]];
+  const tabs=[["users","ব্যবহারকারী",data.users.length],["posts","পোস্ট",data.posts.length],["moderation","Content Review",data.moderation.filter(v=>["pending_review","screened"].includes(String(v.status))).length],["comments","মন্তব্য",data.comments.length],["verification","ফেস যাচাই",data.verifications.filter(v=>["pending_review","pending"].includes(String(v.status))).length],["finance","আয় ও উত্তোলন",0],["audit","অ্যাক্টিভিটি লগ",data.audit.length]];
 
   return <main className="julm-admin-ops" style={{maxWidth:1240,margin:"20px auto",padding:16,color:"var(--text,#172033)"}}>
     <style>{`
@@ -99,7 +102,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
     <nav style={{display:"flex",gap:7,overflowX:"auto",paddingBottom:10,marginBottom:9}}>
       {tabs.map(([key,label,count])=><button key={String(key)} style={{...btn,whiteSpace:"nowrap",background:tab===key?"var(--accent,#1d4ed8)":"var(--surface,#fff)",color:tab===key?"white":"inherit"}} onClick={()=>{setTab(String(key));setQuery("")}}>{label} ({count})</button>)}
     </nav>
-    {tab!=="audit"&&tab!=="finance"&&<input value={query} onChange={e=>setQuery(e.target.value)} placeholder={tab==="users"?"নাম, ইমেইল, ইউজারনেম বা User ID খুঁজুন":tab==="posts"?"পোস্ট বা User ID খুঁজুন":tab==="comments"?"মন্তব্য বা User ID খুঁজুন":"আবেদন বা User ID খুঁজুন"} style={{width:"100%",boxSizing:"border-box",padding:12,borderRadius:10,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit",marginBottom:12}}/>}
+    {tab!=="audit"&&tab!=="finance"&&<input value={query} onChange={e=>setQuery(e.target.value)} placeholder={tab==="users"?"নাম, ইমেইল, ইউজারনেম বা User ID খুঁজুন":tab==="posts"?"পোস্ট বা User ID খুঁজুন":tab==="moderation"?"Case ID, User ID, মিডিয়া বা স্ট্যাটাস খুঁজুন":tab==="comments"?"মন্তব্য বা User ID খুঁজুন":"আবেদন বা User ID খুঁজুন"} style={{width:"100%",boxSizing:"border-box",padding:12,borderRadius:10,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit",marginBottom:12}}/>}
     {message&&<div role="status" style={{...card,marginBottom:12,color:denied?"#b42318":"inherit"}}>{message}</div>}
     {loading?<div style={card}>Admin তথ্য লোড হচ্ছে…</div>:denied?<div style={card}><b>প্রবেশাধিকার নেই</b><p>{message}</p></div>:<>
       {tab==="users"&&<div style={{display:"grid",gap:9}}>
@@ -119,6 +122,39 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
         {!filteredUsers.length&&<div style={card}>কোনো ব্যবহারকারী পাওয়া যায়নি।</div>}
       </div>}
       {tab==="posts"&&<div style={{display:"grid",gap:9}}>{filteredPosts.map(p=><article key={p.id} style={card}><b>{p.profiles?.display_name||p.profiles?.username||"ব্যবহারকারী"}</b><small style={{display:"block",color:"var(--muted,#667085)"}}>{new Date(p.created_at).toLocaleString("en-US")}</small><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{p.content||"মিডিয়া পোস্ট"}</p>{p.media_url&&<a href={p.media_url} target="_blank" rel="noreferrer">মিডিয়া খুলুন ↗</a>}<small style={{display:"block",overflowWrap:"anywhere"}}>Post ID: {p.id} · User ID: {p.user_id} {p.trashed_at&&"· Trash"}</small><div style={{display:"flex",gap:7,marginTop:9}}>{p.trashed_at?<button style={btn} disabled={busy} onClick={()=>void act({action:"post_restore",postId:p.id})}>Restore</button>:<button style={btn} disabled={busy} onClick={()=>void act({action:"post_soft_delete",postId:p.id})}>Trash</button>}<button style={danger} disabled={busy} onClick={()=>{if(permanentConfirm("এই পোস্টটি"))void act({action:"post_permanent_delete",postId:p.id})}}>Permanent delete</button></div></article>)}{!filteredPosts.length&&<div style={card}>কোনো পোস্ট পাওয়া যায়নি।</div>}</div>}
+      {tab==="moderation"&&<div style={{display:"grid",gap:10}}>
+        <section style={{...card,borderColor:"rgba(14,165,233,.35)",background:"linear-gradient(135deg,rgba(14,165,233,.08),rgba(99,102,241,.06))"}}>
+          <b>Content Detection & Copyright Review</b>
+          <p style={{margin:"6px 0 0",fontSize:13,lineHeight:1.65,color:"var(--muted,#667085)"}}>প্রতিটি মিডিয়া পোস্টের টেকনিক্যাল স্ক্যান রেকর্ড এখানে আসে। Exact internal hash match মানে Justice ULM-এ একই ফাইল পাওয়া গেছে, এটি একা কপিরাইট লঙ্ঘনের প্রমাণ নয়। বাইরের প্ল্যাটফর্মের Content ID/ফিঙ্গারপ্রিন্ট ডেটাবেস এখনো সংযুক্ত নয়।</p>
+        </section>
+        {filteredModeration.map(c=>{const owner=userMap.get(c.owner_id);const pending=["pending_review","screened"].includes(String(c.status));return <article key={c.id} style={card}>
+          <div style={{display:"flex",gap:8,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+            <b>{owner?.display_name||owner?.username||"ব্যবহারকারী"} · {c.media_type||"মিডিয়া"}</b>
+            <span style={{fontSize:12,fontWeight:800,padding:"5px 9px",borderRadius:99,background:c.status==="pending_review"?"#fff1d6":c.status==="screened"?"#e0f2fe":"#dcfce7",color:c.status==="pending_review"?"#92400e":c.status==="screened"?"#075985":"#166534"}}>{c.status}</span>
+          </div>
+          <small style={{display:"block",color:"var(--muted,#667085)",overflowWrap:"anywhere",marginTop:5}}>Case: {c.id} · Post: {c.post_id||"—"} · User: {c.owner_id||"—"}</small>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",fontSize:12,marginTop:8}}>
+            <span>Scan: {c.match_type==="exact_internal_hash"?"Exact internal duplicate":"Technical scan only"}</span>
+            <span>· Confidence: {Number(c.match_confidence||0)}%</span>
+            <span>· Source declared: {c.declared_source||"Not specified"}</span>
+          </div>
+          {c.media_url&&<a href={c.media_url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:8}}>মিডিয়া খুলুন ↗</a>}
+          {c.matched_post_id&&<div style={{fontSize:12,marginTop:6,overflowWrap:"anywhere"}}>মিল পাওয়া পোস্ট: {c.matched_post_id}</div>}
+          {c.content_hash&&<small style={{display:"block",marginTop:5,overflowWrap:"anywhere",color:"var(--muted,#667085)"}}>SHA-256: {c.content_hash}</small>}
+          {c.decision&&<p style={{fontSize:13,margin:"8px 0 0"}}>সিদ্ধান্ত: <b>{c.decision}</b> · {c.decision_note||""}</p>}
+          {pending&&<>
+            <textarea rows={2} value={notes[c.id]??""} onChange={e=>setNotes(old=>({...old,[c.id]:e.target.value}))} placeholder="পর্যালোচনার কারণ / নোট লিখুন" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:10,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
+            <input value={evidenceUrls[c.id]??""} onChange={e=>setEvidenceUrls(old=>({...old,[c.id]:e.target.value}))} placeholder="Copyright প্রমাণের URL (Strike-এর জন্য বাধ্যতামূলক)" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:7,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
+            <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:9}}>
+              <button style={btn} disabled={busy} onClick={()=>void act({action:"moderation_decision",caseId:c.id,decision:"clear",note:"No policy violation found after review."})}>Clear / No violation</button>
+              <button style={btn} disabled={busy||!(notes[c.id]||"").trim()} onClick={()=>void act({action:"moderation_decision",caseId:c.id,decision:"warning",note:notes[c.id]||""})}>Issue warning</button>
+              <button style={btn} disabled={busy||!(notes[c.id]||"").trim()} onClick={()=>void act({action:"moderation_decision",caseId:c.id,decision:"remove",note:notes[c.id]||""})}>Remove content</button>
+              <button style={danger} disabled={busy||!(notes[c.id]||"").trim()||!(evidenceUrls[c.id]||"").startsWith("https://")} onClick={()=>{if(window.confirm("প্রমাণ যাচাই করে নিশ্চিত হয়েছেন যে কনটেন্টটি অন্যের কপিরাইট লঙ্ঘন করেছে? তাহলে Copyright Strike রেকর্ড হবে।"))void act({action:"moderation_decision",caseId:c.id,decision:"copyright_strike",note:notes[c.id]||"",evidenceUrl:evidenceUrls[c.id]||""})}}>Copyright Strike (Evidence required)</button>
+            </div>
+          </>}
+        </article>})}
+        {!filteredModeration.length&&<div style={card}>এখনো কোনো মিডিয়া স্ক্যান রেকর্ড নেই। নতুন মিডিয়া পোস্ট আপলোড হলে এখানে আসবে।</div>}
+      </div>}
       {tab==="comments"&&<div style={{display:"grid",gap:9}}>{filteredComments.map(c=><article key={c.id} style={card}><b>{c.profiles?.display_name||c.profiles?.username||"ব্যবহারকারী"}</b><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{c.body}</p><small style={{overflowWrap:"anywhere"}}>Comment ID: {c.id} · User ID: {c.user_id} · Post: {c.post_id} {c.trashed_at&&"· Trash"}</small><div style={{display:"flex",gap:7,marginTop:9}}>{c.trashed_at?<button style={btn} disabled={busy} onClick={()=>void act({action:"comment_restore",commentId:c.id})}>Restore</button>:<button style={btn} disabled={busy} onClick={()=>void act({action:"comment_soft_delete",commentId:c.id})}>Trash</button>}<button style={danger} disabled={busy} onClick={()=>{if(permanentConfirm("এই মন্তব্যটি"))void act({action:"comment_permanent_delete",commentId:c.id})}}>Permanent delete</button></div></article>)}{!filteredComments.length&&<div style={card}>কোনো মন্তব্য পাওয়া যায়নি।</div>}</div>}
       {tab==="verification"&&<div style={{display:"grid",gap:9}}><section style={{...card,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><label style={{display:"flex",gap:7,alignItems:"center",fontWeight:700}}><input type="checkbox" checked={allVisibleKycSelected} onChange={toggleAllVisibleKyc}/> সবগুলো সিলেক্ট করুন ({filteredKyc.length})</label><span style={{fontSize:13,color:"var(--muted,#667085)"}}>নির্বাচিত: {selectedKyc.length}</span><button style={btn} disabled={busy||!selectedKyc.length} onClick={()=>void bulkKyc("approved")}>Selected Approve</button><button style={btn} disabled={busy||!selectedKyc.length} onClick={()=>void bulkKyc("rejected")}>Selected Reject</button><button style={danger} disabled={busy||!selectedKyc.length} onClick={()=>void bulkKyc("delete")}>Selected Delete</button><button style={btn} disabled={!selectedKyc.length} onClick={()=>setSelectedKyc([])}>Clear selection</button></section>{filteredKyc.map(v=>{const u=userMap.get(v.user_id);return <article key={v.id} style={card}><div style={{display:"flex",gap:9,alignItems:"center",flexWrap:"wrap"}}><input type="checkbox" aria-label="আবেদন নির্বাচন" checked={selectedKyc.includes(v.id)} onChange={()=>toggleKyc(v.id)}/><b>{u?.display_name||u?.username||"নাম নেই"} · {u?.email||"ইমেইল নেই"}</b></div><div style={{fontSize:12,color:"var(--muted,#667085)",overflowWrap:"anywhere",margin:"5px 0"}}>User ID: {v.user_id} · Application ID: {v.id} · {new Date(v.submitted_at).toLocaleString("en-US")}</div><b style={{fontSize:12}}>{v.status}</b>{v.selfie_url?<a href={v.selfie_url} target="_blank" rel="noreferrer"><img src={v.selfie_url} alt="Face verification selfie" style={{display:"block",width:"min(240px,100%)",maxHeight:260,objectFit:"cover",borderRadius:12,marginTop:9}}/></a>:<p>সেলফি ছবি পাওয়া যায়নি।</p>}<textarea rows={2} value={notes[v.id]??v.review_note??""} onChange={e=>setNotes(old=>({...old,[v.id]:e.target.value}))} placeholder="পর্যালোচনা নোট (ঐচ্ছিক)" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:9,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/><div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:8}}><button style={btn} disabled={busy||v.status==="approved"} onClick={()=>void act({action:"kyc_review",submissionId:v.id,decision:"approved",note:notes[v.id]??v.review_note??""})}>Approve</button><button style={btn} disabled={busy||v.status==="rejected"} onClick={()=>void act({action:"kyc_review",submissionId:v.id,decision:"rejected",note:notes[v.id]??v.review_note??""})}>Reject</button><button style={danger} disabled={busy} onClick={()=>{if(permanentConfirm("এই ভেরিফিকেশন আবেদনটি"))void act({action:"kyc_delete",submissionId:v.id})}}>Delete application</button></div></article>})}{!filteredKyc.length&&<div style={card}>কোনো আবেদন পাওয়া যায়নি।</div>}</div>}
       {tab==="finance"&&<CreatorFinanceAdmin onNotice={onNotice}/>}
