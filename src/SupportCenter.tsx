@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 import { LifeBuoy, X } from "lucide-react";
 
