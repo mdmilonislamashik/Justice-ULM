@@ -447,7 +447,11 @@ export default function App() {
   }
 
   function handleSettingsMenuItem(label: string) {
-    if (label === 'Admin Control') {\n      if (!isPlatformAdmin) { setNotice('এই প্যানেল ব্যবহারের অনুমতি নেই।'); return }\n      setActivePrimaryNav(label); setShowSettings(false); setShowProfileSettings(false); setShowHelpSupport(false); setShowAddAccount(false); setShowKycPanel(false); setShowGlobalSearch(false); setViewedProfile(null);\n      window.history.pushState(null, '', window.location.pathname + window.location.search + '#/admin-control'); setActiveSocialSection(label); return\n    }
+    if (label === 'Admin Control') {
+      if (!isPlatformAdmin) { setNotice('এই প্যানেল ব্যবহারের অনুমতি নেই।'); return }
+      setActivePrimaryNav(label); setShowSettings(false); setShowProfileSettings(false); setShowHelpSupport(false); setShowAddAccount(false); setShowKycPanel(false); setShowGlobalSearch(false); setViewedProfile(null);
+      window.history.pushState(null, '', window.location.pathname + window.location.search + '#/admin-control'); setActiveSocialSection(label); return
+    }
     setActivePrimaryNav(label)
     setShowSettings(false)
     setShowProfileSettings(false)
