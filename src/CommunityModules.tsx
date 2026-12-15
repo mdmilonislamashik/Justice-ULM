@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { ArrowLeft, Bookmark, CalendarDays, Check, Clock, MapPin, Plus, RefreshCw, Users, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -56,7 +57,7 @@ export default function CommunityModules({ section, userId, onClose, onNotice }:
     finally { setBusy(false) }
   }
 
-  async function createPage(e:React.FormEvent) {
+  async function createPage(e:FormEvent) {
     e.preventDefault()
     if(!pageName.trim()) return
     setBusy(true)
@@ -97,7 +98,7 @@ export default function CommunityModules({ section, userId, onClose, onNotice }:
     </header>
     {loading?<div style={{...cardStyle,textAlign:'center',padding:40}}><RefreshCw className="animate-spin"/><p>Loading…</p></div>:error?<div style={{...cardStyle,borderColor:'#f8717180',color:'#fecaca'}}><b>ফিচারটি এখন ব্যবহার করা যাচ্ছে না</b><p>{error}</p><button style={actionStyle} onClick={()=>void load()}>আবার চেষ্টা করুন</button></div>:null}
 
-    {!loading&&!error&&section==='Pages'&&<div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(260px,340px)',gap:16,alignItems:'start'}}>
+    {!loading&&!error&&section==='Pages'&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,320px),1fr))',gap:16,alignItems:'start'}}>
       <section style={{display:'grid',gap:12}}>{selectedPage?<div style={cardStyle}><button style={{...actionStyle,marginBottom:12}} onClick={()=>setSelectedPage(null)}><ArrowLeft size={14}/> All Pages</button><h2 style={{margin:'4px 0'}}>{selectedPage.name}</h2><p style={{color:'#a9bad5'}}>{selectedPage.category} · {selectedPage.follower_count} followers</p><p>{selectedPage.description}</p>{selectedPage.my_role&&<form onSubmit={publishPagePost} style={{display:'grid',gap:9,margin:'18px 0'}}><textarea name="content" required maxLength={5000} placeholder="Write a post as this Page…" style={{...fieldStyle,minHeight:90}}/><button style={actionStyle} disabled={busy}>Publish as Page</button></form>}<h3>Page posts</h3>{pagePosts.length?pagePosts.map(p=><article key={p.id} style={{padding:'12px 0',borderTop:'1px solid #ffffff22'}}><b>{p.profiles?.display_name||p.profiles?.username||'Page editor'}</b><p style={{whiteSpace:'pre-wrap'}}>{p.content}</p><small style={{color:'#9fb1ce'}}>{dateLabel(p.created_at)}</small></article>):<p style={{color:'#a9bad5'}}>এখনো কোনো পোস্ট নেই।</p>}</div>:pages.length?pages.map(p=><article key={p.id} style={cardStyle}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><div><h3 style={{margin:'0 0 5px'}}>{p.name}</h3><small style={{color:'#a9bad5'}}>{p.category} · {p.follower_count} followers</small></div><button style={actionStyle} onClick={()=>void openPage(p)}>Open</button></div><p style={{color:'#d3def0',lineHeight:1.5}}>{p.description||'No description'}</p><div style={{display:'flex',gap:8,alignItems:'center'}}>{p.my_role&&<span style={{fontSize:12,color:'#a5f3fc'}}>Page admin/editor</span>}<button style={actionStyle} disabled={busy||!!p.my_role} onClick={()=>void run(p.is_following?'unfollow_page':'follow_page',{page_id:p.id},p.is_following?'Page unfollowed':'Page followed')}>{p.is_following?'Following':'Follow Page'}</button></div></article>):<div style={cardStyle}>এখনো কোনো Page নেই। প্রথম Page তৈরি করুন।</div>}</section>
       <form onSubmit={createPage} style={{...cardStyle,display:'grid',gap:11}}><h3 style={{margin:0}}>Create a Page</h3><input required maxLength={80} value={pageName} onChange={e=>setPageName(e.target.value)} placeholder="Page name" style={fieldStyle}/><select value={pageCategory} onChange={e=>setPageCategory(e.target.value)} style={fieldStyle}><option>Community</option><option>Business</option><option>Public Figure</option><option>Education</option><option>News & Media</option><option>Non-profit</option></select><textarea maxLength={2000} value={pageDescription} onChange={e=>setPageDescription(e.target.value)} placeholder="Description" style={{...fieldStyle,minHeight:100}}/><button style={actionStyle} disabled={busy}><Plus size={16}/> Create Page</button></form>
     </div>}
