@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
-type Props = { userId: string; initialSettings: Record<string, boolean>; onClose: () => void; onNotice: (message: string) => void }
+type Props = { userId: string; initialSettings: Record<string, boolean>; initialMetadata: Record<string, unknown>; onClose: () => void; onNotice: (message: string) => void }
 const GROUPS = [
   ['Account & identity', UserRound, ['Name visibility','Username discovery','Profile photo visibility','Profile bio visibility','Contact details visibility','Birthday visibility','Gender visibility','Location visibility','Profile verification badge','Account status display']],
   ['Privacy & audience', ShieldCheck, ['Default post audience','Profile lock','Follower list visibility','Following list visibility','Friend list visibility','Search engine indexing','External profile links','Tag review','Mention permissions','Profile sharing permissions']],
@@ -27,7 +27,7 @@ const GROUPS = [
   ['Advanced preferences', SlidersHorizontal, ['Personalization preference','Search history preference','Activity history preference','Recommendation history','Profile discoverability','Cross-device sync preference','Content ranking preference','Accessibility shortcuts','Experimental feature notices','Product update notifications']]
 ] as const
 const TOTAL = GROUPS.reduce((n,g)=>n+g[2].length,0)
-export default function ProfileSettingsCenter({userId,initialSettings,onClose,onNotice}:Props) {
+export default function ProfileSettingsCenter({userId,initialSettings,initialMetadata,onClose,onNotice}:Props) {
   const [settings,setSettings]=useState<Record<string,boolean>>(initialSettings || {})
   const [active,setActive]=useState<string>(GROUPS[0][0])
   const [query,setQuery]=useState('')
@@ -38,7 +38,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,onClose,on
   const toggle=(label:string)=>{setSettings(old=>({...old,[label]:!(old[label] ?? true)}));setDirty(true)}
   const save=async()=>{
     setSaving(true)
-    const {error}=await supabase!.auth.updateUser({data:{justice_ulm_settings:settings}})
+    const {error}=await supabase!.auth.updateUser({data:{...initialMetadata,justice_ulm_settings:settings}})
     setSaving(false)
     if(error){onNotice('Could not save settings: '+error.message);return}
     setDirty(false);onNotice('Profile settings saved to your account.')
