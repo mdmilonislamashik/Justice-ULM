@@ -1,27 +1,27 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-import SocialHub from './SocialHub'
-import Reels from './Reels'
-import LiveStreaming from './LiveStreaming'
-import CommunicationsHub from './CommunicationsHub'
-import PostScheduler from './PostScheduler'
-import CommunityModules from './CommunityModules'
-import Marketplace from './Marketplace'
-import CreatorDashboard from './CreatorDashboard'
+const SocialHub = lazy(() => import('./SocialHub'))
+const Reels = lazy(() => import('./Reels'))
+const LiveStreaming = lazy(() => import('./LiveStreaming'))
+const CommunicationsHub = lazy(() => import('./CommunicationsHub'))
+const PostScheduler = lazy(() => import('./PostScheduler'))
+const CommunityModules = lazy(() => import('./CommunityModules'))
+const Marketplace = lazy(() => import('./Marketplace'))
+const CreatorDashboard = lazy(() => import('./CreatorDashboard'))
 import TrackedVideo from './TrackedVideo'
-import AdCenter from './AdCenter'
-import AdApprovalDashboard from './AdApprovalDashboard'
+const AdCenter = lazy(() => import('./AdCenter'))
+const AdApprovalDashboard = lazy(() => import('./AdApprovalDashboard'))
 import KYCVerification from './KYCVerification'
-import Memories from './Memories'
-import AdminControlPanel from './AdminControlPanel'
 import ContentEnforcementNotice from './ContentEnforcementNotice'
 import SupportCenter from './SupportCenter'
 import AccountSettingsCenter from './AccountSettingsCenter'
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
 import JusticeLegalLibrary from './JusticeLegalLibrary'
 import PostViewTracker from './PostViewTracker'
+const Memories = lazy(() => import('./Memories'))
+const AdminControlPanel = lazy(() => import('./AdminControlPanel'))
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Live Streaming","Calls & Sessions","Post Scheduler","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
 const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn]
@@ -1468,6 +1468,7 @@ export default function App() {
       <div className="profile-view-posts"><h3>Posts</h3>{profileLoading ? <p>Loading profile…</p> : viewedProfilePosts.length ? viewedProfilePosts.map(item => <article className="profile-view-post" key={item.id}>{decodeCodePost(item.content) ? <CodePostCard content={item.content}/> : isLegacyHtmlPost(item.content) ? <LegacyHtmlPostCard content={item.content}/> : <p>{item.content}</p>}{item.media_url && (item.media_type === "image" ? <img src={item.media_url} alt="Post attachment"/> : item.media_type === "video" ? <TrackedVideo postId={item.id} userId={session?.user.id || ''} src={item.media_url}/> : <a href={item.media_url} target="_blank" rel="noreferrer">Open attachment</a>)}<small>{new Date(item.created_at).toLocaleString("en-US")}</small></article>) : <p>No public posts yet.</p>}</div>
       </>}
     </section></div>}
+    <Suspense fallback={<div className="global-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner"/><b>{preferredLanguage==='bn'?'বিভাগ লোড হচ্ছে…':'Loading section…'}</b><small>JUSTICE ULM</small></div></div>}>
     {activeSocialSection === 'Live Streaming' && session && <LiveStreaming userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Calls & Sessions' && session && <CommunicationsHub userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Post Scheduler' && session && <PostScheduler userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
@@ -1480,9 +1481,9 @@ export default function App() {
     {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Admin Control' && session && isPlatformAdmin && <AdminControlPanel userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Admin Control' && session && !isPlatformAdmin && <section className="admin-access-denied" role="alert"><ShieldCheck size={24}/><h2>প্রবেশাধিকার নেই</h2><p>এই Admin Control Panel শুধুমাত্র অনুমোদিত অ্যাডমিন অ্যাকাউন্টের জন্য।</p><button type="button" className="primary" onClick={closeSocialSection}>হোমে ফিরে যান</button></section>}
-
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} onOpenProfile={openUserProfile} />}
     {activeSocialSection && !['Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends','Reels','Live Streaming','Calls & Sessions','Post Scheduler','Pages','Saved','Birthdays','Events'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
+    </Suspense>
     {initialLoading && <div className="global-loading" role="status" aria-live="polite" aria-busy="true"><div className="loading-card"><span className="loading-spinner"/><b>Justice ULM প্রস্তুত হচ্ছে…</b><small>JUSTICE ULM</small></div></div>}
     {showGlobalSearch && <div className="modal-backdrop global-search-backdrop" onClick={()=>setShowGlobalSearch(false)}><section role="dialog" aria-modal="true" aria-label="Global Search" onClick={e=>e.stopPropagation()} style={{width:"min(680px,94vw)",maxHeight:"86vh",overflow:"hidden",display:"flex",flexDirection:"column",background:"var(--surface,#fff)",color:"var(--text,#172033)",borderRadius:20,border:"1px solid var(--border,#e5e7eb)",boxShadow:"0 24px 80px rgba(0,0,0,.28)"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 20px",borderBottom:"1px solid var(--border,#e5e7eb)"}}><div><small style={{letterSpacing:1,color:"var(--muted,#667085)"}}>JUSTICE ULM</small><h2 style={{margin:"4px 0 0",fontSize:21}}>সবকিছু সার্চ করুন</h2></div><button type="button" className="close-btn" onClick={()=>setShowGlobalSearch(false)} aria-label="Close"><X size={20}/></button></header>
