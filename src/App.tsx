@@ -196,7 +196,7 @@ export default function App() {
   const [emailNotifications, setEmailNotifications] = useState(false)
   const [isDeactivated, setIsDeactivated] = useState(false)
   const [defaultVisibility, setDefaultVisibility] = useState<'public'|'followers'|'private'>(() => (localStorage.getItem('justice-ulm-visibility') as 'public'|'followers'|'private') || 'public')
-  const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>('en')
+  const [preferredLanguage, setPreferredLanguage] = useState<'bn'|'en'>(() => localStorage.getItem('justice-ulm-site-language') === 'bn' ? 'bn' : 'en')
   const [colorMode, setColorMode] = useState<'light'|'dark'|'system'>(() => (localStorage.getItem('justice-ulm-color-mode') as 'light'|'dark'|'system') || 'system')
   useEffect(() => {
     const root = document.documentElement
@@ -224,9 +224,9 @@ export default function App() {
   useEffect(() => {
     const handleLanguageChange = (event: Event) => {
       const next = (event as CustomEvent<string>).detail
-      if (next === 'en') {
-        localStorage.setItem('justice-ulm-site-language', 'en')
-        setPreferredLanguage('en')
+      if (next === 'en' || next === 'bn') {
+        localStorage.setItem('justice-ulm-site-language', next)
+        setPreferredLanguage(next)
       }
     }
     window.addEventListener('justice-language-change', handleLanguageChange)
@@ -1236,7 +1236,7 @@ export default function App() {
         <button type="button" className="brand-mark brand-library-button" onClick={() => { setLawLibraryOpen(true); setLawSearch(''); window.history.pushState({ justicePage: 'legal-library' }, '', '#legal-library'); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }} aria-label="Open Justice ULM Legal Library" title="Justice Library"><Scale size={23}/></button>
         <button type="button" className="brand-home-button" onClick={() => { setRouteLoading(true); setLawLibraryOpen(false); clearActiveRoute(); setPostCollection('feed'); setActivePrimaryNav('News Feed'); window.history.replaceState(null, '', window.location.pathname + window.location.search); window.setTimeout(() => { document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setRouteLoading(false); }, 520); }} aria-label="Go to Justice ULM home page" title="Home"><span>Justice <b>ULM</b></span><small>Your Voice. Your Rights. Your Justice.</small></button>
       </div>
-      <div className="top-actions">{session && <button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button>}<button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
+      <div className="top-actions">{session && <button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button>}<label className="language-switcher" style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid var(--border,#d0d5dd)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text,#172033)",fontSize:12,fontWeight:750}}><span aria-hidden="true">🌐</span><select aria-label="Website language" value={preferredLanguage} onChange={e=>{const next=e.target.value as "bn"|"en";setPreferredLanguage(next);localStorage.setItem("justice-ulm-site-language",next)}} style={{maxWidth:86,border:0,outline:0,background:"transparent",color:"inherit",font:"inherit"}}><option value="bn">বাংলা</option><option value="en">English</option></select></label><button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
     </header>
     {session ? (!activeSocialSection ? <main className="layout">
       <aside className="left-panel">
