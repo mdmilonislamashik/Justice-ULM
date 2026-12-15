@@ -42,6 +42,29 @@ Deno.serve(async (req: Request) => {
   };
 
   try {
+    if (action === "content-report") {
+      const postId = text(body.postId, 64);
+      const reason = text(body.reason, 40);
+      const details = text(body.details, 3000);
+      if (!validUuid(postId) || !["spam","harassment","hate","violence","nudity","copyright","misinformation","other"].includes(reason)) {
+        return reply({ ok: false, message: "পোস্ট বা রিপোর্টের কারণ সঠিক নয়।" }, 400);
+      }
+      const { data: post, error: postError } = await admin.from("posts").select("id,user_id,trashed_at").eq("id", postId).maybeSingle();
+      if (postError) throw postError;
+      if (!post || post.trashed_at) return reply({ ok: false, message: "পোস্টটি পাওয়া যায়নি বা আর রিপোর্ট করা যাবে না।" }, 404);
+      if (post.user_id === actorId) return reply({ ok: false, message: "নিজের পোস্ট রিপোর্ট করা যাবে না।" }, 400);
+      const { count, error: countError } = await admin.from("content_reports").select("id",{count:"exact",head:true})
+        .eq("reporter_id",actorId).gte("created_at",new Date(Date.now()-86400000).toISOString());
+      if (countError) throw countError;
+      if ((count||0)>=20) return reply({ ok:false,message:"২৪ ঘণ্টায় সর্বোচ্চ ২০টি রিপোর্ট জমা দেওয়া যাবে।" },429);
+      const { data: report, error } = await admin.from("content_reports").insert({
+        post_id: postId, reporter_id: actorId, reported_user_id: post.user_id, reason, details: details || null,
+      }).select("id,status,created_at").single();
+      if (error?.code === "23505") return reply({ ok:false,message:"এই পোস্টটি আপনি আগেই রিপোর্ট করেছেন।" },409);
+      if (error) throw error;
+      return reply({ ok:true,report,message:"রিপোর্ট জমা হয়েছে। Admin পর্যালোচনা করবেন।" });
+    }
+
     if (action === "ticket-create") {
       const category = text(body.category, 30);
       const subject = text(body.subject, 160);
