@@ -236,7 +236,7 @@ Deno.serve(async (req: Request) => {
       const title = String(body.title || "").trim().slice(0,120);
       const startsAt = String(body.starts_at || "");
       const endsAt = body.ends_at ? String(body.ends_at) : null;
-      if (title.length < 3 || Number.isNaN(Date.parse(startsAt)) || (endsAt && (Number.isNaN(Date.parse(endsAt)) || Date.parse(endsAt) <= Date.parse(startsAt)))) {
+      if (title.length < 3 || Number.isNaN(Date.parse(startsAt)) || Date.parse(startsAt) <= Date.now() || (endsAt && (Number.isNaN(Date.parse(endsAt)) || Date.parse(endsAt) <= Date.parse(startsAt)))) {
         return reply({ success: false, error: "ইভেন্টের নাম ও সময় সঠিকভাবে দিন।" }, 400);
       }
       const visibility = String(body.visibility || "public");
