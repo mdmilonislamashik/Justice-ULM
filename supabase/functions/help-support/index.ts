@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
       if (!validUuid(postId) || !["spam","harassment","hate","violence","nudity","copyright","misinformation","other"].includes(reason)) {
         return reply({ ok: false, message: "পোস্ট বা রিপোর্টের কারণ সঠিক নয়।" }, 400);
       }
-      const { data: post, error: postError } = await admin.from("posts").select("id,user_id,trashed_at").eq("id", postId).maybeSingle();
+      const { data: post, error: postError } = await caller.from("posts").select("id,user_id,trashed_at").eq("id", postId).maybeSingle();
       if (postError) throw postError;
       if (!post || post.trashed_at) return reply({ ok: false, message: "পোস্টটি পাওয়া যায়নি বা আর রিপোর্ট করা যাবে না।" }, 404);
       if (post.user_id === actorId) return reply({ ok: false, message: "নিজের পোস্ট রিপোর্ট করা যাবে না।" }, 400);
