@@ -20,7 +20,7 @@ Deno.serve(async(req:Request)=>{
  let input:Record<string,unknown>;
  try{input=await req.json()}catch{return reply({success:false,error:"JSON অনুরোধ সঠিক নয়।"},400)}
  const action=clean(input.action,40);
- const flags:Record<string,string>={call_create:"voice_calling",call_join:"voice_calling",call_end:"voice_calling",video_call_create:"video_calling",video_call_join:"video_calling",video_call_end:"video_calling",chat_send:"live_chat_streaming",chat_list:"live_chat_streaming",schedule_create:"live_session_platform",schedule_list:"live_session_platform",schedule_register:"live_session_platform",schedule_cancel:"live_session_platform",schedule_start:"live_session_platform",session_join:"live_session_platform"};
+ const flags:Record<string,string>={call_list:"voice_calling",call_create:"voice_calling",call_join:"voice_calling",call_end:"voice_calling",video_call_create:"video_calling",video_call_join:"video_calling",video_call_end:"video_calling",chat_send:"live_chat_streaming",chat_list:"live_chat_streaming",schedule_create:"live_session_platform",schedule_list:"live_session_platform",schedule_register:"live_session_platform",schedule_cancel:"live_session_platform",schedule_start:"live_session_platform",session_join:"live_session_platform"};
  const featureKey=flags[action];
  if(!featureKey) return reply({success:false,error:"Action সমর্থিত নয়।"},400);
  try{
@@ -32,6 +32,15 @@ Deno.serve(async(req:Request)=>{
   if(!permission?.can_view||!permission?.can_use) return reply({success:false,error:"ব্যবহারের অনুমতি নেই।"},403);
   const lkUrl=Deno.env.get("LIVEKIT_URL"),lkKey=Deno.env.get("LIVEKIT_API_KEY"),lkSecret=Deno.env.get("LIVEKIT_API_SECRET");
   const tokenFor=(room:string,canPublish:boolean)=>{if(!lkUrl||!lkKey||!lkSecret) throw new Error("LiveKit credentials are not configured");const token=new AccessToken(lkKey,lkSecret,{identity:user.id,name:clean(user.user_metadata?.display_name||user.email||"Member",80),ttl:"2h"});token.addGrant({roomJoin:true,room,canPublish,canSubscribe:true,canPublishData:true});return token.toJwt()};
+  if(action==="call_list"){
+   const {data:parts,error}=await db.from("call_participants").select("call_id,participant_role,joined_at").eq("user_id",user.id).order("joined_at",{ascending:false}).limit(30);
+   if(error) throw error;
+   const ids=(parts||[]).map((p:any)=>p.call_id);
+   if(!ids.length) return reply({success:true,calls:[]});
+   const {data:calls,error:ce}=await db.from("call_sessions").select("id,created_by,call_type,status,created_at,started_at,ended_at").in("id",ids).order("created_at",{ascending:false});
+   if(ce) throw ce;
+   return reply({success:true,calls:calls||[]});
+  }
   if(action==="call_create"||action==="video_call_create"){
    const target=clean(input.target_user_id,64),type=action==="call_create"?"voice":"video";
    if(!target||target===user.id) return reply({success:false,error:"একজন বৈধ প্রাপক নির্বাচন করুন।"},400);
@@ -76,9 +85,13 @@ Deno.serve(async(req:Request)=>{
     if(me) throw me;
     return reply({success:true,message});
    }
-   const {data:messages,error:le}=await db.from("live_chat_messages").select("id,sender_id,body,created_at,profiles:sender_id(display_name,username,avatar_url)").eq("session_id",id).is("deleted_at",null).order("created_at",{ascending:false}).limit(100);
+   const {data:messages,error:le}=await db.from("live_chat_messages").select("id,sender_id,body,created_at").eq("session_id",id).is("deleted_at",null).order("created_at",{ascending:false}).limit(100);
    if(le) throw le;
-   return reply({success:true,messages:(messages||[]).reverse()});
+   const senderIds=[...new Set((messages||[]).map((m:any)=>m.sender_id))];
+   const {data:profiles,error:pr}=senderIds.length?await db.from("profiles").select("id,display_name,username,avatar_url").in("id",senderIds):{data:[],error:null};
+   if(pr) throw pr;
+   const names=new Map((profiles||[]).map((p:any)=>[p.id,p]));
+   return reply({success:true,messages:(messages||[]).reverse().map((m:any)=>({...m,profile:names.get(m.sender_id)||null}))});
   }
   if(action==="schedule_create"){
    const title=clean(input.title,120),description=clean(input.description,2000),scheduledAt=clean(input.scheduled_at,50),date=new Date(scheduledAt);
