@@ -3135,7 +3135,7 @@ button.post-protest-metric.is-active{
 .post-metrics-grid .post-metric-card small{font-size:7.5px!important;white-space:normal!important;line-height:1.1!important}
 .post-metrics-grid .post-metric-card>span{min-width:0!important}
 @media(max-width:420px){.post-metrics-grid{gap:4px!important;padding:5px!important}.post-metrics-grid .post-views-metric,.post-metrics-grid button.post-total-reactions,.post-metrics-grid button.post-protest-metric{min-height:43px!important;padding:4px 2px!important}.post-metrics-grid .post-metric-card b{font-size:11px!important}.post-metrics-grid .post-metric-card small{font-size:7px!important}}
-.profile-settings-form .settings-actions.profile-settings-global-actions{position:sticky!important;bottom:0!important;z-index:8!important;margin:0!important;padding:12px 0 calc(12px + env(safe-area-inset-bottom))!important;background:linear-gradient(180deg,rgba(255,255,255,.78),#fff 28%)!important;backdrop-filter:blur(12px);box-shadow:0 -8px 18px rgba(20,40,70,.05)}
+.profile-settings-form .settings-actions.profile-settings-global-actions{position:sticky!important;bottom:10px!important;z-index:8!important;margin:0!important;padding:12px 0 calc(12px + env(safe-area-inset-bottom))!important;background:linear-gradient(180deg,rgba(255,255,255,.78),#fff 28%)!important;backdrop-filter:blur(12px);box-shadow:0 -8px 18px rgba(20,40,70,.05)}
 .profile-settings-page{scroll-padding-bottom:110px}
 .profile-settings-form{padding-bottom:10px}
 .shared-original-post{margin:10px 0 12px;padding:12px;border:1px solid #dce5ef;border-radius:15px;background:linear-gradient(145deg,#fff,#f4f8fd);box-shadow:inset 0 1px 0 #fff,0 5px 15px rgba(20,40,70,.07)}
