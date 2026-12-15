@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Clapperboard, Heart, Eye, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, Play, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Clapperboard, Heart, Eye, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, Play, RefreshCw, Share2 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Reel = {
   id: string; user_id: string; content: string; media_url: string; media_type: string
-  created_at: string; reel_duration_seconds: number; reel_cover_url?: string | null; reel_audio_title?: string | null
+  created_at: string; reel_duration_seconds: number; reel_media_path?: string | null; reel_cover_url?: string | null; reel_audio_title?: string | null
   profiles?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null
   reel_stats?: { view_count?: number } | { view_count?: number }[] | null
   likes?: { user_id: string }[]
@@ -21,7 +21,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [showComposer, setShowComposer] = useState(false)
   const [caption, setCaption] = useState('')
   const [audioTitle, setAudioTitle] = useState('')
-  const visibility = 'public' as const
+  const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [video, setVideo] = useState<File | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -45,12 +45,28 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     } else {
       setReels((data.reels || []) as Reel[])
       setLiked(Object.fromEntries((data.reels || []).map((reel: Reel) => [reel.id, (reel.likes || []).some(item => item.user_id === userId)])))
-      setActive(0)
+      const targetId = new URLSearchParams(window.location.hash.split('?')[1] || '').get('reel');
+      const targetIndex = targetId ? (data.reels || []).findIndex((item: Reel) => item.id === targetId) : -1;
+      setActive(targetIndex >= 0 ? targetIndex : 0);
+      if (targetIndex >= 0) requestAnimationFrame(() => document.getElementById('reel-' + targetId)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     }
     setLoading(false)
   }, [userId])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (!reels.length || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => {
+      const best = entries.filter(entry => entry.isIntersecting).sort((a,b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (!best) return;
+      const id = (best.target as HTMLElement).dataset.reelId;
+      const index = reels.findIndex(reel => reel.id === id);
+      if (index >= 0) setActive(index);
+    }, { threshold: [0.35, 0.6, 0.8] });
+    Object.values(videoRefs.current).forEach(el => { if (el) observer.observe(el.closest('[data-reel-id]') || el); });
+    return () => observer.disconnect();
+  }, [reels]);
 
   useEffect(() => {
     const current = reels[active]
@@ -84,13 +100,13 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     const safeName = video.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90)
     const path = userId + '/' + crypto.randomUUID() + '-' + safeName
     try {
-      const { error: uploadError } = await supabase.storage.from('post-media').upload(path, video, { contentType: video.type, upsert: false })
+      const { error: uploadError } = await supabase.storage.from('reels-private').upload(path, video, { contentType: video.type, upsert: false })
       if (uploadError) throw uploadError
       const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
         body: { action: 'publish', storage_path: path, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
       })
       if (publishError || !data?.success) {
-        await supabase.storage.from('post-media').remove([path])
+        await supabase.storage.from('reels-private').remove([path])
         throw new Error(data?.error || publishError?.message || 'Reel প্রকাশ করা যায়নি।')
       }
       setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setDuration(0)
@@ -172,13 +188,13 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       error ? <div className="reels-error"><b>Reels এখন খোলা যাচ্ছে না</b><p>{error}</p><button className="reels-action" onClick={() => void load()}>আবার চেষ্টা করুন</button></div> :
       <div className="reels-layout">
         <section className="reels-stream" aria-label="Reels feed">
-          {reels.length ? reels.map((reel,index) => <article className="reel-card" key={reel.id} onMouseEnter={() => setActive(index)}>
-            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
+          {reels.length ? reels.map((reel,index) => <article className="reel-card" id={'reel-' + reel.id} data-reel-id={reel.id} key={reel.id} onMouseEnter={() => setActive(index)}>
+            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url || undefined} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
             <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
-            <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>Like</small><button onClick={() => void openComments(reel)} aria-label="Comments"><MessageCircle/></button><small>{reel.comments?.length || 0}</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={async () => { try { await navigator.clipboard.writeText(window.location.origin + '/#/reels?reel=' + reel.id); onNotice('Reel লিংক কপি হয়েছে।') } catch { onNotice('Reel লিংক কপি করা যায়নি।') } }} aria-label="Share"><Play/></button><small>Share</small></div>
+            <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>{reel.likes?.length || 0}</small><button onClick={() => void openComments(reel)} aria-label="Comments"><MessageCircle/></button><small>{reel.comments?.length || 0}</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={async () => { const url = window.location.origin + '/#/reels?reel=' + reel.id; try { if (navigator.share) await navigator.share({ title: 'JUSTICE ULM Reel', url }); else { await navigator.clipboard.writeText(url); onNotice('Reel লিংক কপি হয়েছে।'); } } catch (err) { if (!(err instanceof Error && err.name === 'AbortError')) onNotice('Reel শেয়ার করা যায়নি।'); } }} aria-label="Share"><Share2/></button><small>Share</small></div>
           </article>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
         </section>
-        <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ২৫ MB</li><li>পোস্টের privacy control</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
+        <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ২৫ MB</li><li>Public, Followers ও Private privacy</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
       </div>}
     {commentingReel && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) setCommentingReel(null) }}><section className="reels-modal">
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Reel Comments</h2><button type="button" className="reels-action reels-muted" onClick={() => setCommentingReel(null)}><X size={18}/></button></div>
@@ -192,7 +208,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
       <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
       <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
-      <label className="reels-field"><span>Visibility</span><select value="public" disabled><option value="public">Public</option></select><small>Private/Followers media delivery নিরাপদভাবে যুক্ত না হওয়া পর্যন্ত শুধু Public Reel চালু থাকবে।</small></label>
+      <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>ভিডিওটি private storage-এ থাকবে। নির্বাচিত audience ছাড়া অন্যরা ভিডিও দেখতে পারবে না।</small></label>
       <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video || busy}>{busy ? 'Publishing…' : 'Publish Reel'}</button></div>
     </form></div>}
   </main>
