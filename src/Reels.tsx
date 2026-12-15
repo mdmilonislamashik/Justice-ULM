@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Clapperboard, Heart, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, RefreshCw, Share2 } from 'lucide-react'
-import { supabase } from './lib/supabase'
+import { supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
 
 type Reel = {
   id: string; user_id: string; content: string; media_url: string; media_type: string
@@ -101,10 +101,10 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (sessionError || !token) { reject(new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')); return }
-      const endpoint = supabase.supabaseUrl + '/storage/v1/object/reels-private/' + path.split('/').map(encodeURIComponent).join('/')
+      const endpoint = (supabaseUrl ?? '') + '/storage/v1/object/reels-private/' + path.split('/').map(encodeURIComponent).join('/')
       const xhr = new XMLHttpRequest()
       xhr.open('POST', endpoint)
-      xhr.setRequestHeader('apikey', supabase.supabaseKey)
+      xhr.setRequestHeader('apikey', (supabaseAnonKey ?? ''))
       xhr.setRequestHeader('Authorization', 'Bearer ' + token)
       xhr.setRequestHeader('Content-Type', file.type)
       xhr.setRequestHeader('x-upsert', 'false')
