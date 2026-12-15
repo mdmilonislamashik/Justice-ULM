@@ -8,7 +8,7 @@ type Reel = {
   created_at: string; reel_duration_seconds: number; reel_audio_title?: string | null
   profiles?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null
   reel_stats?: { view_count?: number } | { view_count?: number }[] | null
-  likes?: { count?: number }[]; comments?: { count?: number }[]
+  likes?: { user_id: string }[]
 }
 
 type Props = { userId: string; onClose: () => void; onNotice: (message: string) => void }
@@ -39,6 +39,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       setReels([])
     } else {
       setReels((data.reels || []) as Reel[])
+      setLiked(Object.fromEntries((data.reels || []).map((reel: Reel) => [reel.id, (reel.likes || []).some(item => item.user_id === userId)])))
       setActive(0)
     }
     setLoading(false)
