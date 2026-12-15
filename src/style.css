@@ -3198,3 +3198,17 @@ button.post-protest-metric.is-active{
   .post-options-menu{min-width:min(220px,calc(100vw - 48px));max-width:calc(100vw - 48px)}
   .post-options-menu .post-report-menu-item{min-height:44px}
 }
+
+/* Responsive bilingual language switcher in the global header */
+.topbar .language-switcher{flex:0 0 auto;min-width:0}
+.topbar .language-switcher select{cursor:pointer;min-width:0}
+@media(max-width:520px){
+  .topbar{padding-left:10px;padding-right:10px;gap:6px}
+  .brand{gap:7px;font-size:17px;min-width:0}
+  .brand small{font-size:9px}
+  .top-actions{gap:5px;flex:0 0 auto}
+  .top-actions .icon-btn{padding:8px}
+  .top-actions .icon-btn span{display:none}
+  .topbar .language-switcher{padding:5px 6px!important;gap:3px!important}
+  .topbar .language-switcher select{max-width:64px!important;font-size:11px!important}
+}
