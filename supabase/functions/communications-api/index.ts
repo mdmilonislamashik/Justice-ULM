@@ -20,7 +20,7 @@ Deno.serve(async(req:Request)=>{
  let input:Record<string,unknown>;
  try{input=await req.json()}catch{return reply({success:false,error:"JSON অনুরোধ সঠিক নয়।"},400)}
  const action=clean(input.action,40);
- const flags:Record<string,string>={call_list:"voice_calling",call_create:"voice_calling",call_join:"voice_calling",call_end:"voice_calling",video_call_create:"video_calling",video_call_join:"video_calling",video_call_end:"video_calling",chat_send:"live_chat_streaming",chat_list:"live_chat_streaming",schedule_create:"live_session_platform",schedule_list:"live_session_platform",schedule_register:"live_session_platform",schedule_cancel:"live_session_platform",schedule_start:"live_session_platform",session_join:"live_session_platform",post_schedule_create:"automated_post_scheduling",post_schedule_list:"automated_post_scheduling",post_schedule_cancel:"automated_post_scheduling"};
+ const flags:Record<string,string>={call_list:"voice_calling",call_create:"voice_calling",call_join:"voice_calling",call_end:"voice_calling",call_leave:"voice_calling",video_call_create:"video_calling",video_call_join:"video_calling",video_call_end:"video_calling",chat_send:"live_chat_streaming",chat_list:"live_chat_streaming",schedule_create:"live_session_platform",schedule_list:"live_session_platform",schedule_register:"live_session_platform",schedule_cancel:"live_session_platform",schedule_start:"live_session_platform",session_join:"live_session_platform",post_schedule_create:"automated_post_scheduling",post_schedule_list:"automated_post_scheduling",post_schedule_cancel:"automated_post_scheduling"};
  const featureKey=flags[action];
  if(!featureKey) return reply({success:false,error:"Action সমর্থিত নয়।"},400);
  try{
