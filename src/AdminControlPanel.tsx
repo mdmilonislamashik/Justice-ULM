@@ -134,23 +134,26 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
           </div>
           <small style={{display:"block",color:"var(--muted,#667085)",overflowWrap:"anywhere",marginTop:5}}>Case: {c.id} · Post: {c.post_id||"—"} · User: {c.owner_id||"—"}</small>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",fontSize:12,marginTop:8}}>
-            <span>Scan: {c.match_type==="exact_internal_hash"?"Exact internal duplicate":"Technical scan only"}</span>
+            <span>Scan: {c.match_type==="external_reference_match"?"Verified external reference hash match":c.match_type==="exact_internal_hash"?"Exact duplicate inside Justice ULM":"Technical scan only"}</span>
             <span>· Confidence: {Number(c.match_confidence||0)}%</span>
             <span>· Source declared: {c.declared_source||"Not specified"}</span>
           </div>
           {c.content_excerpt&&<p style={{fontSize:13,lineHeight:1.6,whiteSpace:"pre-wrap",overflowWrap:"anywhere",margin:"8px 0"}}>{c.content_excerpt}</p>}
           {c.media_url&&<a href={c.media_url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:8}}>মিডিয়া খুলুন ↗</a>}
+          {c.matched_platform&&<div style={{fontSize:12,marginTop:6}}>Reference platform: <b>{c.matched_platform}</b></div>}
           {c.matched_post_id&&<div style={{fontSize:12,marginTop:6,overflowWrap:"anywhere"}}>মিল পাওয়া পোস্ট: {c.matched_post_id}</div>}
+          {c.evidence_url&&<a href={c.evidence_url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:6}}>Reference rights evidence ↗</a>}
+          {c.file_scan&&<small style={{display:"block",marginTop:6,color:"var(--muted,#667085)"}}>File scan: {c.file_scan.detected_format||c.file_scan.mime_type||"Unknown"} · {Number(c.file_scan.size_bytes||0)>0?(Number(c.file_scan.size_bytes)/1048576).toFixed(2)+" MB":"Size unavailable"} · Signature: {c.file_scan.signature_match===true?"Match":c.file_scan.signature_match===false?"Mismatch":"Unverified"}</small>}
           {c.content_hash&&<small style={{display:"block",marginTop:5,overflowWrap:"anywhere",color:"var(--muted,#667085)"}}>SHA-256: {c.content_hash}</small>}
           {c.decision&&<p style={{fontSize:13,margin:"8px 0 0"}}>সিদ্ধান্ত: <b>{c.decision}</b> · {c.decision_note||""}</p>}
           {pending&&<>
             <textarea rows={2} value={notes[c.id]??""} onChange={e=>setNotes(old=>({...old,[c.id]:e.target.value}))} placeholder="পর্যালোচনার কারণ / নোট লিখুন" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:10,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
-            <input value={evidenceUrls[c.id]??""} onChange={e=>setEvidenceUrls(old=>({...old,[c.id]:e.target.value}))} placeholder="Copyright প্রমাণের URL (Strike-এর জন্য বাধ্যতামূলক)" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:7,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
+            <input value={evidenceUrls[c.id]??""} onChange={e=>setEvidenceUrls(old=>({...old,[c.id]:e.target.value}))} placeholder="Copyright প্রমাণের URL (Verified Reference match ছাড়া Strike হবে না)" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:7,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
             <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:9}}>
               <button style={btn} disabled={busy} onClick={()=>void act({action:"moderation_decision",caseId:c.id,decision:"clear",note:"No policy violation found after review."})}>Clear / No violation</button>
               <button style={btn} disabled={busy||!(notes[c.id]||"").trim()} onClick={()=>void act({action:"moderation_decision",caseId:c.id,decision:"warning",note:notes[c.id]||""})}>Issue warning</button>
               <button style={btn} disabled={busy||!(notes[c.id]||"").trim()} onClick={()=>void act({action:"moderation_decision",caseId:c.id,decision:"remove",note:notes[c.id]||""})}>Remove content</button>
-              <button style={danger} disabled={busy||!(notes[c.id]||"").trim()||!(evidenceUrls[c.id]||"").startsWith("https://")} onClick={()=>{if(window.confirm("প্রমাণ যাচাই করে নিশ্চিত হয়েছেন যে কনটেন্টটি অন্যের কপিরাইট লঙ্ঘন করেছে? তাহলে Copyright Strike রেকর্ড হবে।"))void act({action:"moderation_decision",caseId:c.id,decision:"copyright_strike",note:notes[c.id]||"",evidenceUrl:evidenceUrls[c.id]||""})}}>Copyright Strike (Evidence required)</button>
+              <button style={danger} disabled={busy||c.match_type!=="external_reference_match"||!(notes[c.id]||"").trim()||!(evidenceUrls[c.id]||"").startsWith("https://")} onClick={()=>{if(window.confirm("প্রমাণ যাচাই করে নিশ্চিত হয়েছেন যে কনটেন্টটি অন্যের কপিরাইট লঙ্ঘন করেছে? তাহলে Copyright Strike রেকর্ড হবে।"))void act({action:"moderation_decision",caseId:c.id,decision:"copyright_strike",note:notes[c.id]||"",evidenceUrl:evidenceUrls[c.id]||""})}}>Copyright Strike (Evidence required)</button>
             </div>
           </>}
         </article>})}
