@@ -101,7 +101,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (sessionError || !token) { reject(new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')); return }
-      const endpoint = supabase.storageUrl + '/object/reels-private/' + path.split('/').map(encodeURIComponent).join('/')
+      const endpoint = supabase.supabaseUrl + '/storage/v1/object/reels-private/' + path.split('/').map(encodeURIComponent).join('/')
       const xhr = new XMLHttpRequest()
       xhr.open('POST', endpoint)
       xhr.setRequestHeader('apikey', supabase.supabaseKey)
