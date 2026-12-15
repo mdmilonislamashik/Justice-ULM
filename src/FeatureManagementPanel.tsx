@@ -68,6 +68,8 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
   async function updatePermission(feature:Feature, permission:Permission, field:keyof Pick<Permission,"can_view"|"can_use"|"can_manage_own"|"can_moderate">, value:boolean) {
     if (!supabase || busy) return;
     const next = {...permission,[field]:value};
+    if (field==="can_view" && !value) next.can_moderate=false;
+    if (field==="can_use" && !value) next.can_manage_own=false;
     if (next.can_manage_own && !next.can_use) { setError("নিজস্ব ব্যবস্থাপনার অনুমতির জন্য ব্যবহার অনুমতি চালু থাকতে হবে।"); return; }
     if (next.can_moderate && !next.can_view) { setError("Moderation অনুমতির জন্য View অনুমতি চালু থাকতে হবে।"); return; }
     setBusy(feature.feature_key+":"+role); setError("");
