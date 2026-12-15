@@ -95,7 +95,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   }
 
   async function recordView(reel: Reel, el: HTMLVideoElement) {
-    if (!supabase || recorded.current.has(reel.id) || el.currentTime < 2) return
+    if (!supabase || (!el.ended && recorded.current.has(reel.id)) || el.currentTime < 2) return
     recorded.current.add(reel.id)
     const watched = Math.min(180000, Math.floor(el.currentTime * 1000))
     const { error: viewError } = await supabase.functions.invoke('reels-api', {
@@ -147,7 +147,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       <div className="reels-layout">
         <section className="reels-stream" aria-label="Reels feed">
           {reels.length ? reels.map((reel,index) => <article className="reel-card" key={reel.id} onMouseEnter={() => setActive(index)}>
-            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
+            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
             <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
             <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>Like</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={() => { void navigator.clipboard?.writeText(window.location.origin + '#/reels'); onNotice('Reels লিংক কপি করার চেষ্টা করা হয়েছে।') }} aria-label="Share"><Play/></button><small>Share</small></div>
           </article>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
