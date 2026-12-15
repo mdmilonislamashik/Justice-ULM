@@ -34,7 +34,7 @@ export default function AccountSettingsCenter({userId,initialSettings,initialMet
  const item=all.find(x=>x.label===selected)
  const open=(label:string)=>{setSelected(label);setLoading(true);window.setTimeout(()=>setLoading(false),350)}
  const save=async()=>{if(!supabase)return;setSaving(true);const {error}=await supabase.auth.updateUser({data:{...initialMetadata,justice_ulm_account_settings:settings}});setSaving(false);if(error){onNotice('Could not save setting: '+error.message);return}setDirty(false);onNotice('Account setting saved.')}
- const tile:React.CSSProperties={minHeight:46,padding:7,borderRadius:10,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e8eef7)',boxShadow:'2px 3px 7px rgba(100,116,139,.14)',color:'#243247',fontSize:11,fontWeight:800}
+ const tile={minHeight:46,padding:7,borderRadius:10,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e8eef7)',boxShadow:'2px 3px 7px rgba(100,116,139,.14)',color:'#243247',fontSize:11,fontWeight:800}
  return <div style={{display:'grid',gap:8}}>
   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><b style={{fontSize:13}}>Account settings</b><small style={{color:'#64748b'}}>20 sectors · 200 controls</small></div>
   <label style={{position:'relative'}}><Search size={14} style={{position:'absolute',left:10,top:10,color:'#64748b'}}/><input value={query} onChange={e=>{setQuery(e.target.value);setSector(null);setSelected(null)}} placeholder="Search settings…" style={{width:'100%',boxSizing:'border-box',padding:'8px 9px 8px 32px',borderRadius:10,border:'1px solid #cbd5e1',background:'#f8fafc',fontSize:12}}/></label>
