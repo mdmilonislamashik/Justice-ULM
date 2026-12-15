@@ -20,7 +20,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [showComposer, setShowComposer] = useState(false)
   const [caption, setCaption] = useState('')
   const [audioTitle, setAudioTitle] = useState('')
-  const [visibility, setVisibility] = useState<'public'|'followers'|'private'>('public')
+  const visibility = 'public' as const
   const [video, setVideo] = useState<File | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -43,7 +43,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       setActive(0)
     }
     setLoading(false)
-  }, [])
+  }, [userId])
 
   useEffect(() => { void load() }, [load])
 
@@ -160,7 +160,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
       <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
       <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
-      <label className="reels-field"><span>Privacy</span><select value={visibility} onChange={e => setVisibility(e.target.value as any)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select></label>
+      <label className="reels-field"><span>Visibility</span><select value="public" disabled><option value="public">Public</option></select><small>Private/Followers media delivery নিরাপদভাবে যুক্ত না হওয়া পর্যন্ত শুধু Public Reel চালু থাকবে।</small></label>
       <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video || busy}>{busy ? 'Publishing…' : 'Publish Reel'}</button></div>
     </form></div>}
   </main>
