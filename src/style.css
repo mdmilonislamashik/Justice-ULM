@@ -3164,3 +3164,37 @@ button.post-protest-metric.is-active{
 .post-comments-panel .protest-comment-composer{border-color:#dce6f2!important;background:#fff!important}
 .post-comments-panel .comment-thread{padding:10px;border:1px solid #e3eaf2;border-radius:12px;background:#fff}
 .post-comments-panel .comment-reply-item{margin-left:36px}
+
+
+/* Accessible raised 3D report action in each post overflow menu */
+.post-options-menu .post-report-menu-item{
+  position:relative;
+  margin:2px 0 7px;
+  border:1px solid #fecaca!important;
+  border-bottom:3px solid #be123c!important;
+  border-radius:11px!important;
+  background:linear-gradient(145deg,#fff7f7 0%,#ffe4e6 100%)!important;
+  color:#9f1239!important;
+  font-weight:800!important;
+  box-shadow:0 3px 0 #fecdd3,0 7px 13px rgba(159,18,57,.14),inset 0 1px 0 rgba(255,255,255,.95);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.post-options-menu .post-report-menu-item:hover{
+  background:linear-gradient(145deg,#fff1f2 0%,#fecdd3 100%)!important;
+  box-shadow:0 5px 0 #fda4af,0 10px 17px rgba(159,18,57,.2),inset 0 1px 0 #fff;
+  transform:translateY(-2px);
+}
+.post-options-menu .post-report-menu-item:active{
+  transform:translateY(2px);
+  border-bottom-width:1px!important;
+  box-shadow:0 1px 0 #fda4af,0 2px 5px rgba(159,18,57,.15),inset 0 2px 5px rgba(159,18,57,.08);
+}
+.post-options-menu .post-report-menu-item:focus-visible,
+.post-options>summary:focus-visible{
+  outline:3px solid #60a5fa;
+  outline-offset:3px;
+}
+@media(max-width:520px){
+  .post-options-menu{min-width:min(220px,calc(100vw - 48px));max-width:calc(100vw - 48px)}
+  .post-options-menu .post-report-menu-item{min-height:44px}
+}
