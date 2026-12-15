@@ -222,8 +222,27 @@ Deno.serve(async (req: Request) => {
         const { error: eventUpdateError } = await admin.from("content_enforcement_events").update({ is_active: false }).eq("id", appeal.enforcement_event_id);
         if (eventUpdateError) throw eventUpdateError;
         if (appeal.moderation_case_id) {
-          const { error: caseUpdateError } = await admin.from("content_moderation_cases").update({ status: "appealed", decision_note: note }).eq("id", appeal.moderation_case_id);
-          if (caseUpdateError) console.error("appeal case update failed", caseUpdateError.message);
+          const { data: moderationCase, error: caseReadError } = await admin.from("content_moderation_cases")
+            .select("id,post_id").eq("id", appeal.moderation_case_id).maybeSingle();
+          if (caseReadError) throw caseReadError;
+          const { error: caseUpdateError } = await admin.from("content_moderation_cases").update({
+            status: "cleared", decision: "clear", strike_issued: false, decision_note: note,
+            reviewed_at: new Date().toISOString(), reviewer_id: actorId,
+          }).eq("id", appeal.moderation_case_id);
+          if (caseUpdateError) throw caseUpdateError;
+          if (moderationCase?.post_id) {
+            const { data: post, error: postReadError } = await admin.from("posts")
+              .select("id,moderation_original_visibility").eq("id", moderationCase.post_id).maybeSingle();
+            if (postReadError) throw postReadError;
+            if (post) {
+              const { error: restoreError } = await admin.from("posts").update({
+                visibility: post.moderation_original_visibility || "public",
+                moderation_hold: false, moderation_original_visibility: null,
+                detection_status: "appeal_overturned",
+              }).eq("id", post.id);
+              if (restoreError) throw restoreError;
+            }
+          }
         }
       }
       await audit("appeal_" + decision, appealId, appeal.user_id);
