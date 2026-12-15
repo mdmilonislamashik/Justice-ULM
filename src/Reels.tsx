@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Clapperboard, Heart, Eye, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, Play, RefreshCw, Share2 } from 'lucide-react'
+import { ArrowLeft, Clapperboard, Heart, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, RefreshCw, Share2 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Reel = {
