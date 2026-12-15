@@ -20,7 +20,7 @@ Deno.serve(async(req:Request)=>{
  let input:Record<string,unknown>;
  try{input=await req.json()}catch{return reply({success:false,error:"JSON অনুরোধ সঠিক নয়।"},400)}
  const action=clean(input.action,40);
- const flags:Record<string,string>={call_list:"voice_calling",call_create:"voice_calling",call_join:"voice_calling",call_end:"voice_calling",video_call_create:"video_calling",video_call_join:"video_calling",video_call_end:"video_calling",chat_send:"live_chat_streaming",chat_list:"live_chat_streaming",schedule_create:"live_session_platform",schedule_list:"live_session_platform",schedule_register:"live_session_platform",schedule_cancel:"live_session_platform",schedule_start:"live_session_platform",session_join:"live_session_platform"};
+ const flags:Record<string,string>={call_list:"voice_calling",call_create:"voice_calling",call_join:"voice_calling",call_end:"voice_calling",video_call_create:"video_calling",video_call_join:"video_calling",video_call_end:"video_calling",chat_send:"live_chat_streaming",chat_list:"live_chat_streaming",schedule_create:"live_session_platform",schedule_list:"live_session_platform",schedule_register:"live_session_platform",schedule_cancel:"live_session_platform",schedule_start:"live_session_platform",session_join:"live_session_platform",post_schedule_create:"automated_post_scheduling",post_schedule_list:"automated_post_scheduling",post_schedule_cancel:"automated_post_scheduling"};
  const featureKey=flags[action];
  if(!featureKey) return reply({success:false,error:"Action সমর্থিত নয়।"},400);
  try{
@@ -92,6 +92,27 @@ Deno.serve(async(req:Request)=>{
    if(pr) throw pr;
    const names=new Map((profiles||[]).map((p:any)=>[p.id,p]));
    return reply({success:true,messages:(messages||[]).reverse().map((m:any)=>({...m,profile:names.get(m.sender_id)||null}))});
+  }
+  if(action==="post_schedule_create"){
+   const content=clean(input.content,10000),mediaUrl=clean(input.media_url,2000)||null,mediaType=clean(input.media_type,30)||null,visibility=clean(input.visibility,20)||"public",scheduledAt=clean(input.scheduled_at,50),date=new Date(scheduledAt);
+   if(!content||!Number.isFinite(date.getTime())||date.getTime()<Date.now()+60000||date.getTime()>Date.now()+365*86400000||!["public","followers","private"].includes(visibility)) return reply({success:false,error:"পোস্টের লেখা, গোপনীয়তা ও আগামী ১ মিনিট থেকে ১ বছরের মধ্যে সময় দিন।"},400);
+   const {data:scheduled,error}=await db.from("scheduled_posts").insert({user_id:user.id,content,media_url:mediaUrl,media_type:mediaType,visibility,scheduled_at:date.toISOString()}).select("id,content,media_url,media_type,visibility,scheduled_at,status,created_at").single();
+   if(error) throw error;
+   return reply({success:true,scheduled_post:scheduled});
+  }
+  if(action==="post_schedule_list"){
+   const {data:scheduled,error}=await db.from("scheduled_posts").select("id,content,media_url,media_type,visibility,scheduled_at,status,published_post_id,last_error,created_at").eq("user_id",user.id).order("scheduled_at",{ascending:true}).limit(100);
+   if(error) throw error;
+   return reply({success:true,scheduled_posts:scheduled||[]});
+  }
+  if(action==="post_schedule_cancel"){
+   const id=clean(input.scheduled_post_id,64);
+   const {data:scheduled,error}=await db.from("scheduled_posts").select("id,status").eq("id",id).eq("user_id",user.id).maybeSingle();
+   if(error) throw error;
+   if(!scheduled||scheduled.status!=="pending") return reply({success:false,error:"শুধু Pending পোস্ট বাতিল করা যাবে।"},404);
+   const {error:cancelError}=await db.from("scheduled_posts").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",user.id);
+   if(cancelError) throw cancelError;
+   return reply({success:true});
   }
   if(action==="schedule_create"){
    const title=clean(input.title,120),description=clean(input.description,2000),scheduledAt=clean(input.scheduled_at,50),date=new Date(scheduledAt);
