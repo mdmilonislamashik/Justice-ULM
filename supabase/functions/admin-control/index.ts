@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
         admin.from("comments").select("id,user_id,post_id,body,created_at,trashed_at,profiles!comments_user_id_fkey(display_name,username)").order("created_at", { ascending: false }).limit(100),
         admin.from("kyc_submissions").select("id,user_id,selfie_path,status,review_note,submitted_at,reviewed_at").order("submitted_at", { ascending: false }).limit(200),
         admin.from("admin_audit_logs").select("id,actor_id,target_user_id,entity_type,entity_id,action,details,created_at").order("created_at", { ascending: false }).limit(100),
-        admin.from("content_moderation_cases").select("id,post_id,owner_id,content_hash,content_excerpt,media_type,media_url,declared_source,match_type,matched_post_id,matched_platform,match_confidence,status,decision,decision_note,evidence_url,strike_issued,created_at,reviewed_at").order("created_at", { ascending: false }).limit(250),
+        admin.from("content_moderation_cases").select("id,post_id,owner_id,content_hash,content_excerpt,media_type,media_url,declared_source,file_scan,match_type,matched_post_id,matched_reference_id,matched_platform,match_confidence,status,decision,decision_note,evidence_url,strike_issued,created_at,reviewed_at").order("created_at", { ascending: false }).limit(250),
       ]);
       for (const result of [profilesRes, postsRes, commentsRes, kycRes, auditRes, moderationRes]) {
         if (result.error) throw result.error;
@@ -202,11 +202,17 @@ Deno.serve(async (req: Request) => {
       if (decision === "copyright_strike" && !evidenceUrl.startsWith("https://")) {
         return reply({ success: false, error: "Copyright strike দেওয়ার আগে অধিকার/মূল উৎসের প্রমাণ URL দিতে হবে।" }, 400);
       }
+      if (decision === "copyright_strike" && (!evidenceUrl.startsWith("https://") || !body.caseId)) {
+        return reply({ success: false, error: "Copyright strike-এর জন্য যাচাইকৃত HTTPS প্রমাণ প্রয়োজন।" }, 400);
+      }
       const { data: moderationCase, error: caseError } = await admin.from("content_moderation_cases")
-        .select("id,post_id,owner_id,match_type,status")
+        .select("id,post_id,owner_id,match_type,matched_reference_id,status")
         .eq("id", caseId).maybeSingle();
       if (caseError) throw caseError;
       if (!moderationCase) return reply({ success: false, error: "Moderation case পাওয়া যায়নি।" }, 404);
+      if (decision === "copyright_strike" && moderationCase.match_type !== "external_reference_match") {
+        return reply({ success: false, error: "শুধু Reference Library-তে যাচাইকৃত external exact-hash match থাকলেই Copyright Strike রেকর্ড করা যাবে।" }, 409);
+      }
 
       const { error: updateError } = await admin.from("content_moderation_cases").update({
         status: decision === "clear" ? "cleared" : "action_taken",
