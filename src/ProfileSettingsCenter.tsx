@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowLeft, Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal } from 'lucide-react'
+import { Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Props = { userId: string; initialSettings: Record<string, boolean>; onClose: () => void; onNotice: (message: string) => void }
@@ -67,7 +67,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,onClose,on
           <p style={{fontSize:11,color:'#64748b',lineHeight:1.5,marginTop:15}}>These account preferences are saved to your signed-in Justice ULM account. A preference only changes a live platform feature where that feature is connected to this setting.</p>
         </main>
       </div>
-      <footer style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'13px 18px',borderTop:'1px solid #d7dfeb',background:'linear-gradient(120deg,#edf2fa,#fff)'}}><span style={{fontSize:11,color:'#64748b'}}>{dirty?'Unsaved changes':'All changes saved'} · User {userId.slice(0,8)}</span><div style={{display:'flex',gap:9}}><button type="button" onClick={onClose} style={{padding:'10px 15px',borderRadius:12,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e2e8f0)',color:'#334155',fontWeight:800}}>Close</button><button type="button" disabled={!dirty||saving} onClick={()=>void save()} style={{display:'flex',alignItems:'center',gap:8,padding:'10px 18px',border:0,borderRadius:12,background:'linear-gradient(135deg,#1d4ed8,#7c3aed)',color:'#fff',fontWeight:900,boxShadow:'5px 6px 13px rgba(49,46,129,.3)',opacity:!dirty||saving?.55:1}}><Save size={16}/>{saving?'Saving…':'Save settings'}</button></div></footer>
+      <footer style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'13px 18px',borderTop:'1px solid #d7dfeb',background:'linear-gradient(120deg,#edf2fa,#fff)'}}><span style={{fontSize:11,color:'#64748b'}}>{dirty?'Unsaved changes':'All changes saved'} · User {userId.slice(0,8)}</span><div style={{display:'flex',gap:9}}><button type="button" onClick={onClose} style={{padding:'10px 15px',borderRadius:12,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e2e8f0)',color:'#334155',fontWeight:800}}>Close</button><button type="button" disabled={!dirty||saving} onClick={()=>void save()} style={{display:'flex',alignItems:'center',gap:8,padding:'10px 18px',border:0,borderRadius:12,background:'linear-gradient(135deg,#1d4ed8,#7c3aed)',color:'#fff',fontWeight:900,boxShadow:'5px 6px 13px rgba(49,46,129,.3)',opacity:!dirty||saving ? .55 : 1}}><Save size={16}/>{saving?'Saving…':'Save settings'}</button></div></footer>
     </section>
   </div>
 }
