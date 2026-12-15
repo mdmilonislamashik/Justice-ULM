@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "list") {
       const { data, error } = await caller.from("posts")
-        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(count),comments(count)")
+        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(user_id)")
         .eq("is_reel", true).eq("visibility", "public").eq("moderation_hold", false)
         .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
