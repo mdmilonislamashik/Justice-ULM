@@ -161,13 +161,58 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, appeal, message: "আপিল জমা হয়েছে। Admin পর্যালোচনার পর সিদ্ধান্ত জানানো হবে।" });
     }
 
+    if (action === "copyright-reference-list") {
+      if (!isAdmin) return reply({ ok: false, message: "Admin অনুমতি প্রয়োজন।" }, 403);
+      const { data, error } = await admin.from("copyright_reference_assets")
+        .select("id,title,rights_holder,source_platform,source_url,evidence_url,content_hash,media_type,status,created_at")
+        .order("created_at", { ascending: false }).limit(300);
+      if (error) throw error;
+      return reply({ ok: true, references: data || [] });
+    }
+
+    if (action === "copyright-reference-add") {
+      if (!isAdmin) return reply({ ok: false, message: "Admin অনুমতি প্রয়োজন।" }, 403);
+      const title = text(body.title, 180);
+      const rightsHolder = text(body.rightsHolder, 180);
+      const platform = text(body.platform, 60);
+      const sourceUrl = text(body.sourceUrl, 2000);
+      const evidenceUrl = text(body.evidenceUrl, 2000);
+      const contentHash = text(body.contentHash, 64).toLowerCase();
+      const mediaType = ["video","audio","image","file"].includes(String(body.mediaType)) ? String(body.mediaType) : "video";
+      if (title.length < 3 || rightsHolder.length < 2 || platform.length < 2 ||
+          !sourceUrl.startsWith("https://") || !evidenceUrl.startsWith("https://") ||
+          !/^[0-9a-f]{64}$/.test(contentHash)) {
+        return reply({ ok: false, message: "শিরোনাম, অধিকারীর নাম, প্ল্যাটফর্ম, HTTPS সোর্স/প্রমাণ URL এবং ৬৪ অক্ষরের SHA-256 hash দিন।" }, 400);
+      }
+      const { data, error } = await admin.from("copyright_reference_assets").insert({
+        title, rights_holder: rightsHolder, source_platform: platform, source_url: sourceUrl,
+        evidence_url: evidenceUrl, content_hash: contentHash, media_type: mediaType, created_by: actorId,
+      }).select("id,title,rights_holder,source_platform,content_hash,status,created_at").single();
+      if (error?.code === "23505") return reply({ ok: false, message: "এই SHA-256 hash আগে থেকেই Reference Library-তে আছে।" }, 409);
+      if (error) throw error;
+      await audit("copyright_reference_added", data.id, null, { source_platform: platform, content_hash: contentHash });
+      return reply({ ok: true, reference: data, message: "Copyright Reference Library-তে রেফারেন্স যুক্ত হয়েছে। নতুন আপলোডে exact hash match হলে Admin Review-তে যাবে।" });
+    }
+
+    if (action === "copyright-reference-revoke") {
+      if (!isAdmin) return reply({ ok: false, message: "Admin অনুমতি প্রয়োজন।" }, 403);
+      const referenceId = text(body.referenceId, 64);
+      if (!validUuid(referenceId)) return reply({ ok: false, message: "Reference ID সঠিক নয়।" }, 400);
+      const { data, error } = await admin.from("copyright_reference_assets").update({ status: "revoked" })
+        .eq("id", referenceId).select("id,title").maybeSingle();
+      if (error) throw error;
+      if (!data) return reply({ ok: false, message: "Reference পাওয়া যায়নি।" }, 404);
+      await audit("copyright_reference_revoked", referenceId, null);
+      return reply({ ok: true, message: "Reference নিষ্ক্রিয় করা হয়েছে।" });
+    }
+
     if (action === "appeal-decide") {
       if (!isAdmin) return reply({ ok: false, message: "Admin অনুমতি প্রয়োজন।" }, 403);
       const appealId = text(body.appealId, 64);
       const decision = text(body.decision, 30);
       const note = text(body.note, 2000);
       if (!validUuid(appealId) || !["overturned","upheld"].includes(decision) || note.length < 10) return reply({ ok: false, message: "আপিলের সিদ্ধান্ত ও কমপক্ষে ১০ অক্ষরের কারণ দিন।" }, 400);
-      const { data: appeal, error: readError } = await admin.from("content_moderation_appeals").select("id,user_id,enforcement_event_id,status").eq("id", appealId).maybeSingle();
+      const { data: appeal, error: readError } = await admin.from("content_moderation_appeals").select("id,user_id,enforcement_event_id,moderation_case_id,status").eq("id", appealId).maybeSingle();
       if (readError) throw readError;
       if (!appeal) return reply({ ok: false, message: "আপিল পাওয়া যায়নি।" }, 404);
       if (appeal.status !== "pending") return reply({ ok: false, message: "এই আপিলের সিদ্ধান্ত ইতিমধ্যে দেওয়া হয়েছে।" }, 409);
@@ -176,8 +221,8 @@ Deno.serve(async (req: Request) => {
       if (decision === "overturned") {
         const { error: eventUpdateError } = await admin.from("content_enforcement_events").update({ is_active: false }).eq("id", appeal.enforcement_event_id);
         if (eventUpdateError) throw eventUpdateError;
-        if (appeal.status === "pending") {
-          const { error: caseUpdateError } = await admin.from("content_moderation_cases").update({ status: "appealed", decision_note: note }).eq("id", (await admin.from("content_moderation_appeals").select("moderation_case_id").eq("id", appealId).single()).data?.moderation_case_id || "");
+        if (appeal.moderation_case_id) {
+          const { error: caseUpdateError } = await admin.from("content_moderation_cases").update({ status: "appealed", decision_note: note }).eq("id", appeal.moderation_case_id);
           if (caseUpdateError) console.error("appeal case update failed", caseUpdateError.message);
         }
       }
