@@ -25,6 +25,8 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [video, setVideo] = useState<File | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0 })
+  const [uploadStage, setUploadStage] = useState<'uploading' | 'publishing' | ''>('')
   const [muted, setMuted] = useState(true)
   const [liked, setLiked] = useState<Record<string, boolean>>({})
   const [active, setActive] = useState(0)
@@ -93,27 +95,66 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     setVideo(file); setDuration(Math.ceil(seconds))
   }
 
+  function uploadWithProgress(path: string, file: File) {
+    return new Promise<void>(async (resolve, reject) => {
+      if (!supabase) { reject(new Error('সার্ভার সংযোগ পাওয়া যায়নি।')); return }
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (sessionError || !token) { reject(new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')); return }
+      const endpoint = supabase.storageUrl + '/object/reels-private/' + path.split('/').map(encodeURIComponent).join('/')
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', endpoint)
+      xhr.setRequestHeader('apikey', supabase.supabaseKey)
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token)
+      xhr.setRequestHeader('Content-Type', file.type)
+      xhr.setRequestHeader('x-upsert', 'false')
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable) setUploadProgress({ loaded: event.loaded, total: event.total })
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          setUploadProgress({ loaded: file.size, total: file.size })
+          resolve()
+        } else {
+          let message = 'Storage upload ব্যর্থ হয়েছে। HTTP ' + xhr.status
+          try { const parsed = JSON.parse(xhr.responseText); message = parsed.message || parsed.error || message } catch {}
+          reject(new Error(message))
+        }
+      }
+      xhr.onerror = () => reject(new Error('নেটওয়ার্ক সমস্যার কারণে আপলোড বন্ধ হয়েছে।'))
+      xhr.onabort = () => reject(new Error('আপলোড বাতিল হয়েছে।'))
+      xhr.send(file)
+    })
+  }
+
+  const formatMB = (bytes: number) => (bytes / (1024 * 1024)).toFixed(2)
+
   async function publish(event: FormEvent) {
     event.preventDefault()
     if (!supabase || !video) return
     setBusy(true)
+    setUploadProgress({ loaded: 0, total: video.size })
+    setUploadStage('uploading')
     const safeName = video.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90)
     const path = userId + '/' + crypto.randomUUID() + '-' + safeName
     try {
-      const { error: uploadError } = await supabase.storage.from('reels-private').upload(path, video, { contentType: video.type, upsert: false })
-      if (uploadError) throw uploadError
+      await uploadWithProgress(path, video)
+      setUploadStage('publishing')
       const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
         body: { action: 'publish', storage_path: path, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
       })
       if (publishError || !data?.success) {
-        await supabase.storage.from('reels-private').remove([path])
-        throw new Error(data?.error || publishError?.message || 'Reel প্রকাশ করা যায়নি।')
+        throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
       setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setDuration(0)
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
-    } catch (err: any) { onNotice(err?.message || 'ভিডিও আপলোড করা যায়নি।') }
-    finally { setBusy(false) }
+    } catch (err: any) {
+      onNotice(err?.message || 'ভিডিও আপলোড করা যায়নি।')
+    } finally {
+      setBusy(false)
+      setUploadStage('')
+    }
   }
 
   async function recordView(reel: Reel, el: HTMLVideoElement) {
@@ -219,13 +260,23 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       </div>
       <form onSubmit={submitComment}><label className="reels-field"><span>Write a comment</span><textarea rows={3} maxLength={1000} value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="আপনার মন্তব্য লিখুন…"/></label><div className="reels-modal-footer"><button className="reels-action" disabled={!commentText.trim()||commentBusy}>{commentBusy?'Sending…':'Comment'}</button></div></form>
     </section></div>}
-    {showComposer && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) setShowComposer(false) }}><form className="reels-modal" onSubmit={publish}>
-      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Create a Reel</h2><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}><X size={18}/></button></div>
-      <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
-      <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
-      <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
-      <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>ভিডিওটি private storage-এ থাকবে। নির্বাচিত audience ছাড়া অন্যরা ভিডিও দেখতে পারবে না।</small></label>
-      <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video || busy}>{busy ? 'Publishing…' : 'Publish Reel'}</button></div>
-    </form></div>}
+    {showComposer && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget && !busy) setShowComposer(false) }}>
+      {busy ? <section className="reels-modal" aria-live="polite">
+        <div style={{display:'flex',alignItems:'center',gap:12}}><span className="reels-brand-icon"><UploadCloud size={22}/></span><div><h2>{uploadStage === 'uploading' ? 'ভিডিও আপলোড হচ্ছে' : 'Reel প্রকাশ করা হচ্ছে'}</h2><small style={{color:'#b7c4dc'}}>এই পেজটি খোলা রাখুন</small></div></div>
+        <div style={{marginTop:24,padding:18,borderRadius:16,background:'#0b1220',border:'1px solid #64748b66'}}>
+          <div style={{display:'flex',justifyContent:'space-between',gap:10,marginBottom:12}}><b>{video?.name}</b><b>{uploadStage === 'uploading' && uploadProgress.total ? Math.round(uploadProgress.loaded / uploadProgress.total * 100) + '%' : '✓'}</b></div>
+          <div style={{height:13,borderRadius:20,background:'#334155',overflow:'hidden'}}><div style={{height:'100%',width:(uploadProgress.total ? Math.min(100,uploadProgress.loaded / uploadProgress.total * 100) : 0) + '%',background:'linear-gradient(90deg,#8b5cf6,#06b6d4)',transition:'width .15s ease'}}/></div>
+          <div style={{display:'flex',justifyContent:'space-between',marginTop:12,color:'#cbd5e1',fontSize:13}}><span>{formatMB(uploadProgress.loaded)} MB আপলোড হয়েছে</span><span>মোট {formatMB(video?.size || uploadProgress.total)} MB</span></div>
+          <p style={{color:'#a8b6d2',fontSize:13,marginBottom:0}}>{uploadStage === 'uploading' ? 'ভিডিও ফাইল সার্ভারে পাঠানো হচ্ছে…' : 'ভিডিও আপলোড শেষ। এখন পোস্ট প্রকাশ করা হচ্ছে…'}</p>
+        </div>
+      </section> : <form className="reels-modal" onSubmit={publish}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Create a Reel</h2><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}><X size={18}/></button></div>
+        <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's · ' + formatMB(video.size) + ' MB' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
+        <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
+        <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
+        <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>ভিডিওটি private storage-এ থাকবে। নির্বাচিত audience ছাড়া অন্যরা ভিডিও দেখতে পারবে না।</small></label>
+        <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video}>{'Publish Reel'}</button></div>
+      </form>}
+    </div>}
   </main>
 }
