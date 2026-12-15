@@ -73,6 +73,25 @@ Deno.serve(async(req:Request)=>{
    await db.from("call_participants").update({left_at:new Date().toISOString()}).eq("call_id",id).is("left_at",null);
    return reply({success:true});
   }
+  if(action==="call_leave"){
+   const id=clean(input.call_id,64);
+   const {data:part,error}=await db.from("call_participants").select("participant_role").eq("call_id",id).eq("user_id",user.id).maybeSingle();
+   if(error) throw error;
+   if(!part) return reply({success:false,error:"আপনি এই কলের অংশগ্রহণকারী নন।"},403);
+   const {data:call,error:ce}=await db.from("call_sessions").select("id,status").eq("id",id).maybeSingle();
+   if(ce) throw ce;
+   if(!call||["ended","cancelled","missed"].includes(call.status)) return reply({success:true});
+   const now=new Date().toISOString();
+   await db.from("call_participants").update({left_at:now}).eq("call_id",id).eq("user_id",user.id);
+   if(call.status==="ringing"){
+    await db.from("call_sessions").update({status:part.participant_role==="host"?"cancelled":"missed",ended_at:now}).eq("id",id).eq("status","ringing");
+   }else{
+    const {data:remaining,error:re}=await db.from("call_participants").select("user_id").eq("call_id",id).is("left_at",null);
+    if(re) throw re;
+    if(!remaining?.length) await db.from("call_sessions").update({status:"ended",ended_at:now}).eq("id",id).eq("status","live");
+   }
+   return reply({success:true});
+  }
   if(action==="chat_list"||action==="chat_send"){
    const id=clean(input.session_id,64);
    const {data:session,error}=await db.from("live_stream_sessions").select("id,status,visibility,host_user_id").eq("id",id).maybeSingle();
