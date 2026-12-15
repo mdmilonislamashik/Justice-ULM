@@ -216,9 +216,9 @@ Object.assign(translations, {
   "Schedule Live Session":"লাইভ সেশন নির্ধারণ","Title":"শিরোনাম","Date & Time":"তারিখ ও সময়","Schedule Session":"সেশন নির্ধারণ","Upcoming Sessions":"আসন্ন সেশন","Start Live":"লাইভ শুরু করুন","Register":"নিবন্ধন করুন",
   "Marketplace":"মার্কেটপ্লেস","BUY • SELL • DISCOVER":"কিনুন • বিক্রি করুন • খুঁজুন","Back":"ফিরে যান","Loading…":"লোড হচ্ছে…","All Pages":"সব পেজ","Publish as Page":"পেজ হিসেবে প্রকাশ","Page posts":"পেজের পোস্ট","Open":"খুলুন","Page admin/editor":"পেজ অ্যাডমিন/সম্পাদক",
   "Create a Page":"পেজ তৈরি করুন","Community":"কমিউনিটি","Business":"ব্যবসা","Public Figure":"জনপরিচিত ব্যক্তি","Education":"শিক্ষা","News & Media":"সংবাদ ও মিডিয়া","Non-profit":"অলাভজনক",
-  "No saved posts yet":"এখনো কোনো সংরক্ষিত পোস্ট নেই","My Birthday":"আমার জন্মদিন","Date of birth":"জন্মতারিখ","Who can see it?":"কারা দেখতে পারবেন?","Friends":"বন্ধুরা","Save Birthday":"জন্মদিন সংরক্ষণ করুন",
+  "No saved posts yet":"এখনো কোনো সংরক্ষিত পোস্ট নেই","My Birthday":"আমার জন্মদিন","Date of birth":"জন্মতারিখ","Who can see it?":"কারা দেখতে পারবেন?","Save Birthday":"জন্মদিন সংরক্ষণ করুন",
   "RSVP":"উপস্থিতি নিশ্চিতকরণ","Going":"যাব","Interested":"আগ্রহী","Not going":"যাব না","Create Event":"ইভেন্ট তৈরি করুন","Starts":"শুরু","Ends (optional)":"শেষ (ঐচ্ছিক)",
-  "Creator Dashboard":"ক্রিয়েটর ড্যাশবোর্ড","Earning & Monetization":"আয় ও মনিটাইজেশন","My Tickets":"আমার টিকিট","Copyright Appeals":"কপিরাইট আপিল","Admin Desk":"অ্যাডমিন ডেস্ক","↻ Refresh":"↻ রিফ্রেশ",
+  "Creator Dashboard":"ক্রিয়েটর ড্যাশবোর্ড","Earning & Monetization":"আয় ও মনিটাইজেশন","My Tickets":"আমার টিকিট","Copyright Appeals":"কপিরাইট আপিল","Admin Desk":"অ্যাডমিন ডেস্ক",
   "Copyright Reference Library":"কপিরাইট রেফারেন্স লাইব্রেরি","Other":"অন্যান্য","Video":"ভিডিও","Audio":"অডিও","Image":"ছবি","File":"ফাইল","Reference সংরক্ষণ":"রেফারেন্স সংরক্ষণ","Support tickets":"সাপোর্ট টিকিট",
   "In progress":"চলমান","Waiting user":"ব্যবহারকারীর অপেক্ষায়","Resolved":"সমাধান হয়েছে","Closed":"বন্ধ","Appeals":"আপিল",
   "Admin Operations Center":"অ্যাডমিন অপারেশন সেন্টার","Member care · Content moderation · Policy enforcement · Platform integrity":"সদস্য সহায়তা · কনটেন্ট মডারেশন · নীতিমালা প্রয়োগ · প্ল্যাটফর্মের অখণ্ডতা",
@@ -227,7 +227,7 @@ Object.assign(translations, {
   "User Reports · Policy Review":"ব্যবহারকারীর রিপোর্ট · নীতিমালা পর্যালোচনা","Open media ↗":"মিডিয়া খুলুন ↗","Dismiss report":"রিপোর্ট বাতিল করুন","Remove reported post":"রিপোর্ট করা পোস্ট সরান",
   "Selected Approve":"নির্বাচিত অনুমোদন","Selected Reject":"নির্বাচিত প্রত্যাখ্যান","Selected Delete":"নির্বাচিত মুছে ফেলা","Clear selection":"নির্বাচন বাতিল","Approve":"অনুমোদন করুন","Reject":"প্রত্যাখ্যান করুন","Delete application":"আবেদন মুছুন","Delete log":"লগ মুছুন",
   "Feature Management":"ফিচার ব্যবস্থাপনা","Permission Role:":"অনুমতির ভূমিকা:","Recent Feature Audit Log":"সাম্প্রতিক ফিচার অডিট লগ",
-  "Save setting":"সেটিংস সংরক্ষণ করুন","Cancel":"বাতিল","Privacy":"গোপনীয়তা","Page":"পেজ","Video Call":"ভিডিও কল","Voice Call":"ভয়েস কল"
+  "Save setting":"সেটিংস সংরক্ষণ করুন","Cancel":"বাতিল","Privacy":"গোপনীয়তা","Page":"পেজ"
 })
 
 const reverseTranslations: Record<string, string> = Object.fromEntries(Object.entries(translations).map(([bn, en]) => [en, bn]))
