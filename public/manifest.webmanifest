@@ -1,0 +1,10 @@
+{
+  "name": "JUSTICE ULM Social Network",
+  "short_name": "JUSTICE ULM",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1222",
+  "theme_color": "#182945",
+  "description": "JUSTICE ULM social network"
+}
