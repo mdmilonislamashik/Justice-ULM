@@ -120,10 +120,16 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     if (!supabase || (!el.ended && recorded.current.has(reel.id)) || el.currentTime < 2) return
     recorded.current.add(reel.id)
     const watched = Math.min(180000, Math.floor(el.currentTime * 1000))
-    const { error: viewError } = await supabase.functions.invoke('reels-api', {
+    const { data, error: viewError } = await supabase.functions.invoke('reels-api', {
       body: { action: 'record_view', post_id: reel.id, watched_ms: watched, completed: el.ended }
     })
-    if (viewError) recorded.current.delete(reel.id)
+    if (viewError || !data?.success) recorded.current.delete(reel.id)
+    else if (data.counted) setReels(current => current.map(item => {
+      if (item.id !== reel.id) return item
+      const stat = Array.isArray(item.reel_stats) ? item.reel_stats[0] : item.reel_stats
+      const next = { view_count: Number(stat?.view_count || 0) + 1 }
+      return { ...item, reel_stats: Array.isArray(item.reel_stats) ? [next] : next }
+    }))
   }
 
   async function openComments(reel: Reel) {
@@ -132,6 +138,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     const { data, error: commentError } = await supabase.functions.invoke('reels-api', { body: { action: 'list_comments', post_id: reel.id } })
     if (commentError || !data?.success) { onNotice(data?.error || commentError?.message || 'কমেন্ট লোড করা যায়নি।'); return }
     setComments(data.comments || [])
+    setReels(current => current.map(item => item.id === reel.id ? { ...item, comments: (data.comments || []).map((comment: any) => ({ id: comment.id })) } : item))
   }
 
   async function submitComment(event: FormEvent) {
@@ -150,10 +157,19 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     if (!supabase) return
     const wasLiked = !!liked[reel.id]
     setLiked(current => ({ ...current, [reel.id]: !wasLiked }))
+    setReels(current => current.map(item => item.id === reel.id
+      ? { ...item, likes: wasLiked ? (item.likes || []).filter(like => like.user_id !== userId) : [...(item.likes || []), { user_id: userId }] }
+      : item))
     const result = wasLiked
       ? await supabase.from('likes').delete().eq('post_id', reel.id).eq('user_id', userId)
       : await supabase.from('likes').upsert({ post_id: reel.id, user_id: userId, reaction_type: 'like' }, { onConflict: 'post_id,user_id' })
-    if (result.error) { setLiked(current => ({ ...current, [reel.id]: wasLiked })); onNotice('Reaction সংরক্ষণ করা যায়নি।') }
+    if (result.error) {
+      setLiked(current => ({ ...current, [reel.id]: wasLiked }))
+      setReels(current => current.map(item => item.id === reel.id
+        ? { ...item, likes: wasLiked ? [...(item.likes || []), { user_id: userId }] : (item.likes || []).filter(like => like.user_id !== userId) }
+        : item))
+      onNotice('Reaction সংরক্ষণ করা যায়নি।')
+    }
   }
 
   const count = (value: Reel['reel_stats']) => Array.isArray(value) ? Number(value[0]?.view_count || 0) : Number(value?.view_count || 0)
