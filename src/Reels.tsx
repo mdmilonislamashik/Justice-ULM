@@ -5,7 +5,7 @@ import { supabase } from './lib/supabase'
 
 type Reel = {
   id: string; user_id: string; content: string; media_url: string; media_type: string
-  created_at: string; reel_duration_seconds: number; reel_audio_title?: string | null
+  created_at: string; reel_duration_seconds: number; reel_cover_url?: string | null; reel_audio_title?: string | null
   profiles?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null
   reel_stats?: { view_count?: number } | { view_count?: number }[] | null
   likes?: { user_id: string }[]
