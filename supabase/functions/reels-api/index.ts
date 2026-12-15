@@ -1,0 +1,103 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+const reply = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ success: false, error: "অনুমোদিত পদ্ধতি নয়।" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const authorization = req.headers.get("Authorization") || "";
+  if (!url || !anon || !service) return reply({ success: false, error: "সার্ভার কনফিগারেশন সম্পূর্ণ নয়।" }, 503);
+  if (!authorization.startsWith("Bearer ")) return reply({ success: false, error: "লগইন সেশন প্রয়োজন।" }, 401);
+
+  const caller = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authData, error: authError } = await caller.auth.getUser();
+  if (authError || !authData.user) return reply({ success: false, error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
+  const actorId = authData.user.id;
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return reply({ success: false, error: "অনুরোধের তথ্য সঠিক নয়।" }, 400); }
+  const action = String(body.action || "");
+
+  try {
+    const { data: feature, error: featureError } = await admin.from("platform_features")
+      .select("enabled,status,rollout_percent").eq("feature_key", "reels_platform").maybeSingle();
+    if (featureError) throw featureError;
+    if (!feature || !feature.enabled || feature.status !== "active") {
+      return reply({ success: false, code: "FEATURE_DISABLED", error: "Reels ফিচারটি এখনো Admin থেকে চালু করা হয়নি।" }, 403);
+    }
+    const bucket = Number.parseInt(actorId.replaceAll("-", "").slice(0, 8), 16) % 100;
+    if (bucket >= Number(feature.rollout_percent || 0)) {
+      return reply({ success: false, code: "NOT_IN_ROLLOUT", error: "Reels এখনো আপনার অ্যাকাউন্টে চালু হয়নি।" }, 403);
+    }
+
+    const { data: adminFlag } = await caller.rpc("is_ad_center_admin");
+    const isAdmin = adminFlag === true;
+    const { data: creatorApp } = await admin.from("creator_monetization_applications")
+      .select("id").eq("user_id", actorId).eq("status", "approved").limit(1).maybeSingle();
+    const role = creatorApp ? "creator" : "member";
+    const { data: permission, error: permissionError } = await admin.from("platform_feature_permissions")
+      .select("can_view,can_use").eq("feature_key", "reels_platform").eq("role_key", role).maybeSingle();
+    if (permissionError) throw permissionError;
+    if (!isAdmin && (!permission || (action === "publish" ? !permission.can_use : !permission.can_view))) {
+      return reply({ success: false, error: "আপনার Reels ব্যবহারের অনুমতি নেই।" }, 403);
+    }
+
+    if (action === "list") {
+      const { data, error } = await caller.from("posts")
+        .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(count),comments(count)")
+        .eq("is_reel", true).eq("visibility", "public").eq("moderation_hold", false)
+        .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      return reply({ success: true, reels: data || [] });
+    }
+
+    if (action === "publish") {
+      const path = String(body.storage_path || "");
+      const caption = String(body.caption || "").trim().slice(0, 3000);
+      const duration = Number(body.duration_seconds);
+      const visibility = String(body.visibility || "public");
+      const audioTitle = String(body.audio_title || "").trim().slice(0, 120) || null;
+      if (!path.startsWith(actorId + "/") || path.includes("..")) return reply({ success: false, error: "ভিডিও ফাইলের পথ সঠিক নয়।" }, 400);
+      if (!Number.isInteger(duration) || duration < 1 || duration > 180) return reply({ success: false, error: "Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।" }, 400);
+      if (!["public", "followers", "private"].includes(visibility)) return reply({ success: false, error: "Privacy সেটিং সঠিক নয়।" }, 400);
+      const { data: file } = await caller.storage.from("post-media").list(actorId, { search: path.split("/").pop(), limit: 5 });
+      if (!file?.some((item) => item.name === path.split("/").pop())) return reply({ success: false, error: "আপলোড করা ভিডিওটি পাওয়া যায়নি।" }, 400);
+      const { data: publicUrl } = caller.storage.from("post-media").getPublicUrl(path);
+      const { data: post, error } = await caller.from("posts").insert({
+        user_id: actorId, content: caption, media_url: publicUrl.publicUrl, media_type: "video",
+        visibility, is_reel: true, reel_duration_seconds: duration, reel_audio_title: audioTitle,
+      }).select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_audio_title").single();
+      if (error) throw error;
+      return reply({ success: true, reel: post, message: "আপনার Reel প্রকাশিত হয়েছে।" }, 201);
+    }
+
+    if (action === "record_view") {
+      const postId = String(body.post_id || "");
+      const watched = Math.max(0, Math.min(180000, Math.floor(Number(body.watched_ms) || 0)));
+      if (!/^[0-9a-f-]{36}$/i.test(postId)) return reply({ success: false, error: "Reel ID সঠিক নয়।" }, 400);
+      const { data, error } = await caller.from("reel_views").upsert({
+        post_id: postId, viewer_id: actorId, watched_ms: watched, completed: body.completed === true,
+      }, { onConflict: "post_id,viewer_id" }).select("post_id,watched_ms,completed").single();
+      if (error) throw error;
+      return reply({ success: true, view: data });
+    }
+
+    return reply({ success: false, error: "Action সমর্থিত নয়।" }, 400);
+  } catch (error) {
+    console.error("reels-api error", error);
+    return reply({ success: false, error: "Reels অনুরোধ সম্পন্ন করা যায়নি।" }, 500);
+  }
+});
