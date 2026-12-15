@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
     const { data: permission, error: permissionError } = await admin.from("platform_feature_permissions")
       .select("can_view,can_use").eq("feature_key", "reels_platform").eq("role_key", role).maybeSingle();
     if (permissionError) throw permissionError;
-    if (!isAdmin && (!permission || (action === "publish" ? !permission.can_use : !permission.can_view))) {
+    if (!isAdmin && (!permission || (["publish","add_comment"].includes(action) ? !permission.can_use : !permission.can_view))) {
       return reply({ success: false, error: "আপনার Reels ব্যবহারের অনুমতি নেই।" }, 403);
     }
 
@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
       const postId = String(body.post_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(postId)) return reply({ success: false, error: "Reel ID সঠিক নয়।" }, 400);
       const { data: visibleReel, error: reelError } = await caller.from("posts")
-        .select("id").eq("id", postId).eq("is_reel", true).maybeSingle();
+        .select("id").eq("id", postId).eq("is_reel", true).eq("moderation_hold", false).is("archived_at", null).is("trashed_at", null).maybeSingle();
       if (reelError) throw reelError;
       if (!visibleReel) return reply({ success: false, error: "এই Reel দেখা যাচ্ছে না।" }, 404);
       if (action === "list_comments") {
