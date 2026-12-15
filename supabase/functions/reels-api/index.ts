@@ -131,11 +131,14 @@ Deno.serve(async (req: Request) => {
       const postId = String(body.post_id || "");
       const watched = Math.max(0, Math.min(180000, Math.floor(Number(body.watched_ms) || 0)));
       if (!/^[0-9a-f-]{36}$/i.test(postId)) return reply({ success: false, error: "Reel ID সঠিক নয়।" }, 400);
+      const { data: priorView, error: priorError } = await caller.from("reel_views")
+        .select("id").eq("post_id", postId).eq("viewer_id", actorId).maybeSingle();
+      if (priorError) throw priorError;
       const { data, error } = await caller.from("reel_views").upsert({
         post_id: postId, viewer_id: actorId, watched_ms: watched, completed: body.completed === true,
       }, { onConflict: "post_id,viewer_id" }).select("post_id,watched_ms,completed").single();
       if (error) throw error;
-      return reply({ success: true, view: data });
+      return reply({ success: true, view: data, counted: !priorView });
     }
 
     return reply({ success: false, error: "Action সমর্থিত নয়।" }, 400);
