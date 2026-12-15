@@ -21,6 +21,20 @@ export default function CommunicationsHub({userId,onClose,onNotice}:{userId:stri
  const loadLiveStreams=useCallback(async()=>{if(!supabase)return;try{const {data,error}=await supabase.functions.invoke('live-video-api',{body:{action:'list'}});if(error)throw error;if(!data?.success)throw Error(data?.error||'লাইভ তালিকা পাওয়া যায়নি');setLiveStreams(data.sessions||[])}catch(e){setError(e instanceof Error?e.message:'লাইভ তালিকা লোড হয়নি')}},[])
  useEffect(()=>{void loadCalls();void loadSessions();void loadLiveStreams()},[loadCalls,loadSessions,loadLiveStreams])
  useEffect(()=>{const id=window.setInterval(()=>{void loadCalls();void loadSessions();void loadLiveStreams()},12000);return()=>window.clearInterval(id)},[loadCalls,loadSessions,loadLiveStreams])
+ useEffect(()=>{
+  if(tab!=='chat'||!selected)return
+  let active=true
+  const refreshChat=async()=>{
+   try{
+    const d=await api({action:'chat_list',session_id:selected.id})
+    if(active)setMessages(d.messages||[])
+   }catch(e){
+    if(active)setError(e instanceof Error?e.message:'লাইভ চ্যাট আপডেট করা যায়নি')
+   }
+  }
+  const timer=window.setInterval(()=>{void refreshChat()},2500)
+  return()=>{active=false;window.clearInterval(timer)}
+ },[tab,selected?.id,api])
  const closeRoom=useCallback(async()=>{await roomRef.current?.disconnect();roomRef.current=null;setActiveConnection(null)},[])
  useEffect(()=>()=>{void roomRef.current?.disconnect()},[])
  const connect=async(d:Api,kind:'voice'|'video',connectionKind:'call'|'session'='call')=>{if(!d.token||!d.server_url)throw Error('LiveKit token পাওয়া যায়নি');const room=new Room({adaptiveStream:true,dynacast:true});roomRef.current=room;setActiveConnection({id:d.call?.id||d.session?.id||'',kind:connectionKind,callType:kind,createdBy:d.call?.created_by||d.session?.host_user_id||userId});room.on(RoomEvent.TrackSubscribed,t=>{const el=t.attach();if(t.kind===Track.Kind.Video){el.style.width='100%';el.style.maxHeight='380px';el.style.objectFit='contain';mediaRef.current?.appendChild(el)}else el.style.display='none'});room.on(RoomEvent.TrackUnsubscribed,t=>t.detach().forEach(e=>e.remove()));await room.connect(d.server_url,d.token);if(kind==='video')await room.localParticipant.setCameraEnabled(true);await room.localParticipant.setMicrophoneEnabled(true);if(kind==='video'){for(const pub of room.localParticipant.videoTrackPublications.values()){if(pub.track){const el=pub.track.attach();el.style.width='100%';el.style.maxHeight='380px';mediaRef.current?.appendChild(el)}}}}
