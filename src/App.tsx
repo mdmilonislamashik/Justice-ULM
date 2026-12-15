@@ -15,6 +15,7 @@ import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, e
 import JusticeLegalLibrary from './JusticeLegalLibrary'
 import PostViewTracker from './PostViewTracker'
 import ProfileSettingsCenter from './ProfileSettingsCenter'
+import AccountSettingsCenter from './AccountSettingsCenter'
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
 const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Newspaper,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,LockKeyhole,Newspaper,Settings,UserRound,LogIn]
@@ -1233,7 +1234,7 @@ export default function App() {
     </main> : null) : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Welcome to Justice ULM</h1><p>Log in to access all platform features, posts, and communities.</p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>Log in</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>Create a new account</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> Your account security is our priority.</small></div></main>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> Account Settings</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="Close"><X size={20}/></button></div>
-      {session ? <button type="button" className="settings-menu-btn profile-settings-entry" onClick={() => { setShowSettings(false); setShowProfileSettings(true); }}><span className="settings-menu-icon"><UserRound size={18}/></span><span>Profile settings</span></button> : <>
+      {session ? <AccountSettingsCenter userId={session.user.id} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={() => { setShowSettings(false); setShowProfileSettings(true); }} onNotice={setNotice} /> : <>
         <div className="auth-brand-panel">
           <div className="auth-brand-symbol"><Scale size={38}/></div>
           <span className="auth-brand-kicker">JUSTICE ULM · SOCIAL NETWORK</span>
