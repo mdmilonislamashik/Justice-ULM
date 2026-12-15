@@ -18,8 +18,8 @@ import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, e
 import JusticeLegalLibrary from './JusticeLegalLibrary'
 import PostViewTracker from './PostViewTracker'
 
-const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Admin Control","Feeds","Settings & privacy","Help & support","Add account"]
-const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Newspaper,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,LockKeyhole,Newspaper,Settings,UserRound,LogIn]
+const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
+const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Newspaper,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn]
 const PROFILE_DIVISIONS=['Barishal','Chattogram','Dhaka','Khulna','Mymensingh','Rajshahi','Rangpur','Sylhet']
 const PROFILE_DISTRICTS:Record<string,string[]>={Barishal:['Barguna','Barishal','Bhola','Jhalokati','Patuakhali','Pirojpur'],Chattogram:['Bandarban','Brahmanbaria','Chandpur','Chattogram','Cumilla','Cox’s Bazar','Feni','Khagrachhari','Lakshmipur','Noakhali','Rangamati'],Dhaka:['Dhaka','Faridpur','Gazipur','Gopalganj','Kishoreganj','Madaripur','Manikganj','Munshiganj','Narayanganj','Narsingdi','Rajbari','Shariatpur','Tangail'],Khulna:['Bagerhat','Chuadanga','Jashore','Jhenaidah','Khulna','Kushtia','Magura','Meherpur','Narail','Satkhira'],Mymensingh:['Jamalpur','Mymensingh','Netrokona','Sherpur'],Rajshahi:['Bogura','Joypurhat','Naogaon','Natore','Chapainawabganj','Pabna','Rajshahi','Sirajganj'],Rangpur:['Dinajpur','Gaibandha','Kurigram','Lalmonirhat','Nilphamari','Panchagarh','Rangpur','Thakurgaon'],Sylhet:['Habiganj','Moulvibazar','Sunamganj','Sylhet']}
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -375,7 +375,7 @@ export default function App() {
       else { setViewedProfileSaved(true); setNotice('প্রোফাইল Saved Profiles-এ সেভ হয়েছে।') }
     }
   }
-  const searchableSettings = [...MENU_ITEMS.map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
+  const searchableSettings = [...MENU_ITEMS.filter(label => label !== 'Admin Control').map(label => ({ label, detail: 'অ্যাপ বিভাগ' })), { label: 'প্রোফাইল সেটিংস', detail: 'নাম, ইউজারনেম, বায়ো ও ছবি' }, { label: 'নিরাপত্তা সেটিংস', detail: 'পাসওয়ার্ড ও অ্যাকাউন্ট নিরাপত্তা' }, { label: 'প্রাইভেসি সেটিংস', detail: 'পোস্টের গোপনীয়তা' }, { label: 'অঞ্চল', detail: 'দেশ ও অঞ্চল' }, { label: 'KYC যাচাই', detail: 'পরিচয় যাচাই' }, { label: 'নোটিফিকেশন সেটিংস', detail: 'অ্যাপ ও ইমেইল নোটিফিকেশন' }, { label: 'আইন ও ধারা', detail: 'বাংলাদেশের আইন' }]
   async function runGlobalSearch(value = globalSearchQuery) {
     const tokens = [...new Set(value.toLocaleLowerCase().trim().split(/\s+/).map(x=>x.replace(/[^\p{L}\p{N}_-]/gu,'')).filter(x=>x.length>=2))].slice(0,8)
     if (!tokens.length) { setGlobalSearchResults([]); setGlobalSearchError('কমপক্ষে ২টি অক্ষর লিখুন।'); return }
@@ -447,7 +447,7 @@ export default function App() {
   }
 
   function handleSettingsMenuItem(label: string) {
-    if (label === 'Admin Control' && !isPlatformAdmin) { setNotice('এই প্যানেল ব্যবহারের অনুমতি নেই।'); return }
+    if (label === 'Admin Control') {\n      if (!isPlatformAdmin) { setNotice('এই প্যানেল ব্যবহারের অনুমতি নেই।'); return }\n      setActivePrimaryNav(label); setShowSettings(false); setShowProfileSettings(false); setShowHelpSupport(false); setShowAddAccount(false); setShowKycPanel(false); setShowGlobalSearch(false); setViewedProfile(null);\n      window.history.pushState(null, '', window.location.pathname + window.location.search + '#/admin-control'); setActiveSocialSection(label); return\n    }
     setActivePrimaryNav(label)
     setShowSettings(false)
     setShowProfileSettings(false)
