@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
 type Feature = {
@@ -11,8 +12,8 @@ type Permission = {
   can_manage_own: boolean; can_moderate: boolean;
 };
 type Payload = { success?: boolean; error?: string; message?: string; features?: Feature[]; permissions?: Permission[]; audit?: any[] };
-const panel: React.CSSProperties = { background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 90%,#818cf8 10%))", border:"1px solid var(--border,#e5e7eb)", borderRadius:16, padding:15, boxShadow:"0 8px 22px rgba(30,41,59,.07)" };
-const button: React.CSSProperties = { border:"1px solid rgba(99,102,241,.25)", borderRadius:10, padding:"8px 12px", background:"linear-gradient(145deg,#fff,#eef2ff)", color:"#27346b", fontWeight:750, cursor:"pointer" };
+const panel: CSSProperties = { background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 90%,#818cf8 10%))", border:"1px solid var(--border,#e5e7eb)", borderRadius:16, padding:15, boxShadow:"0 8px 22px rgba(30,41,59,.07)" };
+const button: CSSProperties = { border:"1px solid rgba(99,102,241,.25)", borderRadius:10, padding:"8px 12px", background:"linear-gradient(145deg,#fff,#eef2ff)", color:"#27346b", fontWeight:750, cursor:"pointer" };
 const categories: Record<string,string> = { social:"Social Features", live_communication:"Live & Communication", business_payments:"Business & Payments", security_intelligence:"Security & Intelligence", infrastructure:"Infrastructure" };
 const roles = [{key:"member",label:"সাধারণ User"},{key:"creator",label:"Creator"},{key:"guest",label:"Guest"}];
 const states = [{key:"planned",label:"পরিকল্পিত"},{key:"partial",label:"আংশিক"},{key:"active",label:"Active"},{key:"disabled",label:"বন্ধ"},{key:"blocked",label:"Blocked"}];
@@ -116,7 +117,7 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
         };
         const locked = feature.requires_external_integration && feature.settings?.integration_verified !== true;
         const working = busy===feature.feature_key || busy===feature.feature_key+":"+role;
-        return <article key={feature.feature_key} style={{...panel,display:"grid",gap:11,opacity:working?.72:1}}>
+        return <article key={feature.feature_key} style={{...panel,display:"grid",gap:11,opacity:working ? 0.72 : 1}}>
           <div style={{display:"flex",gap:12,justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap"}}>
             <div style={{flex:"1 1 230px",minWidth:0}}>
               <div style={{display:"flex",gap:7,alignItems:"center",flexWrap:"wrap"}}>
