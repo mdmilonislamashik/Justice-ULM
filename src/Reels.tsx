@@ -1,0 +1,166 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowLeft, Clapperboard, Heart, Eye, Plus, UploadCloud, X, Volume2, VolumeX, Play, RefreshCw } from 'lucide-react'
+import { supabase } from './lib/supabase'
+
+type Reel = {
+  id: string; user_id: string; content: string; media_url: string; media_type: string
+  created_at: string; reel_duration_seconds: number; reel_audio_title?: string | null
+  profiles?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null
+  reel_stats?: { view_count?: number } | { view_count?: number }[] | null
+  likes?: { count?: number }[]; comments?: { count?: number }[]
+}
+
+type Props = { userId: string; onClose: () => void; onNotice: (message: string) => void }
+
+export default function Reels({ userId, onClose, onNotice }: Props) {
+  const [reels, setReels] = useState<Reel[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [showComposer, setShowComposer] = useState(false)
+  const [caption, setCaption] = useState('')
+  const [audioTitle, setAudioTitle] = useState('')
+  const [visibility, setVisibility] = useState<'public'|'followers'|'private'>('public')
+  const [video, setVideo] = useState<File | null>(null)
+  const [duration, setDuration] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [muted, setMuted] = useState(true)
+  const [liked, setLiked] = useState<Record<string, boolean>>({})
+  const [active, setActive] = useState(0)
+  const recorded = useRef<Set<string>>(new Set())
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({})
+
+  const load = useCallback(async () => {
+    if (!supabase) { setError('সার্ভার সংযোগ পাওয়া যায়নি।'); setLoading(false); return }
+    setLoading(true); setError('')
+    const { data, error: invokeError } = await supabase.functions.invoke('reels-api', { body: { action: 'list' } })
+    if (invokeError || !data?.success) {
+      setError(data?.error || invokeError?.message || 'Reels লোড করা যায়নি।')
+      setReels([])
+    } else {
+      setReels((data.reels || []) as Reel[])
+      setActive(0)
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    const current = reels[active]
+    if (!current) return
+    Object.entries(videoRefs.current).forEach(([id, el]) => {
+      if (!el) return
+      if (id === current.id) { void el.play().catch(() => undefined) }
+      else { el.pause(); el.currentTime = 0 }
+    })
+  }, [active, reels])
+
+  async function chooseVideo(file?: File) {
+    if (!file) return
+    if (!['video/mp4','video/webm'].includes(file.type)) { onNotice('শুধু MP4 অথবা WebM ভিডিও আপলোড করা যাবে।'); return }
+    if (file.size > 25 * 1024 * 1024) { onNotice('ভিডিও সর্বোচ্চ ২৫ MB হতে পারবে।'); return }
+    const url = URL.createObjectURL(file)
+    const seconds = await new Promise<number>((resolve, reject) => {
+      const el = document.createElement('video'); el.preload = 'metadata'
+      el.onloadedmetadata = () => { const value = el.duration; URL.revokeObjectURL(url); resolve(value) }
+      el.onerror = () => { URL.revokeObjectURL(url); reject(new Error('ভিডিও পড়া যায়নি।')) }
+      el.src = url
+    }).catch(() => 0)
+    if (!seconds || seconds < 1 || seconds > 180) { onNotice('Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।'); return }
+    setVideo(file); setDuration(Math.ceil(seconds))
+  }
+
+  async function publish(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !video) return
+    setBusy(true)
+    const safeName = video.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90)
+    const path = userId + '/' + crypto.randomUUID() + '-' + safeName
+    try {
+      const { error: uploadError } = await supabase.storage.from('post-media').upload(path, video, { contentType: video.type, upsert: false })
+      if (uploadError) throw uploadError
+      const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
+        body: { action: 'publish', storage_path: path, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
+      })
+      if (publishError || !data?.success) {
+        await supabase.storage.from('post-media').remove([path])
+        throw new Error(data?.error || publishError?.message || 'Reel প্রকাশ করা যায়নি।')
+      }
+      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setDuration(0)
+      onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
+      await load()
+    } catch (err: any) { onNotice(err?.message || 'ভিডিও আপলোড করা যায়নি।') }
+    finally { setBusy(false) }
+  }
+
+  async function recordView(reel: Reel, el: HTMLVideoElement) {
+    if (!supabase || recorded.current.has(reel.id) || el.currentTime < 2) return
+    recorded.current.add(reel.id)
+    const watched = Math.min(180000, Math.floor(el.currentTime * 1000))
+    const { error: viewError } = await supabase.functions.invoke('reels-api', {
+      body: { action: 'record_view', post_id: reel.id, watched_ms: watched, completed: el.ended }
+    })
+    if (viewError) recorded.current.delete(reel.id)
+  }
+
+  async function toggleLike(reel: Reel) {
+    if (!supabase) return
+    const wasLiked = !!liked[reel.id]
+    setLiked(current => ({ ...current, [reel.id]: !wasLiked }))
+    const result = wasLiked
+      ? await supabase.from('likes').delete().eq('post_id', reel.id).eq('user_id', userId)
+      : await supabase.from('likes').upsert({ post_id: reel.id, user_id: userId, reaction_type: 'like' }, { onConflict: 'post_id,user_id' })
+    if (result.error) { setLiked(current => ({ ...current, [reel.id]: wasLiked })); onNotice('Reaction সংরক্ষণ করা যায়নি।') }
+  }
+
+  const count = (value: Reel['reel_stats']) => Array.isArray(value) ? Number(value[0]?.view_count || 0) : Number(value?.view_count || 0)
+  const name = (reel: Reel) => reel.profiles?.display_name || reel.profiles?.username || 'Justice ULM Member'
+
+  return <main className="reels-page">
+    <style>{`
+      .reels-page{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#253b66 0%,#10172b 42%,#080d19 100%);color:#f8fafc;padding:18px clamp(12px,3vw,32px) 36px}
+      .reels-top{max-width:1120px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+      .reels-brand{display:flex;align-items:center;gap:12px}.reels-brand-icon{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#8b5cf6,#06b6d4);box-shadow:0 8px 24px #02061788}
+      .reels-brand h1{font-size:21px;margin:0}.reels-brand p{margin:3px 0 0;color:#a8b6d2;font-size:12px}
+      .reels-action{border:1px solid #64748b88;background:linear-gradient(145deg,#273a60,#15233e);color:white;border-radius:14px;padding:11px 15px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;box-shadow:5px 6px 14px #02061788}
+      .reels-layout{max-width:1120px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+      .reels-stream{display:grid;gap:18px;max-height:calc(100vh - 110px);overflow:auto;scroll-snap-type:y mandatory;padding:2px 4px 16px}
+      .reel-card{min-height:min(76vh,760px);scroll-snap-align:start;position:relative;border:1px solid #ffffff20;border-radius:26px;overflow:hidden;background:linear-gradient(145deg,#1b2944,#0b1222);box-shadow:12px 14px 32px #02061799;display:flex;align-items:center;justify-content:center}
+      .reel-video{width:100%;height:min(76vh,760px);object-fit:contain;background:#050812}
+      .reel-overlay{position:absolute;inset:auto 0 0;padding:60px 22px 20px;background:linear-gradient(transparent,#030712e8);pointer-events:none}
+      .reel-user{display:flex;align-items:center;gap:10px;font-weight:800}.reel-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#8b5cf6,#06b6d4);display:grid;place-items:center;overflow:hidden}
+      .reel-avatar img{width:100%;height:100%;object-fit:cover}.reel-caption{max-width:78%;font-size:14px;line-height:1.5;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+      .reel-side-actions{position:absolute;right:15px;bottom:22px;display:grid;gap:13px}.reel-side-actions button{width:48px;height:48px;border:1px solid #ffffff55;border-radius:16px;background:#0f172acc;color:white;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)}
+      .reel-side-actions small{font-size:10px;text-align:center;color:#e2e8f0}.reel-rail{border:1px solid #ffffff20;background:#ffffff0a;border-radius:22px;padding:18px;position:sticky;top:16px}.reel-rail h3{margin:0 0 12px}.reel-rail p{font-size:13px;line-height:1.6;color:#b7c4dc}.reel-rail li{font-size:12px;color:#cbd5e1;margin:8px 0}
+      .reels-empty{border:1px dashed #64748b;border-radius:24px;padding:36px 22px;text-align:center;color:#cbd5e1}.reels-empty h2{color:white}.reels-error{max-width:760px;margin:32px auto;border:1px solid #f8717180;background:#7f1d1d44;padding:18px;border-radius:18px;color:#fecaca}
+      .reels-modal-backdrop{position:fixed;inset:0;background:#020617cc;z-index:1000;display:grid;place-items:center;padding:16px}.reels-modal{width:min(560px,100%);max-height:92vh;overflow:auto;border:1px solid #94a3b855;border-radius:24px;padding:22px;background:linear-gradient(145deg,#1e293b,#0f172a);box-shadow:0 28px 90px #000b}
+      .reels-modal h2{margin:0}.reels-field{display:grid;gap:7px;margin-top:14px}.reels-field input,.reels-field textarea,.reels-field select{width:100%;box-sizing:border-box;border-radius:12px;padding:12px;border:1px solid #64748b;background:#0b1220;color:white;font:inherit}.reels-file{border:1px dashed #7c8ba7;border-radius:15px;padding:18px;text-align:center;cursor:pointer}.reels-modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.reels-muted{background:#334155}.reels-empty-icon{width:62px;height:62px;margin:auto;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,#8b5cf6,#0891b2);font-size:26px}
+      @media(max-width:800px){.reels-layout{grid-template-columns:1fr}.reel-rail{display:none}.reels-stream{max-height:none;overflow:visible}.reel-card{min-height:70vh}.reel-video{height:70vh}.reel-caption{max-width:75%}}
+    `}</style>
+    <header className="reels-top">
+      <div className="reels-brand"><span className="reels-brand-icon"><Clapperboard size={23}/></span><div><h1>JUSTICE ULM Reels</h1><p>Short videos · Community stories</p></div></div>
+      <div style={{display:'flex',gap:8}}><button className="reels-action" onClick={() => setShowComposer(true)}><Plus size={17}/> Create Reel</button><button className="reels-action" onClick={onClose} aria-label="Back"><ArrowLeft size={17}/></button></div>
+    </header>
+    {loading ? <div className="reels-empty"><RefreshCw className="animate-spin" size={26}/><p>Reels লোড হচ্ছে…</p></div> :
+      error ? <div className="reels-error"><b>Reels এখন খোলা যাচ্ছে না</b><p>{error}</p><button className="reels-action" onClick={() => void load()}>আবার চেষ্টা করুন</button></div> :
+      <div className="reels-layout">
+        <section className="reels-stream" aria-label="Reels feed">
+          {reels.length ? reels.map((reel,index) => <article className="reel-card" key={reel.id} onMouseEnter={() => setActive(index)}>
+            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
+            <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
+            <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>Like</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={() => { void navigator.clipboard?.writeText(window.location.origin + '#/reels'); onNotice('Reels লিংক কপি করার চেষ্টা করা হয়েছে।') }} aria-label="Share"><Play/></button><small>Share</small></div>
+          </article>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
+        </section>
+        <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ২৫ MB</li><li>পোস্টের privacy control</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
+      </div>}
+    {showComposer && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) setShowComposer(false) }}><form className="reels-modal" onSubmit={publish}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Create a Reel</h2><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}><X size={18}/></button></div>
+      <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
+      <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
+      <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
+      <label className="reels-field"><span>Privacy</span><select value={visibility} onChange={e => setVisibility(e.target.value as any)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select></label>
+      <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video || busy}>{busy ? 'Publishing…' : 'Publish Reel'}</button></div>
+    </form></div>}
+  </main>
+}
