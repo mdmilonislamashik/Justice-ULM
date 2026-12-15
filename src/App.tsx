@@ -11,6 +11,7 @@ import AdApprovalDashboard from './AdApprovalDashboard'
 import KYCVerification from './KYCVerification'
 import Memories from './Memories'
 import AdminControlPanel from './AdminControlPanel'
+import ContentEnforcementNotice from './ContentEnforcementNotice'
 import AccountSettingsCenter from './AccountSettingsCenter'
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
 import JusticeLegalLibrary from './JusticeLegalLibrary'
@@ -1182,6 +1183,7 @@ export default function App() {
       .post-actions .post-protest-action small{min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.7);font-size:10px}
       @media(max-width:520px){.post-actions{gap:7px}.post-actions button{min-height:40px;padding:7px 9px;font-size:10px}.protest-vote-heading>span{display:none}.protest-vote-buttons{gap:7px}.protest-vote-buttons button{font-size:10px;padding:7px 4px}.protest-vote-counts{font-size:9px}}
     `}</style>
+    <ContentEnforcementNotice userId={session?.user?.id || null} />
 
     <header className="topbar">
       <div className="brand" aria-label="Justice ULM home and library">
