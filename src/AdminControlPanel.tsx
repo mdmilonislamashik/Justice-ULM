@@ -6,9 +6,9 @@ import CreatorFinanceAdmin from "./CreatorFinanceAdmin";
 type Row = Record<string, any>;
 type Snapshot = { users:Row[]; posts:Row[]; comments:Row[]; verifications:Row[]; audit:Row[] };
 const empty:Snapshot={users:[],posts:[],comments:[],verifications:[],audit:[]};
-const card:CSSProperties={background:"var(--surface,#fff)",border:"1px solid var(--border,#e5e7eb)",borderRadius:15,padding:15,minWidth:0};
-const btn:CSSProperties={border:"1px solid var(--border,#d0d5dd)",borderRadius:9,padding:"8px 11px",background:"var(--surface,#fff)",color:"inherit",cursor:"pointer",fontSize:13,fontWeight:650};
-const danger:CSSProperties={...btn,color:"#b42318",borderColor:"#f2b8b5"};
+const card:CSSProperties={background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 88%,#6478ff 12%))",border:"1px solid color-mix(in srgb,var(--border,#e5e7eb) 65%,#818cf8 35%)",borderRadius:18,padding:16,minWidth:0,boxShadow:"0 10px 26px rgba(30,41,59,.09),inset 0 1px 0 rgba(255,255,255,.7)"};
+const btn:CSSProperties={border:"1px solid rgba(99,102,241,.25)",borderRadius:11,padding:"9px 13px",background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 86%,#a5b4fc 14%))",color:"inherit",cursor:"pointer",fontSize:13,fontWeight:750,boxShadow:"0 5px 12px rgba(30,41,59,.09),inset 0 1px 0 rgba(255,255,255,.8)",transition:"transform .18s,box-shadow .18s"};
+const danger:CSSProperties={...btn,color:"#b42318",borderColor:"#f2b8b5",background:"linear-gradient(145deg,#fff7f6,#fee4e2)"};
 
 export default function AdminControlPanel({userId,onClose,onNotice}:{userId:string;onClose:()=>void;onNotice:(s:string)=>void}) {
   const [data,setData]=useState<Snapshot>(empty);
@@ -72,11 +72,27 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
   }
   const tabs=[["users","ব্যবহারকারী",data.users.length],["posts","পোস্ট",data.posts.length],["comments","মন্তব্য",data.comments.length],["verification","ফেস যাচাই",data.verifications.filter(v=>["pending_review","pending"].includes(String(v.status))).length],["finance","আয় ও উত্তোলন",0],["audit","অ্যাক্টিভিটি লগ",data.audit.length]];
 
-  return <main style={{maxWidth:1180,margin:"20px auto",padding:16,color:"var(--text,#172033)"}}>
-    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:15}}>
-      <div><small style={{letterSpacing:1,color:"var(--muted,#667085)",fontWeight:700}}>JUSTICE ULM · ADMIN</small><h1 style={{fontSize:25,margin:"5px 0"}}>Admin Control Panel</h1><p style={{margin:0,color:"var(--muted,#667085)",fontSize:13}}>ব্যবহারকারী, পোস্ট, মন্তব্য ও ফেস ভেরিফিকেশন পরিচালনা করুন।</p></div>
-      <div style={{display:"flex",gap:7}}><button style={btn} onClick={()=>void load()} disabled={loading}>↻ Refresh</button><button style={btn} onClick={onClose}>ফিডে ফিরে যান</button></div>
-    </header>
+  return <main className="julm-admin-ops" style={{maxWidth:1240,margin:"20px auto",padding:16,color:"var(--text,#172033)"}}>
+    <style>{`
+      .julm-admin-ops{isolation:isolate}
+      .julm-admin-ops button{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+      .julm-admin-ops button:not(:disabled):hover{transform:translateY(-2px);filter:brightness(1.025);box-shadow:0 9px 20px rgba(30,41,59,.14)}
+      .julm-admin-ops button:not(:disabled):active{transform:translateY(1px) scale(.985)}
+      .julm-admin-hero{position:relative;overflow:hidden;border-radius:23px;padding:22px;margin-bottom:14px;color:#f8fafc;background:radial-gradient(circle at 92% 5%,rgba(129,140,248,.42),transparent 34%),linear-gradient(125deg,#0f172a,#1e3a8a 55%,#312e81);box-shadow:0 18px 40px rgba(30,41,59,.22),inset 0 1px 0 rgba(255,255,255,.2)}
+      .julm-admin-hero h1{color:#fff!important;font-size:clamp(23px,4vw,31px)!important;letter-spacing:-.7px}
+      .julm-admin-hero p,.julm-admin-hero small{color:#dbeafe!important}
+      .julm-admin-hero .julm-admin-mark{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;font-weight:800;letter-spacing:.8px}
+      .julm-admin-ops nav{scrollbar-width:thin}
+      .julm-admin-ops nav button{border-radius:12px!important}
+      .julm-admin-ops article{transition:transform .18s ease,border-color .18s ease}
+      .julm-admin-ops article:hover{border-color:rgba(99,102,241,.42)!important}
+      .julm-admin-security-note{display:flex;gap:11px;align-items:flex-start;padding:13px 15px;margin:0 0 14px;border-radius:15px;border:1px solid rgba(59,130,246,.2);background:linear-gradient(120deg,rgba(59,130,246,.08),rgba(124,58,237,.06));font-size:12px;line-height:1.6}
+      .julm-admin-security-note b{display:block;margin-bottom:3px}
+      @media(max-width:600px){.julm-admin-hero{padding:17px;border-radius:18px}.julm-admin-ops{padding:10px!important}.julm-admin-ops nav button{font-size:12px!important;padding:8px 10px!important}}
+    `}</style>
+    <section className="julm-admin-hero"><span className="julm-admin-mark">✦ JUSTICE ULM · TRUST & SAFETY</span><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><h1 style={{margin:"10px 0 5px"}}>Admin Operations Center</h1><p style={{margin:0,fontSize:13}}>Member care · Content moderation · Policy enforcement · Platform integrity</p></div><div style={{display:"flex",gap:7}}><button style={{...btn,background:"rgba(255,255,255,.13)",color:"#fff",borderColor:"rgba(255,255,255,.24)"}} onClick={()=>void load()} disabled={loading}>↻ Refresh</button><button style={{...btn,background:"rgba(255,255,255,.13)",color:"#fff",borderColor:"rgba(255,255,255,.24)"}} onClick={onClose}>ফিডে ফিরে যান</button></div></div></section>
+    <div className="julm-admin-security-note"><span style={{fontSize:20}}>🛡️</span><div><b>Fair enforcement & copyright review</b>স্বয়ংক্রিয় সংকেত সন্দেহজনক কনটেন্টকে রিভিউয়ের জন্য চিহ্নিত করতে পারে। প্রমাণ যাচাই, নোটিশ, আপিল ও অনুমোদিত Admin সিদ্ধান্ত ছাড়া কপিরাইট স্ট্রাইক বা স্থায়ী শাস্তি দেওয়া উচিত নয়। বর্তমানে সর্ব-প্ল্যাটফর্ম ভিডিও ফিঙ্গারপ্রিন্ট ম্যাচিংয়ের বাহ্যিক সেবা সংযুক্ত নেই।</div></div>
+    
     <section style={{...card,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:10,marginBottom:13}}>
       {[[ "মোট ব্যবহারকারী",data.users.length ],["Trash অ্যাকাউন্ট",data.users.filter(u=>u.admin_deleted_at).length],["ব্যান করা",data.users.filter(u=>u.admin_banned_until&&new Date(u.admin_banned_until)>new Date()).length],["পোস্ট",data.posts.length],["অপেক্ষমাণ ফেস আবেদন",data.verifications.filter(v=>v.status==="pending_review").length]].map(([label,value])=><div key={String(label)}><small style={{color:"var(--muted,#667085)"}}>{label}</small><div style={{fontSize:23,fontWeight:800,marginTop:3}}>{value}</div></div>)}
     </section>
