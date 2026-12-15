@@ -11,7 +11,7 @@ import AdApprovalDashboard from './AdApprovalDashboard'
 import KYCVerification from './KYCVerification'
 import Memories from './Memories'
 import AdminControlPanel from './AdminControlPanel'
-import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
+import AccountSettingsCenter from './AccountSettingsCenter'\nimport { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
 import JusticeLegalLibrary from './JusticeLegalLibrary'
 import PostViewTracker from './PostViewTracker'
 
@@ -1257,6 +1257,7 @@ export default function App() {
         </div>
       </>}
       {session && <div className="settings-menu-section"><div className="settings-subhead">Menu</div><div className="settings-menu-grid">{MENU_ITEMS.filter(item => item !== "Admin Control" || isPlatformAdmin).map((item, index) => { const MenuIcon = MENU_ICONS[index]; return <button type="button" className="settings-menu-btn" key={item} onClick={() => handleSettingsMenuItem(item)}><span className="settings-menu-icon"><MenuIcon size={18} strokeWidth={2.1}/></span><span>{item}</span><span className="settings-menu-arrow">›</span></button> })}</div></div>}
+      {session && <div className="account-settings-extra"><AccountSettingsCenter userId={session.user.id} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={() => { setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }} onNotice={setNotice} /></div>}
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>Log out</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
