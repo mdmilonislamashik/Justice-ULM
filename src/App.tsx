@@ -610,7 +610,7 @@ export default function App() {
   async function loadPosts() {
     if (!supabase) return
     let query = supabase.from('posts')
-      .select('id,user_id,content,media_url,visibility,media_type,content_hash,declared_source,detection_status,file_scan,is_ai_content,tagged_user_ids,archived_at,trashed_at,created_at,shared_post_id,shared_post:posts!posts_shared_post_id_fkey(id,user_id,content,media_url,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)),profiles!posts_user_id_fkey(id,display_name,username,avatar_url,profile_locked,is_active,admin_deleted_at,admin_banned_until),likes(user_id,reaction_type,profiles!likes_user_id_fkey(display_name,username,avatar_url)),comments(id,body,user_id,created_at,parent_comment_id,profiles!comments_user_id_fkey(id,display_name,username,avatar_url))')
+      .select('id,user_id,content,media_url,visibility,media_type,content_hash,declared_source,detection_status,file_scan,is_ai_content,tagged_user_ids,archived_at,trashed_at,created_at,shared_post_id,profiles!posts_user_id_fkey(id,display_name,username,avatar_url,profile_locked,is_active,admin_deleted_at,admin_banned_until),likes(user_id,reaction_type,profiles!likes_user_id_fkey(display_name,username,avatar_url)),comments(id,body,user_id,created_at,parent_comment_id,profiles!comments_user_id_fkey(id,display_name,username,avatar_url))')
     if (postCollection === 'archive') query = query.eq('user_id', session?.user?.id || '').not('archived_at', 'is', null).is('trashed_at', null)
     else if (postCollection === 'trash') query = query.eq('user_id', session?.user?.id || '').not('trashed_at', 'is', null)
     else query = query.is('archived_at', null).is('trashed_at', null)
@@ -618,6 +618,16 @@ export default function App() {
     if (error) setNotice(error.message)
     else {
       let rows = (data || []) as unknown as Post[]
+      // Fetch shared originals separately to avoid PostgREST self-join schema-cache failures.
+      const sharedOriginalIds = [...new Set(rows.map(post => post.shared_post_id).filter((id): id is string => !!id))]
+      if (sharedOriginalIds.length) {
+        const { data: originals, error: originalsError } = await supabase.from('posts')
+          .select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)')
+          .in('id', sharedOriginalIds)
+        if (originalsError) setNotice('শেয়ার করা মূল পোস্ট লোড করা যায়নি: ' + originalsError.message)
+        const originalMap = new Map<string, any>((originals || []).map((original: any) => [original.id, original]))
+        rows = rows.map(post => ({ ...post, shared_post: post.shared_post_id ? originalMap.get(post.shared_post_id) || null : null }))
+      }
       if (postCollection === 'feed') {
         const { data: friendRows, error: friendError } = session?.user?.id
           ? await supabase.from('friend_requests').select('sender_id,recipient_id').eq('status', 'accepted').or('sender_id.eq.' + session.user.id + ',recipient_id.eq.' + session.user.id)
