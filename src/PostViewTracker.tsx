@@ -4,6 +4,9 @@ import { supabase } from './lib/supabase'
 export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded }: { postId: string; viewerId: string; ownerId: string; onRecorded: () => void }) {
   const targetRef = useRef<HTMLSpanElement | null>(null)
   const recordedRef = useRef(false)
+  const onRecordedRef = useRef(onRecorded)
+
+  useEffect(() => { onRecordedRef.current = onRecorded }, [onRecorded])
 
   useEffect(() => {
     if (!supabase || !viewerId || viewerId === ownerId || !targetRef.current || recordedRef.current) return
@@ -41,7 +44,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
           recordedRef.current = false
           console.warn('Post view was not recorded:', completeError.message)
         } else if (completed === true) {
-          onRecorded()
+          onRecordedRef.current()
         }
         observer?.disconnect()
       }, 5000)
@@ -72,7 +75,7 @@ export default function PostViewTracker({ postId, viewerId, ownerId, onRecorded 
       observer?.disconnect()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [postId, viewerId, ownerId, onRecorded])
+  }, [postId, viewerId, ownerId])
 
-  return <span ref={targetRef} className="post-view-tracker" aria-hidden="true" />
+  return <span ref={targetRef} className="post-view-tracker" aria-hidden="true" style={{ display: 'block', width: '100%', height: '1px', opacity: 0, pointerEvents: 'none' }} />
 }
