@@ -138,6 +138,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
             <span>· Confidence: {Number(c.match_confidence||0)}%</span>
             <span>· Source declared: {c.declared_source||"Not specified"}</span>
           </div>
+          {c.content_excerpt&&<p style={{fontSize:13,lineHeight:1.6,whiteSpace:"pre-wrap",overflowWrap:"anywhere",margin:"8px 0"}}>{c.content_excerpt}</p>}
           {c.media_url&&<a href={c.media_url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:8}}>মিডিয়া খুলুন ↗</a>}
           {c.matched_post_id&&<div style={{fontSize:12,marginTop:6,overflowWrap:"anywhere"}}>মিল পাওয়া পোস্ট: {c.matched_post_id}</div>}
           {c.content_hash&&<small style={{display:"block",marginTop:5,overflowWrap:"anywhere",color:"var(--muted,#667085)"}}>SHA-256: {c.content_hash}</small>}
