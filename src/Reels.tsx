@@ -23,6 +23,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [audioTitle, setAudioTitle] = useState('')
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [video, setVideo] = useState<File | null>(null)
+  const [pendingUploadPath, setPendingUploadPath] = useState<string | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
   const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0 })
@@ -92,7 +93,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       el.src = url
     }).catch(() => 0)
     if (!seconds || seconds < 1 || seconds > 180) { onNotice('Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।'); return }
-    setVideo(file); setDuration(Math.ceil(seconds))
+    setVideo(file); setPendingUploadPath(null); setDuration(Math.ceil(seconds))
   }
 
   function uploadWithProgress(path: string, file: File) {
@@ -133,12 +134,15 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     event.preventDefault()
     if (!supabase || !video) return
     setBusy(true)
-    setUploadProgress({ loaded: 0, total: video.size })
-    setUploadStage('uploading')
+    setUploadProgress({ loaded: pendingUploadPath ? video.size : 0, total: video.size })
+    setUploadStage(pendingUploadPath ? 'publishing' : 'uploading')
     const safeName = video.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90)
-    const path = userId + '/' + crypto.randomUUID() + '-' + safeName
+    const path = pendingUploadPath || (userId + '/' + crypto.randomUUID() + '-' + safeName)
     try {
-      await uploadWithProgress(path, video)
+      if (!pendingUploadPath) {
+        await uploadWithProgress(path, video)
+        setPendingUploadPath(path)
+      }
       setUploadStage('publishing')
       const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
         body: { action: 'publish', storage_path: path, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
@@ -146,7 +150,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
-      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setDuration(0)
+      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setDuration(0)
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
     } catch (err: any) {
