@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Clapperboard, Heart, Eye, Plus, UploadCloud, X, Volume2, VolumeX, Play, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Clapperboard, Heart, Eye, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, Play, RefreshCw } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Reel = {
@@ -9,6 +9,7 @@ type Reel = {
   profiles?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null
   reel_stats?: { view_count?: number } | { view_count?: number }[] | null
   likes?: { user_id: string }[]
+  comments?: { id: string }[]
 }
 
 type Props = { userId: string; onClose: () => void; onNotice: (message: string) => void }
@@ -27,6 +28,10 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [muted, setMuted] = useState(true)
   const [liked, setLiked] = useState<Record<string, boolean>>({})
   const [active, setActive] = useState(0)
+  const [commentingReel, setCommentingReel] = useState<Reel | null>(null)
+  const [comments, setComments] = useState<any[]>([])
+  const [commentText, setCommentText] = useState('')
+  const [commentBusy, setCommentBusy] = useState(false)
   const recorded = useRef<Set<string>>(new Set())
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({})
 
@@ -105,6 +110,26 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     if (viewError) recorded.current.delete(reel.id)
   }
 
+  async function openComments(reel: Reel) {
+    if (!supabase) return
+    setCommentingReel(reel); setComments([])
+    const { data, error: commentError } = await supabase.functions.invoke('reels-api', { body: { action: 'list_comments', post_id: reel.id } })
+    if (commentError || !data?.success) { onNotice(data?.error || commentError?.message || 'কমেন্ট লোড করা যায়নি।'); return }
+    setComments(data.comments || [])
+  }
+
+  async function submitComment(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !commentingReel || !commentText.trim()) return
+    setCommentBusy(true)
+    const { data, error: commentError } = await supabase.functions.invoke('reels-api', {
+      body: { action: 'add_comment', post_id: commentingReel.id, body: commentText }
+    })
+    if (commentError || !data?.success) onNotice(data?.error || commentError?.message || 'কমেন্ট পাঠানো যায়নি।')
+    else { setCommentText(''); await openComments(commentingReel); onNotice('কমেন্ট প্রকাশিত হয়েছে।') }
+    setCommentBusy(false)
+  }
+
   async function toggleLike(reel: Reel) {
     if (!supabase) return
     const wasLiked = !!liked[reel.id]
@@ -150,11 +175,18 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
           {reels.length ? reels.map((reel,index) => <article className="reel-card" key={reel.id} onMouseEnter={() => setActive(index)}>
             <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
             <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
-            <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>Like</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={() => { void navigator.clipboard?.writeText(window.location.origin + '#/reels'); onNotice('Reels লিংক কপি করার চেষ্টা করা হয়েছে।') }} aria-label="Share"><Play/></button><small>Share</small></div>
+            <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>Like</small><button onClick={() => void openComments(reel)} aria-label="Comments"><MessageCircle/></button><small>{reel.comments?.length || 0}</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={async () => { try { await navigator.clipboard.writeText(window.location.origin + '/#/reels?reel=' + reel.id); onNotice('Reel লিংক কপি হয়েছে।') } catch { onNotice('Reel লিংক কপি করা যায়নি।') } }} aria-label="Share"><Play/></button><small>Share</small></div>
           </article>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
         </section>
         <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ২৫ MB</li><li>পোস্টের privacy control</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
       </div>}
+    {commentingReel && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) setCommentingReel(null) }}><section className="reels-modal">
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Reel Comments</h2><button type="button" className="reels-action reels-muted" onClick={() => setCommentingReel(null)}><X size={18}/></button></div>
+      <div style={{display:'grid',gap:12,maxHeight:360,overflow:'auto',margin:'18px 0'}}>
+        {comments.length ? comments.map(comment => <article key={comment.id} style={{borderBottom:'1px solid #ffffff22',paddingBottom:10}}><b>{comment.profiles?.display_name || comment.profiles?.username || 'Justice ULM Member'}</b><p style={{whiteSpace:'pre-wrap',margin:'6px 0'}}>{comment.body}</p><small style={{color:'#a8b6d2'}}>{new Date(comment.created_at).toLocaleString()}</small></article>) : <p style={{color:'#b7c4dc'}}>এখনো কোনো কমেন্ট নেই।</p>}
+      </div>
+      <form onSubmit={submitComment}><label className="reels-field"><span>Write a comment</span><textarea rows={3} maxLength={1000} value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="আপনার মন্তব্য লিখুন…"/></label><div className="reels-modal-footer"><button className="reels-action" disabled={!commentText.trim()||commentBusy}>{commentBusy?'Sending…':'Comment'}</button></div></form>
+    </section></div>}
     {showComposer && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) setShowComposer(false) }}><form className="reels-modal" onSubmit={publish}>
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Create a Reel</h2><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}><X size={18}/></button></div>
       <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
