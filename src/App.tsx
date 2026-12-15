@@ -203,6 +203,33 @@ Object.assign(translations, {
   "Disabled":"বন্ধ"
 })
 
+Object.assign(translations, {
+  "Message Settings":"মেসেজ সেটিংস","Reset":"রিসেট","Chat theme":"চ্যাট থিম","Font family":"ফন্ট","Animation style":"অ্যানিমেশন স্টাইল",
+  "Smooth":"মসৃণ","Bounce":"বাউন্স","Fade":"ফেড","Off":"বন্ধ","Message bubble":"মেসেজ বুদবুদ","Rounded":"গোলাকার","Sharp":"কোণাকৃতি","Glass":"গ্লাস","Classic":"ক্লাসিক",
+  "Chat background":"চ্যাটের পটভূমি","Plain":"সাধারণ","Gradient":"গ্রেডিয়েন্ট","Soft pattern":"হালকা প্যাটার্ন","Dark":"ডার্ক","Accent color":"অ্যাকসেন্ট রং","Message sound":"মেসেজের শব্দ","Vibration only":"শুধু ভাইব্রেশন",
+  "Auto":"স্বয়ংক্রিয়","options available · Automatically saved on this device":"বিকল্প রয়েছে · এই ডিভাইসে স্বয়ংক্রিয়ভাবে সংরক্ষিত","Done":"সম্পন্ন","Message":"বার্তা","Remove":"সরান","Request sent":"অনুরোধ পাঠানো হয়েছে",
+  "Accept":"গ্রহণ করুন","Decline":"প্রত্যাখ্যান","Add friend":"বন্ধু যোগ করুন","Friends":"বন্ধুরা","Messages":"বার্তা","Groups":"গ্রুপ",
+  "Create Reel":"রিল তৈরি করুন","Create a Reel":"রিল তৈরি করুন","Upload a Reel":"রিল আপলোড করুন","Reels Studio":"রিলস স্টুডিও","Reel Comments":"রিলের মন্তব্য","Write a comment":"মন্তব্য লিখুন",
+  "Video file (MP4 / WebM)":"ভিডিও ফাইল (MP4 / WebM)","Caption":"ক্যাপশন","Audio title (optional)":"অডিওর শিরোনাম (ঐচ্ছিক)","Visibility":"দৃশ্যমানতা","Public":"সবার জন্য উন্মুক্ত","Followers":"অনুসরণকারীরা","Only me":"শুধু আমি",
+  "Live Streaming":"লাইভ স্ট্রিমিং","Close ✕":"বন্ধ করুন ✕","End Live":"লাইভ শেষ করুন","Live Chat":"লাইভ চ্যাট","Send":"পাঠান","Start a live video":"লাইভ ভিডিও শুরু করুন","Stream title":"স্ট্রিমের শিরোনাম","Description":"বিবরণ","Live now":"এখন লাইভ","↻ Refresh":"↻ রিফ্রেশ","Join live →":"লাইভে যোগ দিন →",
+  "Calls & Live Sessions":"কল ও লাইভ সেশন","Voice, video, live chat এবং scheduled sessions":"ভয়েস, ভিডিও, লাইভ চ্যাট ও নির্ধারিত সেশন","Search":"অনুসন্ধান","Voice Call":"ভয়েস কল","Video Call":"ভিডিও কল","Refresh":"রিফ্রেশ","Open Chat":"চ্যাট খুলুন","Open Live Streaming":"লাইভ স্ট্রিমিং খুলুন",
+  "Schedule Live Session":"লাইভ সেশন নির্ধারণ","Title":"শিরোনাম","Date & Time":"তারিখ ও সময়","Schedule Session":"সেশন নির্ধারণ","Upcoming Sessions":"আসন্ন সেশন","Start Live":"লাইভ শুরু করুন","Register":"নিবন্ধন করুন",
+  "Marketplace":"মার্কেটপ্লেস","BUY • SELL • DISCOVER":"কিনুন • বিক্রি করুন • খুঁজুন","Back":"ফিরে যান","Loading…":"লোড হচ্ছে…","All Pages":"সব পেজ","Publish as Page":"পেজ হিসেবে প্রকাশ","Page posts":"পেজের পোস্ট","Open":"খুলুন","Page admin/editor":"পেজ অ্যাডমিন/সম্পাদক",
+  "Create a Page":"পেজ তৈরি করুন","Community":"কমিউনিটি","Business":"ব্যবসা","Public Figure":"জনপরিচিত ব্যক্তি","Education":"শিক্ষা","News & Media":"সংবাদ ও মিডিয়া","Non-profit":"অলাভজনক",
+  "No saved posts yet":"এখনো কোনো সংরক্ষিত পোস্ট নেই","My Birthday":"আমার জন্মদিন","Date of birth":"জন্মতারিখ","Who can see it?":"কারা দেখতে পারবেন?","Friends":"বন্ধুরা","Save Birthday":"জন্মদিন সংরক্ষণ করুন",
+  "RSVP":"উপস্থিতি নিশ্চিতকরণ","Going":"যাব","Interested":"আগ্রহী","Not going":"যাব না","Create Event":"ইভেন্ট তৈরি করুন","Starts":"শুরু","Ends (optional)":"শেষ (ঐচ্ছিক)",
+  "Creator Dashboard":"ক্রিয়েটর ড্যাশবোর্ড","Earning & Monetization":"আয় ও মনিটাইজেশন","My Tickets":"আমার টিকিট","Copyright Appeals":"কপিরাইট আপিল","Admin Desk":"অ্যাডমিন ডেস্ক","↻ Refresh":"↻ রিফ্রেশ",
+  "Copyright Reference Library":"কপিরাইট রেফারেন্স লাইব্রেরি","Other":"অন্যান্য","Video":"ভিডিও","Audio":"অডিও","Image":"ছবি","File":"ফাইল","Reference সংরক্ষণ":"রেফারেন্স সংরক্ষণ","Support tickets":"সাপোর্ট টিকিট",
+  "In progress":"চলমান","Waiting user":"ব্যবহারকারীর অপেক্ষায়","Resolved":"সমাধান হয়েছে","Closed":"বন্ধ","Appeals":"আপিল",
+  "Admin Operations Center":"অ্যাডমিন অপারেশন সেন্টার","Member care · Content moderation · Policy enforcement · Platform integrity":"সদস্য সহায়তা · কনটেন্ট মডারেশন · নীতিমালা প্রয়োগ · প্ল্যাটফর্মের অখণ্ডতা",
+  "Fair enforcement & copyright review":"ন্যায্য নীতিমালা প্রয়োগ ও কপিরাইট পর্যালোচনা","Trash":"ট্র্যাশ","Inactive":"নিষ্ক্রিয়","Restore":"পুনরুদ্ধার","Trash account":"অ্যাকাউন্ট ট্র্যাশে পাঠান","Unban":"নিষেধাজ্ঞা তুলে নিন","Ban":"নিষিদ্ধ করুন","Permanent delete":"স্থায়ীভাবে মুছে ফেলুন",
+  "Content Detection & Copyright Review":"কনটেন্ট শনাক্তকরণ ও কপিরাইট পর্যালোচনা","Reference platform:":"রেফারেন্স প্ল্যাটফর্ম:","Clear / No violation":"পরিষ্কার / লঙ্ঘন নেই","Issue warning":"সতর্কবার্তা দিন","Remove content":"কনটেন্ট সরান","Copyright Strike (Evidence required)":"কপিরাইট স্ট্রাইক (প্রমাণ প্রয়োজন)",
+  "User Reports · Policy Review":"ব্যবহারকারীর রিপোর্ট · নীতিমালা পর্যালোচনা","Open media ↗":"মিডিয়া খুলুন ↗","Dismiss report":"রিপোর্ট বাতিল করুন","Remove reported post":"রিপোর্ট করা পোস্ট সরান",
+  "Selected Approve":"নির্বাচিত অনুমোদন","Selected Reject":"নির্বাচিত প্রত্যাখ্যান","Selected Delete":"নির্বাচিত মুছে ফেলা","Clear selection":"নির্বাচন বাতিল","Approve":"অনুমোদন করুন","Reject":"প্রত্যাখ্যান করুন","Delete application":"আবেদন মুছুন","Delete log":"লগ মুছুন",
+  "Feature Management":"ফিচার ব্যবস্থাপনা","Permission Role:":"অনুমতির ভূমিকা:","Recent Feature Audit Log":"সাম্প্রতিক ফিচার অডিট লগ",
+  "Save setting":"সেটিংস সংরক্ষণ করুন","Cancel":"বাতিল","Privacy":"গোপনীয়তা","Page":"পেজ","Video Call":"ভিডিও কল","Voice Call":"ভয়েস কল"
+})
+
 const reverseTranslations: Record<string, string> = Object.fromEntries(Object.entries(translations).map(([bn, en]) => [en, bn]))
 function translate(value: string, language: 'bn'|'en') { if (language !== 'en') return reverseTranslations[value] || value; if (translations[value]) return translations[value]; let result = value; for (const [source, target] of Object.entries(translations).sort((a, b) => b[0].length - a[0].length)) if (source && result.includes(source)) result = result.split(source).join(target); return result }
 
