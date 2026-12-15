@@ -1074,7 +1074,7 @@ export default function App() {
   }, [posts])
 
   function detectExternalPlatformSource(file: File): string | null {
-    const name = file.name.toLowerCase().replace(/[\\s_-]+/g, '')
+    const name = file.name.toLowerCase().replace(/[\s_-]+/g, '')
     const signatures: [RegExp, string][] = [[/tiktok|musically|snaptik|ssstik|tikmate/, 'TikTok'], [/facebook|fbvideo|fbwatch|fbreel|meta/, 'Facebook'], [/youtube|youtu|yt-dlp|youtubedl/, 'YouTube'], [/instagram|insta|igvideo|reel/, 'Instagram']]
     return signatures.find(([pattern]) => pattern.test(name))?.[1] || null
   }
@@ -1094,7 +1094,8 @@ export default function App() {
       const contentHash = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('')
       const fileScan = await inspectUploadFile(file, contentHash)
       if (fileScan.signature_match === false) throw new Error('The file extension does not match its actual format. Upload blocked for safety.')
-      const detectedPlatform = file.type.startsWith('video/') ? detectExternalPlatformSource(file) : null
+      const declaredPlatforms: Record<string, string> = { facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' }
+      const detectedPlatform = file.type.startsWith('video/') ? (detectExternalPlatformSource(file) || declaredPlatforms[declaredSource] || null) : null
       if (detectedPlatform) {
         setNotice(`Warning: This filename appears to contain a ${detectedPlatform} download marker. The video was not uploaded. Please publish content you created or have permission to use. No account strike or penalty was applied.`)
         return
