@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
       const audioTitle = String(body.audio_title || "").trim().slice(0, 120) || null;
       if (!path.startsWith(actorId + "/") || path.includes("..")) return reply({ success: false, error: "ভিডিও ফাইলের পথ সঠিক নয়।" }, 400);
       if (!Number.isInteger(duration) || duration < 1 || duration > 180) return reply({ success: false, error: "Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।" }, 400);
-      if (!["public", "followers", "private"].includes(visibility)) return reply({ success: false, error: "Privacy সেটিং সঠিক নয়।" }, 400);
+      if (visibility !== "public") return reply({ success: false, error: "Reels-এর private media delivery এখনো চালু হয়নি। আপাতত শুধু Public Reel প্রকাশ করা যাবে।" }, 400);
       const { data: file } = await caller.storage.from("post-media").list(actorId, { search: path.split("/").pop(), limit: 5 });
       if (!file?.some((item) => item.name === path.split("/").pop())) return reply({ success: false, error: "আপলোড করা ভিডিওটি পাওয়া যায়নি।" }, 400);
       const { data: publicUrl } = caller.storage.from("post-media").getPublicUrl(path);
