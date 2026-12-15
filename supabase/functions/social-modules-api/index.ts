@@ -60,7 +60,8 @@ Deno.serve(async (req: Request) => {
     const { data: permission, error: permissionError } = await admin.from("platform_feature_permissions")
       .select("can_view,can_use,can_manage_own").eq("feature_key", featureKey).eq("role_key", role).maybeSingle();
     if (permissionError) throw permissionError;
-    const manageActions = new Set(["update_page","delete_page","update_event","delete_event"]);\n    if (!isAdmin && (!permission || (readActions.has(action) ? !permission.can_view : (manageActions.has(action) ? !permission.can_manage_own : !permission.can_use)))) {
+    const manageActions = new Set(["update_page","delete_page","update_event","delete_event"]);
+    if (!isAdmin && (!permission || (readActions.has(action) ? !permission.can_view : (manageActions.has(action) ? !permission.can_manage_own : !permission.can_use)))) {
       return reply({ success: false, error: "এই ফিচার ব্যবহারের অনুমতি নেই।" }, 403);
     }
 
