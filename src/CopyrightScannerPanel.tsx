@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
 type Scan = {
@@ -7,7 +8,7 @@ type Scan = {
   confidence_score?:number|null; provider_message?:string|null; error_message?:string|null;
   created_at:string; completed_at?:string|null;
 };
-const panel:React.CSSProperties={border:"1px solid rgba(59,130,246,.25)",borderRadius:17,padding:15,background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 91%,#93c5fd 9%))",boxShadow:"0 9px 24px rgba(30,41,59,.08)",marginBottom:12};
+const panel:CSSProperties={border:"1px solid rgba(59,130,246,.25)",borderRadius:17,padding:15,background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 91%,#93c5fd 9%))",boxShadow:"0 9px 24px rgba(30,41,59,.08)",marginBottom:12};
 const button:React.CSSProperties={border:"1px solid rgba(59,130,246,.35)",borderRadius:10,padding:"10px 14px",fontWeight:750,cursor:"pointer",background:"linear-gradient(145deg,#eff6ff,#dbeafe)",color:"#1e40af"};
 export default function CopyrightScannerPanel(){
  const [postId,setPostId]=useState("");
@@ -40,7 +41,7 @@ export default function CopyrightScannerPanel(){
   </div>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
    <input value={postId} onChange={e=>setPostId(e.target.value)} placeholder="Post ID (UUID)" style={{flex:"1 1 250px",minWidth:0,padding:11,borderRadius:10,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
-   <button type="button" onClick={()=>void scan()} disabled={busy} style={{...button,opacity:busy?.65:1}}>{busy?"স্ক্যান হচ্ছে…":"অডিও স্ক্যান করুন"}</button>
+   <button type="button" onClick={()=>void scan()} disabled={busy} style={{...button,opacity:busy ? .65 : 1}}>{busy?"স্ক্যান হচ্ছে…":"অডিও স্ক্যান করুন"}</button>
    <button type="button" onClick={()=>void load()} disabled={busy} style={{...button,background:"var(--surface,#fff)",color:"inherit"}}>Refresh</button>
   </div>
   <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>নোট: ACRCloud Identify API-তে নমুনা ফাইল ৫ MB-এর কম হতে হবে। বড় ভিডিওর জন্য আলাদা audio extraction ধাপ প্রয়োজন। শনাক্ত অডিও নিজে থেকেই কপিরাইট লঙ্ঘনের প্রমাণ নয়; Admin Review আবশ্যক।</div>
