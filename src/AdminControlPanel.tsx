@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 import CreatorFinanceAdmin from "./CreatorFinanceAdmin";
 import FeatureManagementPanel from "./FeatureManagementPanel";
+import CopyrightScannerPanel from "./CopyrightScannerPanel";
 
 type Row = Record<string, any>;
 type Snapshot = { users:Row[]; posts:Row[]; comments:Row[]; verifications:Row[]; audit:Row[]; moderation:Row[]; reports:Row[] };
@@ -96,7 +97,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
       @media(max-width:600px){.julm-admin-hero{padding:17px;border-radius:18px}.julm-admin-ops{padding:10px!important}.julm-admin-ops nav button{font-size:12px!important;padding:8px 10px!important}}
     `}</style>
     <section className="julm-admin-hero"><span className="julm-admin-mark">✦ JUSTICE ULM · TRUST & SAFETY</span><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><h1 style={{margin:"10px 0 5px"}}>Admin Operations Center</h1><p style={{margin:0,fontSize:13}}>Member care · Content moderation · Policy enforcement · Platform integrity</p></div><div style={{display:"flex",gap:7}}><button style={{...btn,background:"rgba(255,255,255,.13)",color:"#fff",borderColor:"rgba(255,255,255,.24)"}} onClick={()=>void load()} disabled={loading}>↻ Refresh</button><button style={{...btn,background:"rgba(255,255,255,.13)",color:"#fff",borderColor:"rgba(255,255,255,.24)"}} onClick={onClose}>ফিডে ফিরে যান</button></div></div></section>
-    <div className="julm-admin-security-note"><span style={{fontSize:20}}>🛡️</span><div><b>Fair enforcement & copyright review</b>স্বয়ংক্রিয় সংকেত সন্দেহজনক কনটেন্টকে রিভিউয়ের জন্য চিহ্নিত করতে পারে। প্রমাণ যাচাই, নোটিশ, আপিল ও অনুমোদিত Admin সিদ্ধান্ত ছাড়া কপিরাইট স্ট্রাইক বা স্থায়ী শাস্তি দেওয়া উচিত নয়। বর্তমানে সর্ব-প্ল্যাটফর্ম ভিডিও ফিঙ্গারপ্রিন্ট ম্যাচিংয়ের বাহ্যিক সেবা সংযুক্ত নেই।</div></div>
+    <div className="julm-admin-security-note"><span style={{fontSize:20}}>🛡️</span><div><b>Fair enforcement & copyright review</b>স্বয়ংক্রিয় সংকেত সন্দেহজনক কনটেন্টকে রিভিউয়ের জন্য চিহ্নিত করতে পারে। প্রমাণ যাচাই, নোটিশ, আপিল ও অনুমোদিত Admin সিদ্ধান্ত ছাড়া কপিরাইট স্ট্রাইক বা স্থায়ী শাস্তি দেওয়া উচিত নয়। ACRCloud Audio Fingerprinting backend যুক্ত হয়েছে। API credentials যোগ করার পর অডিও শনাক্তকরণ পরীক্ষা করা যাবে।</div></div>
     
     <section style={{...card,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:10,marginBottom:13}}>
       {[[ "মোট ব্যবহারকারী",data.users.length ],["Trash অ্যাকাউন্ট",data.users.filter(u=>u.admin_deleted_at).length],["ব্যান করা",data.users.filter(u=>u.admin_banned_until&&new Date(u.admin_banned_until)>new Date()).length],["পোস্ট",data.posts.length],["অপেক্ষমাণ ফেস আবেদন",data.verifications.filter(v=>v.status==="pending_review").length]].map(([label,value])=><div key={String(label)}><small style={{color:"var(--muted,#667085)"}}>{label}</small><div style={{fontSize:23,fontWeight:800,marginTop:3}}>{value}</div></div>)}
@@ -127,8 +128,9 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
       {tab==="moderation"&&<div style={{display:"grid",gap:10}}>
         <section style={{...card,borderColor:"rgba(14,165,233,.35)",background:"linear-gradient(135deg,rgba(14,165,233,.08),rgba(99,102,241,.06))"}}>
           <b>Content Detection & Copyright Review</b>
-          <p style={{margin:"6px 0 0",fontSize:13,lineHeight:1.65,color:"var(--muted,#667085)"}}>প্রতিটি মিডিয়া পোস্টের টেকনিক্যাল স্ক্যান রেকর্ড এখানে আসে। Exact internal hash match মানে Justice ULM-এ একই ফাইল পাওয়া গেছে, এটি একা কপিরাইট লঙ্ঘনের প্রমাণ নয়। বাইরের প্ল্যাটফর্মের Content ID/ফিঙ্গারপ্রিন্ট ডেটাবেস এখনো সংযুক্ত নয়।</p>
+          <p style={{margin:"6px 0 0",fontSize:13,lineHeight:1.65,color:"var(--muted,#667085)"}}>প্রতিটি মিডিয়া পোস্টের টেকনিক্যাল স্ক্যান রেকর্ড এখানে আসে। Exact internal hash match মানে Justice ULM-এ একই ফাইল পাওয়া গেছে, এটি একা কপিরাইট লঙ্ঘনের প্রমাণ নয়। ACRCloud Audio Fingerprinting সংযুক্ত করা হয়েছে। শনাক্ত অডিও কেবল রিভিউ সিগন্যাল, কপিরাইট লঙ্ঘনের চূড়ান্ত প্রমাণ নয়।</p>
         </section>
+        <CopyrightScannerPanel />
         {filteredModeration.map(c=>{const owner=userMap.get(c.owner_id);const pending=["pending_review","screened"].includes(String(c.status));return <article key={c.id} style={card}>
           <div style={{display:"flex",gap:8,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
             <b>{owner?.display_name||owner?.username||"ব্যবহারকারী"} · {c.media_type||"মিডিয়া"}</b>
