@@ -1544,7 +1544,7 @@ export default function App() {
         </div>
       </>}
 
-      {session && <div className="account-settings-extra"><Suspense fallback={<div role="status" className="loading-card">Settings বিভাগ লোড হচ্ছে…</div>}><AccountSettingsCenter userId={session.user.id} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={() => { setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }} onNotice={setNotice} /></Suspense></div>}
+      {session && <div className="account-settings-extra"><Suspense fallback={<div role="status" className="loading-card">Settings বিভাগ লোড হচ্ছে…</div>}><AccountSettingsCenter userId={session.user.id} isAdmin={isPlatformAdmin} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={() => { setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }} onNotice={setNotice} /></Suspense></div>}
       {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>Log out</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
