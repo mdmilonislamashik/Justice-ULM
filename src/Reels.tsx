@@ -24,6 +24,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [video, setVideo] = useState<File | null>(null)
   const [pendingUploadPath, setPendingUploadPath] = useState<string | null>(null)
+  const [pendingDriveMediaUrl, setPendingDriveMediaUrl] = useState<string | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
   const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0 })
@@ -93,34 +94,33 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       el.src = url
     }).catch(() => 0)
     if (!seconds || seconds < 1 || seconds > 180) { onNotice('Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।'); return }
-    setVideo(file); setPendingUploadPath(null); setDuration(Math.ceil(seconds))
+    setVideo(file); setPendingUploadPath(null); setPendingDriveMediaUrl(null); setDuration(Math.ceil(seconds))
   }
 
-  function uploadWithProgress(path: string, file: File) {
-    return new Promise<void>(async (resolve, reject) => {
-      if (!supabase) { reject(new Error('সার্ভার সংযোগ পাওয়া যায়নি।')); return }
+  function uploadWithProgress(file: File) {
+    return new Promise<{ fileObjectId: string; mediaUrl: string }>(async (resolve, reject) => {
+      if (!supabase || !supabaseUrl) { reject(new Error('সার্ভার সংযোগ পাওয়া যায়নি।')); return }
+      if (visibility !== 'public') { reject(new Error('Followers ও Private Reels-এর নিরাপদ Google Drive playback এখনো চালু হয়নি। শুধু Public Reel আপাতত প্রকাশ করা যাবে।')); return }
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (sessionError || !token) { reject(new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')); return }
-      const endpoint = (supabaseUrl ?? '') + '/storage/v1/object/reels-private/' + path.split('/').map(encodeURIComponent).join('/')
+      const endpoint = supabaseUrl + '/functions/v1/drive-storage?action=upload'
       const xhr = new XMLHttpRequest()
       xhr.open('POST', endpoint)
       xhr.setRequestHeader('apikey', (supabaseAnonKey ?? ''))
       xhr.setRequestHeader('Authorization', 'Bearer ' + token)
       xhr.setRequestHeader('Content-Type', file.type)
-      xhr.setRequestHeader('x-upsert', 'false')
-      xhr.upload.onprogress = event => {
-        if (event.lengthComputable) setUploadProgress({ loaded: event.loaded, total: event.total })
-      }
+      xhr.setRequestHeader('x-file-name', file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120))
+      xhr.setRequestHeader('x-file-size', String(file.size))
+      xhr.setRequestHeader('x-visibility', 'public')
+      xhr.upload.onprogress = event => { if (event.lengthComputable) setUploadProgress({ loaded: event.loaded, total: event.total }) }
       xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
+        let parsed: any = {}
+        try { parsed = JSON.parse(xhr.responseText) } catch {}
+        if (xhr.status >= 200 && xhr.status < 300 && parsed.success && parsed.fileObjectId && parsed.mediaUrl) {
           setUploadProgress({ loaded: file.size, total: file.size })
-          resolve()
-        } else {
-          let message = 'Storage upload ব্যর্থ হয়েছে। HTTP ' + xhr.status
-          try { const parsed = JSON.parse(xhr.responseText); message = parsed.message || parsed.error || message } catch {}
-          reject(new Error(message))
-        }
+          resolve({ fileObjectId: parsed.fileObjectId, mediaUrl: parsed.mediaUrl })
+        } else reject(new Error(parsed.error || 'Google Drive upload ব্যর্থ হয়েছে। HTTP ' + xhr.status))
       }
       xhr.onerror = () => reject(new Error('নেটওয়ার্ক সমস্যার কারণে আপলোড বন্ধ হয়েছে।'))
       xhr.onabort = () => reject(new Error('আপলোড বাতিল হয়েছে।'))
@@ -136,21 +136,20 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     setBusy(true)
     setUploadProgress({ loaded: pendingUploadPath ? video.size : 0, total: video.size })
     setUploadStage(pendingUploadPath ? 'publishing' : 'uploading')
-    const safeName = video.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-90)
-    const path = pendingUploadPath || (userId + '/' + crypto.randomUUID() + '-' + safeName)
     try {
       if (!pendingUploadPath) {
-        await uploadWithProgress(path, video)
-        setPendingUploadPath(path)
+        const uploaded = await uploadWithProgress(video)
+        setPendingUploadPath(uploaded.fileObjectId)
+        setPendingDriveMediaUrl(uploaded.mediaUrl)
       }
       setUploadStage('publishing')
       const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
-        body: { action: 'publish', storage_path: path, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
+        body: { action: 'publish', drive_file_object_id: pendingUploadPath, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
       })
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
-      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setDuration(0)
+      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setPendingDriveMediaUrl(null); setDuration(0)
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
     } catch (err: any) {
@@ -278,7 +277,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
         <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's · ' + formatMB(video.size) + ' MB' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
         <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
         <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
-        <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>ভিডিওটি private storage-এ থাকবে। নির্বাচিত audience ছাড়া অন্যরা ভিডিও দেখতে পারবে না।</small></label>
+        <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>এই পর্যায়ে Public Reel Google Drive-এ সংরক্ষণ করা হবে। Followers ও Private Reel নিরাপদ playback চালু না হওয়া পর্যন্ত বন্ধ।</small></label>
         <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video}>{'Publish Reel'}</button></div>
       </form>}
     </div>}
