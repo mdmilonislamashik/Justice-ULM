@@ -33,6 +33,15 @@ export default function AdPaymentSubmission({ campaignId, amount, onSubmitted, o
   }
 
   return <form className="adcenter-payment-form" onSubmit={submit}>
+    <style>{`
+      .adcenter-payment-form{display:grid;gap:9px;margin-top:13px;padding:13px;border:1px solid rgba(99,102,241,.22);border-radius:13px;background:var(--surface-secondary,#f5f7ff)}
+      .adcenter-payment-form h5{display:flex;align-items:center;gap:7px;margin:0;font-size:13px}
+      .adcenter-payment-form p{margin:0;color:var(--muted,#64748b);font-size:12px;line-height:1.55}
+      .adcenter-payment-form label{display:grid;gap:5px;font-size:12px;font-weight:700}
+      .adcenter-payment-form input,.adcenter-payment-form select{width:100%;box-sizing:border-box;min-width:0;padding:10px;border:1px solid var(--border,#cbd5e1);border-radius:9px;background:var(--surface,#fff);color:var(--text,#172033);font:inherit}
+      .adcenter-payment-form button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 12px;border:0;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#2563eb);color:white;font-weight:800;cursor:pointer}
+      .adcenter-payment-form button:disabled{opacity:.6;cursor:wait}
+    `}</style>
     <h5><CreditCard size={15}/> পেমেন্ট যাচাইয়ের তথ্য</h5>
     <p>Admin-এর দেওয়া পেমেন্ট নির্দেশনা অনুযায়ী টাকা পাঠানোর পর Transaction ID দিন। এটি এখন ম্যানুয়াল যাচাই, অনলাইন গেটওয়ে নয়।</p>
     <div className="adcenter-form-grid">
