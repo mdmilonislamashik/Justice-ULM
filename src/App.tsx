@@ -288,7 +288,18 @@ Object.assign(translations, {
   "Reference rights evidence ↗":"অধিকার প্রমাণ দেখুন ↗",
   "Deactivate":"নিষ্ক্রিয় করুন",
   "64-character SHA-256 hash":"৬৪ অক্ষরের SHA-256 হ্যাশ",
-  "Ticket status":"টিকিটের অবস্থা"
+  "Ticket status":"টিকিটের অবস্থা",
+  "Copyright প্রমাণের URL (Verified Reference match ছাড়া Strike হবে না)":"যাচাইকৃত রেফারেন্স না মিললে কপিরাইট স্ট্রাইক দেওয়া যাবে না",
+  "স্বত্বাধিকারী / Rights holder":"স্বত্বাধিকারী",
+  "মূল কনটেন্টের HTTPS URL":"মূল কনটেন্টের HTTPS ঠিকানা",
+  "অধিকার/মালিকানার প্রমাণ HTTPS URL":"অধিকার বা মালিকানার প্রমাণের HTTPS ঠিকানা",
+  "Legal library sections":"আইনি লাইব্রেরির বিভাগসমূহ",
+  "Enter or select":"লিখুন অথবা নির্বাচন করুন",
+  "● Connected":"● সংযুক্ত",
+  "প্রতি অ্যাকাউন্টে একটি view count":"প্রতি অ্যাকাউন্টে একটি ভিউ গণনা",
+  "এখনো কোনো Reel নেই":"এখনো কোনো রিল নেই",
+  "প্রথম Reel তৈরি করুন":"প্রথম রিল তৈরি করুন",
+  "সর্বোচ্চ ২৫ MB":"সর্বোচ্চ ২৫ এমবি"
 })
 
 const reverseTranslations: Record<string, string> = Object.fromEntries(Object.entries(translations).map(([bn, en]) => [en, bn]))
@@ -296,8 +307,8 @@ function translate(value: string, language: 'bn'|'en') {
   const allPairs = [...Object.entries(translations), ...Object.entries(reverseTranslations)]
   const pairs = allPairs
     .filter(([source, target]) => language === 'bn'
-      ? /[\\u0980-\\u09FF]/.test(target) && !/[\\u0980-\\u09FF]/.test(source)
-      : /[\\u0980-\\u09FF]/.test(source) && !/[\\u0980-\\u09FF]/.test(target))
+      ? /[\u0980-\u09FF]/.test(target) && /[A-Za-z]/.test(source) && source !== target
+      : /[\u0980-\u09FF]/.test(source) && /[A-Za-z]/.test(target) && source !== target)
     .sort((a, b) => b[0].length - a[0].length)
   let result = value
   for (const [source, target] of pairs) {
