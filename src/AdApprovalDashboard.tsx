@@ -85,14 +85,11 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
     const confirmText = status==='approved'?'এই বিজ্ঞাপন অনুমোদন করবেন?':status==='rejected'?'এই বিজ্ঞাপন প্রত্যাখ্যান করবেন?':status==='active'?'বিজ্ঞাপনটি চালু করবেন?':'বিজ্ঞাপনটি বিরতি দেবেন?'
     if (!window.confirm(confirmText)) return
     setWorking(c.id)
-    const {data,error} = await supabase.from('ad_campaigns').update({
-      status, review_note:note || null, reviewed_by:userId, reviewed_at:new Date().toISOString()
-    }).eq('id',c.id).select('*').maybeSingle()
+    const {data,error} = await supabase.functions.invoke('ads-api',{body:{action:'admin_review_campaign',campaign_id:c.id,decision:status,note}})
     setWorking(null)
-    if (error) { onNotice('পরিবর্তন সংরক্ষণ হয়নি: '+error.message); return }
-    if (!data) { onNotice('অনুমতি নেই অথবা বিজ্ঞাপনটি পাওয়া যায়নি।'); return }
-    setCampaigns(items=>items.map(item=>item.id===c.id?data as Campaign:item))
-    onNotice('বিজ্ঞাপনের অবস্থা আপডেট হয়েছে।')
+    if (error || !data?.success) { onNotice(data?.error || error?.message || 'পরিবর্তন সংরক্ষণ হয়নি।'); return }
+    onNotice('বিজ্ঞাপনের অবস্থা ও Admin Audit Log আপডেট হয়েছে।')
+    await load()
   }
 
   return <div className="adapproval-backdrop"><section className="adapproval" role="dialog" aria-modal="true" aria-labelledby="adapproval-title">
