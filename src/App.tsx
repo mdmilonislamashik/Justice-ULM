@@ -525,7 +525,7 @@ export default function App() {
       const canSeeLockedContent = isOwner || isAcceptedFriend
       setViewedProfileCanSeeContent(!profile.profile_locked || canSeeLockedContent)
       if (profile.profile_locked && !canSeeLockedContent) {
-        setViewedProfile({ ...profile, bio: null, avatar_url: null })
+        setViewedProfile({ ...profile, bio: null, avatar_url: null, country: null, division: null, district: null, upazila: null, union_name: null, village: null, birthday_date: null })
         return
       }
       if (userId !== session?.user?.id) {
