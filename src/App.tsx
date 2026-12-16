@@ -612,6 +612,7 @@ export default function App() {
         if (error && error.code !== '23505') throw error
         setProfileIsBlocked(true)
         setViewedProfileCanSeeContent(false)
+        setViewedProfile(current => current ? ({...current,bio:null,avatar_url:null,country:null,division:null,district:null,upazila:null,union_name:null,village:null,birthday_date:null}) : current)
         setViewedProfilePosts([])
         setViewedProfileFriends([])
         setNotice('ব্যবহারকারীকে Block করা হয়েছে।')
@@ -1909,7 +1910,7 @@ export default function App() {
             <div className="profile-page-quick-info">{[viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(' · ') && <span><MapPin size={14}/>{[viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(' · ')}</span>}{viewedProfile.profile_locked && <span><Lock size={14}/> Private profile</span>}</div>
           </div>
           <div className="profile-page-primary-actions">
-            {viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <>
+            {viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <>{!profileIsBlocked && <>
               <button type="button" className="profile-edit-button" onClick={()=>void toggleFollowUser(viewedProfile.id)} disabled={followBusyIds.includes(viewedProfile.id)}>{followBusyIds.includes(viewedProfile.id)?'Please wait…':followedUserIds.includes(viewedProfile.id)?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button>
               {profileFriendRequest?.direction==='accepted' ? <button type="button" className="profile-utility-button" onClick={()=>void removeProfileFriend()} disabled={profileFriendBusy}><UsersRound size={15}/> Friends · Remove</button> : profileFriendRequest?.direction==='incoming' ? <><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('accepted')} disabled={profileFriendBusy}><UserCheck size={15}/> Accept request</button><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('declined')} disabled={profileFriendBusy}>Decline</button></> : profileFriendRequest?.direction==='outgoing' ? <button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('cancel')} disabled={profileFriendBusy}>Request sent · Cancel</button> : <button type="button" className="profile-utility-button" onClick={()=>void sendProfileFriendRequest()} disabled={profileFriendBusy}><UsersRound size={15}/> Add friend</button>}
               <button type="button" className="profile-utility-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>
