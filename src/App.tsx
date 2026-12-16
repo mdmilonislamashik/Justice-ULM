@@ -698,30 +698,39 @@ export default function App() {
 
   async function removeProfileFriend() {
     if (!supabase || !session || !viewedProfile || !profileFriendRequest || profileFriendRequest.direction !== 'accepted' || profileFriendBusy) return
-    if (!window.confirm('এই ব্যবহারকারীকে Friend list থেকে সরাতে চান?')) return
-    setProfileFriendBusy(true)
-    try {
-      const { error } = await supabase.from('friend_requests').delete().eq('id',profileFriendRequest.id)
-      if (error) throw error
-      setProfileFriendRequest(null)
-      setViewedProfileFriends(current=>current.filter(friend=>friend.id!==viewedProfile.id))
-      setNotice('Friend list থেকে সরানো হয়েছে।')
-    } catch(error:any) { setNotice(error?.message || 'Friend সরানো যায়নি।') }
-    finally { setProfileFriendBusy(false) }
+    const client = supabase
+    const friendRequestId = profileFriendRequest.id
+    const friendId = viewedProfile.id
+    setConfirmDialog({title:'Friend list থেকে সরাবেন?',description:'এই ব্যবহারকারী আপনার Friend list থেকে সরানো হবে। পরে আবার Friend request পাঠানো যাবে।',confirmLabel:'Friend সরান',onConfirm:async()=>{
+      setConfirmDialog(null)
+      setProfileFriendBusy(true)
+      try {
+        const { error } = await client.from('friend_requests').delete().eq('id',friendRequestId)
+        if (error) throw error
+        setProfileFriendRequest(null)
+        setViewedProfileFriends(current=>current.filter(friend=>friend.id!==friendId))
+        setNotice('Friend list থেকে সরানো হয়েছে।')
+      } catch(error:any) { setNotice(error?.message || 'Friend সরানো যায়নি।') }
+      finally { setProfileFriendBusy(false) }
+    }})
   }
 
   async function trashProfilePost(post: Post) {
     if (!supabase || !session || !viewedProfile || viewedProfile.id !== session.user.id || post.user_id !== session.user.id || busy) return
-    if (!window.confirm('এই পোস্টটি Trash-এ পাঠাতে চান?')) return
-    setBusy(true)
-    try {
-      const { data, error } = await supabase.from('posts').update({trashed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',post.id).eq('user_id',session.user.id).select('id').maybeSingle()
-      if (error) throw error
-      if (!data) throw new Error('পোস্টটি সরানো যায়নি।')
-      setViewedProfilePosts(current=>current.filter(item=>item.id!==post.id))
-      setNotice('পোস্টটি Trash-এ পাঠানো হয়েছে।')
-    } catch(error:any) { setNotice(error?.message || 'পোস্ট Trash-এ পাঠানো যায়নি।') }
-    finally { setBusy(false) }
+    const client = supabase
+    const ownerId = session.user.id
+    setConfirmDialog({title:'পোস্ট Trash-এ পাঠাবেন?',description:'পোস্টটি আপনার প্রোফাইল থেকে সরিয়ে Trash-এ রাখা হবে। সেখান থেকে পরে Restore করা যাবে।',confirmLabel:'Trash-এ পাঠান',onConfirm:async()=>{
+      setConfirmDialog(null)
+      setBusy(true)
+      try {
+        const { data, error } = await client.from('posts').update({trashed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',post.id).eq('user_id',ownerId).select('id').maybeSingle()
+        if (error) throw error
+        if (!data) throw new Error('পোস্টটি সরানো যায়নি।')
+        setViewedProfilePosts(current=>current.filter(item=>item.id!==post.id))
+        setNotice('পোস্টটি Trash-এ পাঠানো হয়েছে।')
+      } catch(error:any) { setNotice(error?.message || 'পোস্ট Trash-এ পাঠানো যায়নি।') }
+      finally { setBusy(false) }
+    }})
   }
 
   async function uploadProfileDocument(file?: File) {
