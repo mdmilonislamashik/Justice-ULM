@@ -54,6 +54,46 @@ async function readTicket(token: string) {
   if (!data.f || !data.v || !Number.isFinite(data.e) || data.e < Date.now()) throw new Error("Media link expired.");
   return data as { f: string; v: string; e: number };
 }
+async function driveAccessToken(admin: any, account: any): Promise<string> {
+  if (!account?.id || !account.encrypted_refresh_token) throw new Error("Google Drive account has no refresh token. Reconnect this Drive account.");
+  const expiresAt = account.token_expires_at ? new Date(account.token_expires_at).getTime() : 0;
+  if (account.encrypted_access_token && expiresAt > Date.now() + 90_000) {
+    return await decrypt(account.encrypted_access_token);
+  }
+  const refreshToken = await decrypt(account.encrypted_refresh_token);
+  const clientId = Deno.env.get("GOOGLE_CLIENT_ID") || "";
+  const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET") || "";
+  if (!clientId || !clientSecret) throw new Error("Google Drive OAuth credentials are not configured.");
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
+  });
+  const tokens = await response.json();
+  if (!response.ok || !tokens.access_token) {
+    const reason = String(tokens.error_description || tokens.error || "token refresh failed");
+    await admin.from("storage_drive_accounts").update({ status: "error", enabled: false, last_error: reason }).eq("id", account.id);
+    throw new Error("Google Drive access token refresh failed: " + reason);
+  }
+  const expiresIn = Number(tokens.expires_in || 3600);
+  const encryptedAccessToken = await encrypt(tokens.access_token);
+  const { error } = await admin.from("storage_drive_accounts").update({
+    encrypted_access_token: encryptedAccessToken,
+    token_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+    status: "connected",
+    enabled: true,
+    last_checked_at: new Date().toISOString(),
+    last_error: null,
+  }).eq("id", account.id);
+  if (error) throw new Error("Could not save refreshed Google Drive token: " + error.message);
+  return tokens.access_token as string;
+}
+
 async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
   if (!fileObject || fileObject.provider !== "google_drive" || fileObject.upload_status !== "complete") return false;
   if (fileObject.owner_user_id === viewerId) return true;
