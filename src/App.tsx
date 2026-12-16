@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
+import { Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
 const SocialHub = lazy(() => import('./SocialHub'))
 const Reels = lazy(() => import('./Reels'))
