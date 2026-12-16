@@ -849,10 +849,10 @@ export default function App() {
       let fileObjectId = "";
       let driveFileId = "";
       if (source.startsWith("drive-file:")) fileObjectId = source.slice("drive-file:".length);
-      else if (/drive\\.google\\.com\\/(?:uc|file\\/d)/i.test(source)) {
+      else if (/drive\.google\.com\/(?:uc|file\/d)/i.test(source)) {
         try {
           const parsed = new URL(source);
-          driveFileId = parsed.searchParams.get("id") || parsed.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1] || "";
+          driveFileId = parsed.searchParams.get("id") || parsed.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || "";
         } catch { /* Keep malformed URLs unresolved. */ }
       } else return item;
       const body: Record<string, string> = { action: "media_ticket", post_id: item.id };
@@ -1018,7 +1018,7 @@ export default function App() {
   }
   async function requestPasswordReset(targetEmail = email.trim()) {
     if (!supabase) return
-    if (!targetEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) {
+    if (!targetEmail || !/^[^\\s@]+@[^\\s@]+\.[^\\s@]+$/.test(targetEmail)) {
       setNotice('পাসওয়ার্ড রিসেট লিংক পেতে আগে আপনার ইমেইল ঠিকানা লিখুন।')
       return
     }
