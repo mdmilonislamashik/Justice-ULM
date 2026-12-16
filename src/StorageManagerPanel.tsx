@@ -72,7 +72,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     await load();
   }
 
-  return <section style={{ display: "grid", gap: 13 }}>
+  return <section className="julm-storage-panel" style={{ display: "grid", gap: 13 }}>
     <header style={{ ...panel, color: "#fff", background: "linear-gradient(125deg,#0f172a,#1e40af 65%,#4338ca)", border: 0 }}>
       <div style={{ fontSize: 11, letterSpacing: 1, fontWeight: 800, opacity: .85 }}>JUSTICE ULM · STORAGE CONTROL</div>
       <h2 style={{ margin: "8px 0 5px", fontSize: 23 }}>Multi-Drive Storage Pool</h2>
