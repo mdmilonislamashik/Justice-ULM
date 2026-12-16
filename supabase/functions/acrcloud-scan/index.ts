@@ -94,14 +94,14 @@ Deno.serve(async(req:Request)=>{
   let driveFileId=(mediaUrl.match(/^drive-file:([0-9a-f-]{36})$/i)?.[1]||reelPath.match(/\/drive\/([0-9a-f-]{36})$/i)?.[1]||"");
   if(!driveFileId){
    const {data:linkedDrive,error:linkedError}=await admin.from("storage_file_objects").select("id")
-    .eq("related_entity_id",postId).eq("owner_user_id",post.user_id).eq("provider","google_drive").eq("upload_status","complete").maybeSingle();
+    .eq("related_entity_id",postId).eq("owner_user_id",post.user_id).eq("provider","google_drive").eq("upload_status","complete").order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(linkedError)throw linkedError;if(linkedDrive?.id)driveFileId=String(linkedDrive.id);
   }
   if(driveFileId){
    try{const driveMedia=await downloadDriveMedia(admin,driveFileId,post as Record<string,any>);file=driveMedia.file;filename=driveMedia.filename;mediaMime=driveMedia.mimeType;}
    catch(error){const message=error instanceof Error?error.message:"Drive media could not be read.";const sizeMatch=message.match(/^ACRCLOUD_SAMPLE_TOO_LARGE:(\\d+)$/);await failScan(admin,row.id,sizeMatch?"ACRCLOUD_SAMPLE_TOO_LARGE":"DRIVE_MEDIA_READ_FAILED",message);if(sizeMatch)return reply({success:false,code:"ACRCLOUD_SAMPLE_TOO_LARGE",error:"ACRCloud Identify API accepts samples below 5 MB. Large video requires an audio-extraction/short-clip stage.",file_size_bytes:Number(sizeMatch[1])},413);return reply({success:false,error:message},422);}
   }else{
-   const loc=storageLocation(post as Record<string,unknown>,url);if(!loc)return reply({success:false,error:"Media must be stored in Justice ULM post-media, reels-private, or a linked Google Drive object"},422);
+   const loc=storageLocation(post as Record<string,unknown>,url);if(!loc){await failScan(admin,row.id,"MEDIA_LOCATION_UNSUPPORTED","Media must be stored in Justice ULM post-media, reels-private, or a linked Google Drive object");return reply({success:false,error:"Media must be stored in Justice ULM post-media, reels-private, or a linked Google Drive object"},422);}
    const {data:storedFile,error:downloadError}=await admin.storage.from(loc.bucket).download(loc.path);if(downloadError||!storedFile){await failScan(admin,row.id,"STORAGE_MEDIA_READ_FAILED","Stored media could not be downloaded for scanning");return reply({success:false,error:"Stored media could not be downloaded for scanning"},422);}
    file=storedFile;filename=loc.path.split("/").pop()||"justice-ulm-media.bin";mediaMime=storedFile.type||"application/octet-stream";
   }
