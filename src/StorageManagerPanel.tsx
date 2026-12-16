@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
+import ConfirmActionDialog from "./ConfirmActionDialog";
 
 type DriveAccount = {
   id: string; drive_email: string; display_name: string | null;
@@ -21,6 +22,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [disconnecting, setDisconnecting] = useState<DriveAccount | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Supabase সংযোগ পাওয়া যায়নি।"); setLoading(false); return; }
@@ -74,7 +76,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     <header style={{ ...panel, color: "#fff", background: "linear-gradient(125deg,#0f172a,#1e40af 65%,#4338ca)", border: 0 }}>
       <div style={{ fontSize: 11, letterSpacing: 1, fontWeight: 800, opacity: .85 }}>JUSTICE ULM · STORAGE CONTROL</div>
       <h2 style={{ margin: "8px 0 5px", fontSize: 23 }}>Multi-Drive Storage Pool</h2>
-      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, opacity: .9 }}>একাধিক Admin-managed Google Drive এক জায়গা থেকে সংযুক্ত ও পরিচালনা করুন। সাধারণ ব্যবহারকারীদের কোনো Drive নির্বাচন করতে হবে না।</p>
+      <p style={{ margin: 0, fontSize: 13, opacity: .9 }}>সংযুক্ত Drive, quota ও upload status</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
         <button style={{ ...button, background: "#fff", color: "#172554", borderColor: "#fff" }} disabled={!configured || !!busy} onClick={() => void action("oauth_start")}>＋ Google Drive যুক্ত করুন</button>
         <button style={{ ...button, background: "rgba(255,255,255,.12)", color: "#fff", borderColor: "rgba(255,255,255,.35)" }} disabled={loading || !!busy} onClick={() => void load()}>↻ Refresh</button>
@@ -103,7 +105,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     </div>
     <div style={{ ...panel, borderColor: "#86b7fe" }}>
       <b>Automatic Upload Routing</b>
-      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.65 }}>সাধারণ পোস্টের সব Visibility (Public, Followers, Private) এবং Reels ভিডিও সক্রিয় Google Drive pool-এ সংরক্ষণ করা হবে। Drive সংযোগ, অনুমতি বা জায়গার সমস্যা হলে আপলোড ব্যর্থ হবে, Supabase Storage-এ স্বয়ংক্রিয় fallback হবে না। Profile photo, KYC, chat attachment ও অন্যান্য নির্দিষ্ট নথি তাদের আলাদা নিরাপদ Storage-এ থাকবে।</p>
+      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.55 }}>Public, Followers ও Private পোস্ট এবং Reels Google Drive pool-এ যায়। Drive upload ব্যর্থ হলে আপলোড বন্ধ থাকে, Supabase fallback হয় না।</p>
       <div style={{ fontSize: 12, fontWeight: 800, color: accounts.some(a=>a.enabled&&a.status==="connected") ? "#15803d" : "#b45309" }}>{accounts.some(a=>a.enabled&&a.status==="connected") ? "Google Drive routing enabled · Posts + Reels · No Supabase fallback" : "Google Drive connection pending · Uploads are blocked until Drive is available"}</div>
     </div>
 
@@ -126,15 +128,19 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
           <button style={button} disabled={!!busy} onClick={() => void action("refresh", { accountId: account.id })}>↻ Quota যাচাই</button>
           <button style={button} disabled={!!busy} onClick={() => void action("toggle", { accountId: account.id, enabled: !account.enabled })}>{account.enabled ? "Drive বন্ধ করুন" : "Drive চালু করুন"}</button>
-          <button style={{ ...button, color: "#b42318" }} disabled={!!busy} onClick={() => { if (window.confirm("এই Drive account বিচ্ছিন্ন করবেন? Google Drive-এর পুরোনো ফাইল মুছে যাবে না।")) void action("remove", { accountId: account.id }); }}>Disconnect</button>
+          <button style={{ ...button, color: "#b42318" }} disabled={!!busy} onClick={() => setDisconnecting(account)}>Disconnect</button>
         </div>
       </article>;
     })}
 
-    <div style={{ ...panel, fontSize: 12, lineHeight: 1.7, color: "var(--muted,#667085)" }}>
-      <b style={{ color: "var(--text,#172033)" }}>গুরুত্বপূর্ণ অবস্থা</b>
-      <p style={{ margin: "6px 0" }}>Public পোস্টের মিডিয়ার জন্য Drive pool upload routing যুক্ত হয়েছে। কোনো Drive সংযুক্ত না থাকলে বা পর্যাপ্ত জায়গা না থাকলে Supabase Storage-এ fallback হবে। Reels ও private media এখনো Supabase Storage ব্যবহার করে।</p>
-      <p style={{ margin: 0 }}>Drive account বিচ্ছিন্ন করলেও সেখানে থাকা ফাইল মুছে ফেলা হয় না। ব্যবহারকারীর ব্যক্তিগত ও KYC নথি আলাদা access policy ছাড়া consumer Drive-এ সরানো হবে না।</p>
-    </div>
+    <ConfirmActionDialog
+      open={!!disconnecting}
+      title="Google Drive বিচ্ছিন্ন করবেন?"
+      description="এই Drive account আর upload pool-এ ব্যবহার হবে না। Drive-এ আগে সংরক্ষিত ফাইল মুছে ফেলা হবে না। নিশ্চিত করতে DISCONNECT লিখুন।"
+      requireText="DISCONNECT"
+      confirmLabel="বিচ্ছিন্ন করুন"
+      onCancel={() => setDisconnecting(null)}
+      onConfirm={() => { const account = disconnecting; setDisconnecting(null); if (account) void action("remove", { accountId: account.id }); }}
+    />
   </section>;
 }
