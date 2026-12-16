@@ -1382,18 +1382,20 @@ export default function App() {
             if (routeResponse.ok && routeResult?.success && routeResult.mediaUrl) {
               publicUrl = routeResult.mediaUrl
               storedOnDrive = true
+            } else {
+              throw new Error(routeResult?.error || 'Google Drive-এ ফাইল সংরক্ষণ করা যায়নি।')
             }
           } catch (routeError) {
-            console.warn('Drive route unavailable; using Supabase Storage fallback.', routeError)
+            console.error('Google Drive upload failed; no fallback was used.', routeError)
+            throw routeError
           }
+        } else {
+          throw new Error('Google Drive আপলোডের জন্য লগইন সেশন পাওয়া যায়নি।')
         }
+      } else {
+        throw new Error('Google Drive আপলোড কনফিগার করা নেই। নিরাপত্তার কারণে Supabase-এ নীরব fallback বন্ধ রাখা হয়েছে।')
       }
-      if (!storedOnDrive) {
-        const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
-        if (uploadError) throw uploadError
-        uploadedPath = path
-        publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
-      }
+      if (!storedOnDrive) throw new Error('Google Drive-এ ফাইল সংরক্ষণ নিশ্চিত করা যায়নি। পোস্ট প্রকাশ বন্ধ রাখা হয়েছে।')
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: publicUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility })
       if (error) throw error
