@@ -386,6 +386,8 @@ export default function App() {
   const [profileFollowingCount, setProfileFollowingCount] = useState(0)
   const [profileFriendRequest, setProfileFriendRequest] = useState<{id:string;status:'pending'|'accepted'|'declined';direction:'incoming'|'outgoing'|'accepted'}|null>(null)
   const [profileFriendBusy, setProfileFriendBusy] = useState(false)
+  const [profileIsBlocked, setProfileIsBlocked] = useState(false)
+  const [profileActionBusy, setProfileActionBusy] = useState(false)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
   const [viewedProfileCanSeeContent, setViewedProfileCanSeeContent] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
@@ -523,6 +525,17 @@ export default function App() {
         return
       }
       setViewedProfile(profile as Profile & { bio?: string | null; profile_locked?: boolean })
+      setProfileIsBlocked(false)
+      if (session?.user?.id && userId !== session.user.id) {
+        const { data: blockRow, error: blockError } = await supabase.from('user_blocks').select('id').eq('blocker_id',session.user.id).eq('blocked_user_id',userId).maybeSingle()
+        if (blockError) throw blockError
+        if (blockRow) {
+          setProfileIsBlocked(true)
+          setViewedProfileCanSeeContent(false)
+          setViewedProfile({ ...profile, bio: null, avatar_url: null, country: null, division: null, district: null, upazila: null, union_name: null, village: null, birthday_date: null })
+          return
+        }
+      }
       const [{ count: followerCount, error: followerCountError }, { count: followingCount, error: followingCountError }, { data: myFollowRow, error: myFollowError }] = await Promise.all([
         supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
         supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId),
@@ -588,6 +601,48 @@ export default function App() {
       setViewedProfile(null)
     } finally { setProfileLoading(false) }
   }
+  async function toggleProfileBlock() {
+    if (!supabase || !session?.user?.id || !viewedProfile || viewedProfile.id === session.user.id || profileActionBusy) return
+    const shouldBlock = !profileIsBlocked
+    if (!window.confirm(shouldBlock ? 'এই ব্যবহারকারীকে Block করবেন? আপনার প্রোফাইল ভিউতে তার তথ্য লুকানো হবে।' : 'এই ব্যবহারকারীকে Unblock করবেন?')) return
+    setProfileActionBusy(true)
+    try {
+      if (shouldBlock) {
+        const { error } = await supabase.from('user_blocks').insert({blocker_id:session.user.id,blocked_user_id:viewedProfile.id})
+        if (error && error.code !== '23505') throw error
+        setProfileIsBlocked(true)
+        setViewedProfileCanSeeContent(false)
+        setViewedProfilePosts([])
+        setViewedProfileFriends([])
+        setNotice('ব্যবহারকারীকে Block করা হয়েছে।')
+      } else {
+        const { error } = await supabase.from('user_blocks').delete().eq('blocker_id',session.user.id).eq('blocked_user_id',viewedProfile.id)
+        if (error) throw error
+        setProfileIsBlocked(false)
+        setNotice('ব্যবহারকারীকে Unblock করা হয়েছে। প্রোফাইল রিফ্রেশ করুন।')
+      }
+    } catch (error:any) { setNotice(error?.message || 'Block সেটিংস পরিবর্তন করা যায়নি।') }
+    finally { setProfileActionBusy(false) }
+  }
+
+  async function reportViewedProfile() {
+    if (!supabase || !session?.user?.id || !viewedProfile || viewedProfile.id === session.user.id || profileActionBusy) return
+    const reasons = ['spam','harassment','hate','violence','nudity','copyright','misinformation','other'] as const
+    const labels = ['Spam','Harassment or bullying','Hate speech','Violence or threats','Nudity or sexual content','Copyright violation','Misinformation','Other']
+    const choice = window.prompt('প্রোফাইল রিপোর্টের কারণ লিখুন/নম্বর দিন:\\n' + labels.map((label,index)=>String(index+1)+'. '+label).join('\\n') + '\\n\\n১ থেকে ৮ এর মধ্যে একটি নম্বর দিন।')
+    if (!choice) return
+    const index = Number(choice.trim()) - 1
+    if (!Number.isInteger(index) || index < 0 || index >= reasons.length) { setNotice('সঠিক রিপোর্ট কারণ নির্বাচন করুন।'); return }
+    const details = window.prompt('অতিরিক্ত তথ্য (ঐচ্ছিক, সর্বোচ্চ ৩০০০ অক্ষর):') || ''
+    setProfileActionBusy(true)
+    try {
+      const { error } = await supabase.from('content_reports').insert({reporter_id:session.user.id,reported_user_id:viewedProfile.id,post_id:null,reason:reasons[index],details:details.slice(0,3000)||null,status:'pending'})
+      if (error) throw error
+      setNotice('রিপোর্ট জমা হয়েছে। Admin review-এর জন্য পাঠানো হয়েছে।')
+    } catch(error:any) { setNotice(error?.message || 'রিপোর্ট জমা দেওয়া যায়নি।') }
+    finally { setProfileActionBusy(false) }
+  }
+
   async function sendProfileFriendRequest() {
     if (!supabase || !session || !viewedProfile || viewedProfile.id === session.user.id || profileFriendBusy) return
     setProfileFriendBusy(true)
@@ -1859,11 +1914,13 @@ export default function App() {
               {profileFriendRequest?.direction==='accepted' ? <button type="button" className="profile-utility-button" onClick={()=>void removeProfileFriend()} disabled={profileFriendBusy}><UsersRound size={15}/> Friends · Remove</button> : profileFriendRequest?.direction==='incoming' ? <><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('accepted')} disabled={profileFriendBusy}><UserCheck size={15}/> Accept request</button><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('declined')} disabled={profileFriendBusy}>Decline</button></> : profileFriendRequest?.direction==='outgoing' ? <button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('cancel')} disabled={profileFriendBusy}>Request sent · Cancel</button> : <button type="button" className="profile-utility-button" onClick={()=>void sendProfileFriendRequest()} disabled={profileFriendBusy}><UsersRound size={15}/> Add friend</button>}
               <button type="button" className="profile-utility-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>
             </>}
+            {viewedProfile.id !== session?.user?.id && <><button type="button" className="profile-utility-button" onClick={()=>void reportViewedProfile()} disabled={profileActionBusy}>⚑ Report</button><button type="button" className="profile-utility-button" onClick={()=>void toggleProfileBlock()} disabled={profileActionBusy}>{profileIsBlocked?'Unblock user':'Block user'}</button></>}
             <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
             <button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy</button>
             <button type="button" className="profile-utility-button" onClick={()=>void openUserProfile(viewedProfile.id)} disabled={profileLoading}><RotateCcw size={15}/> Refresh</button>
           </div>
         </section>
+        {profileIsBlocked && <div className="profile-block-notice" role="status"><strong>এই ব্যবহারকারী Block করা আছে</strong><span>আপনার প্রোফাইল ভিউতে তার পোস্ট ও ব্যক্তিগত তথ্য লুকানো হয়েছে। Unblock করতে উপরের বাটন ব্যবহার করুন।</span></div>}
         {viewedProfileCanSeeContent && <>
           <div className="profile-page-stats"><div><b>{viewedProfilePosts.length}</b><span>Posts</span></div><div><b>{viewedProfileFriends.length}</b><span>Friends</span></div><div><b>{profileFollowerCount}</b><span>Followers</span></div><div><b>{profileFollowingCount}</b><span>Following</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='image').length}</b><span>Photos</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='video').length}</b><span>Videos</span></div></div>
           <nav className="profile-page-tabs" aria-label="Profile sections">{(['Posts','About','Photos','Videos','Friends','Documents'] as const).map(tab=><button type="button" key={tab} className={activeProfileTab===tab?'active':''} onClick={()=>setActiveProfileTab(tab)}>{tab==='Posts'?'Posts':tab==='About'?'About':tab==='Photos'?'Photos':tab==='Videos'?'Videos':tab==='Friends'?'Friends':'Documents'}</button>)}</nav>
