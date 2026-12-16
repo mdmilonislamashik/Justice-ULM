@@ -1350,6 +1350,7 @@ export default function App() {
     if (file.size > 256 * 1024 * 1024) { setNotice('সাধারণ পোস্টের ফাইল সর্বোচ্চ ২৫৬ MB হতে পারবে।'); return }
     setBusy(true); setNotice('ফাইল পরীক্ষা করা হচ্ছে…')
     let uploadedPath: string | null = null
+    let uploadVisibility = defaultVisibility
     try {
       const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
       const contentHash = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('')
@@ -1393,6 +1394,7 @@ export default function App() {
         })
         const status = await statusResponse.json()
         if (statusResponse.ok && status?.success) {
+          uploadVisibility = status.visibility || defaultVisibility
           if (status.complete && status.fileObjectId) fileObjectId = String(status.fileObjectId)
           else offset = Number(status.nextOffset) || 0
         } else {
@@ -1458,7 +1460,7 @@ export default function App() {
       localStorage.removeItem(resumeKey)
       mediaUrl = 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
-      const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility }).select('id').single()
+      const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: uploadVisibility }).select('id').single()
       if (error) throw error
       const { data: linkResult, error: linkError } = await supabase.functions.invoke('drive-storage', { body: { action: 'link_media', file_object_id: driveFileObjectId, post_id: insertedPost.id } })
       if (linkError || !linkResult?.success) throw new Error(linkResult?.error || linkError?.message || 'মিডিয়া পোস্টের সঙ্গে সংযুক্ত করা যায়নি।')
