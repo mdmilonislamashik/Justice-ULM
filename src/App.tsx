@@ -384,6 +384,8 @@ export default function App() {
   const [profilePostSearch, setProfilePostSearch] = useState('')
   const [profileFollowerCount, setProfileFollowerCount] = useState(0)
   const [profileFollowingCount, setProfileFollowingCount] = useState(0)
+  const [profileFriendRequest, setProfileFriendRequest] = useState<{id:string;status:'pending'|'accepted'|'declined';direction:'incoming'|'outgoing'|'accepted'}|null>(null)
+  const [profileFriendBusy, setProfileFriendBusy] = useState(false)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
   const [viewedProfileCanSeeContent, setViewedProfileCanSeeContent] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
@@ -535,6 +537,15 @@ export default function App() {
       setProfileFollowingCount(followingCount || 0)
       setFollowedUserIds(current => userId === session?.user?.id ? current : (myFollowRow ? [...new Set([...current, userId])] : current.filter(id => id !== userId)))
       const isOwner = userId === session?.user?.id
+      setProfileFriendRequest(null)
+      if (!isOwner && session?.user?.id) {
+        const { data: relationship, error: relationshipError } = await supabase.from('friend_requests').select('id,sender_id,recipient_id,status')
+          .or('and(sender_id.eq.' + session.user.id + ',recipient_id.eq.' + userId + '),and(sender_id.eq.' + userId + ',recipient_id.eq.' + session.user.id + ')')
+          .in('status', ['pending','accepted']).order('created_at', { ascending: false }).limit(1).maybeSingle()
+        if (relationshipError) throw relationshipError
+        if (relationship?.status === 'accepted') setProfileFriendRequest({ id: relationship.id, status: 'accepted', direction: 'accepted' })
+        else if (relationship?.status === 'pending') setProfileFriendRequest({ id: relationship.id, status: 'pending', direction: relationship.sender_id === session.user.id ? 'outgoing' : 'incoming' })
+      }
       let isAcceptedFriend = false
       if (!isOwner) {
         const { data: friendship, error: friendshipError } = await supabase.from('friend_requests').select('id').eq('status', 'accepted').or('and(sender_id.eq.' + session?.user?.id + ',recipient_id.eq.' + userId + '),and(sender_id.eq.' + userId + ',recipient_id.eq.' + session?.user?.id + ')').limit(1).maybeSingle()
@@ -577,6 +588,77 @@ export default function App() {
       setViewedProfile(null)
     } finally { setProfileLoading(false) }
   }
+  async function sendProfileFriendRequest() {
+    if (!supabase || !session || !viewedProfile || viewedProfile.id === session.user.id || profileFriendBusy) return
+    setProfileFriendBusy(true)
+    try {
+      const { data: existing, error: lookupError } = await supabase.from('friend_requests').select('id,status,sender_id,recipient_id')
+        .or('and(sender_id.eq.' + session.user.id + ',recipient_id.eq.' + viewedProfile.id + '),and(sender_id.eq.' + viewedProfile.id + ',recipient_id.eq.' + session.user.id + ')')
+        .in('status', ['pending','accepted']).limit(1).maybeSingle()
+      if (lookupError) throw lookupError
+      if (existing?.status === 'accepted') { setProfileFriendRequest({id:existing.id,status:'accepted',direction:'accepted'}); return }
+      if (existing?.status === 'pending') { setProfileFriendRequest({id:existing.id,status:'pending',direction:existing.sender_id===session.user.id?'outgoing':'incoming'}); return }
+      const { data, error } = await supabase.from('friend_requests').insert({sender_id:session.user.id,recipient_id:viewedProfile.id,status:'pending'}).select('id').single()
+      if (error) throw error
+      setProfileFriendRequest({id:data.id,status:'pending',direction:'outgoing'})
+      setNotice('Friend request পাঠানো হয়েছে।')
+    } catch (error:any) { setNotice(error?.message || 'Friend request পাঠানো যায়নি।') }
+    finally { setProfileFriendBusy(false) }
+  }
+
+  async function respondProfileFriendRequest(action:'accepted'|'declined'|'cancel') {
+    if (!supabase || !session || !profileFriendRequest || profileFriendBusy) return
+    setProfileFriendBusy(true)
+    try {
+      if (action === 'cancel') {
+        if (profileFriendRequest.direction !== 'outgoing') return
+        const { error } = await supabase.from('friend_requests').delete().eq('id',profileFriendRequest.id).eq('sender_id',session.user.id)
+        if (error) throw error
+        setProfileFriendRequest(null)
+        setNotice('Friend request বাতিল করা হয়েছে।')
+      } else {
+        if (profileFriendRequest.direction !== 'incoming') return
+        const { data, error } = await supabase.from('friend_requests').update({status:action,updated_at:new Date().toISOString()}).eq('id',profileFriendRequest.id).eq('recipient_id',session.user.id).eq('status','pending').select('id').maybeSingle()
+        if (error) throw error
+        if (!data) throw new Error('Request আর pending নেই। প্রোফাইল রিফ্রেশ করুন।')
+        if (action === 'accepted') {
+          setProfileFriendRequest({...profileFriendRequest,status:'accepted',direction:'accepted'})
+          setViewedProfileFriends(current => viewedProfile ? [...current.filter(x=>x.id!==viewedProfile.id),viewedProfile] : current)
+          setNotice('Friend request গ্রহণ করা হয়েছে।')
+        } else { setProfileFriendRequest(null); setNotice('Friend request প্রত্যাখ্যান করা হয়েছে।') }
+      }
+    } catch (error:any) { setNotice(error?.message || 'Friend request আপডেট করা যায়নি।') }
+    finally { setProfileFriendBusy(false) }
+  }
+
+  async function removeProfileFriend() {
+    if (!supabase || !session || !viewedProfile || !profileFriendRequest || profileFriendRequest.direction !== 'accepted' || profileFriendBusy) return
+    if (!window.confirm('এই ব্যবহারকারীকে Friend list থেকে সরাতে চান?')) return
+    setProfileFriendBusy(true)
+    try {
+      const { error } = await supabase.from('friend_requests').delete().eq('id',profileFriendRequest.id)
+      if (error) throw error
+      setProfileFriendRequest(null)
+      setViewedProfileFriends(current=>current.filter(friend=>friend.id!==viewedProfile.id))
+      setNotice('Friend list থেকে সরানো হয়েছে।')
+    } catch(error:any) { setNotice(error?.message || 'Friend সরানো যায়নি।') }
+    finally { setProfileFriendBusy(false) }
+  }
+
+  async function trashProfilePost(post: Post) {
+    if (!supabase || !session || !viewedProfile || viewedProfile.id !== session.user.id || post.user_id !== session.user.id || busy) return
+    if (!window.confirm('এই পোস্টটি Trash-এ পাঠাতে চান?')) return
+    setBusy(true)
+    try {
+      const { data, error } = await supabase.from('posts').update({trashed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',post.id).eq('user_id',session.user.id).select('id').maybeSingle()
+      if (error) throw error
+      if (!data) throw new Error('পোস্টটি সরানো যায়নি।')
+      setViewedProfilePosts(current=>current.filter(item=>item.id!==post.id))
+      setNotice('পোস্টটি Trash-এ পাঠানো হয়েছে।')
+    } catch(error:any) { setNotice(error?.message || 'পোস্ট Trash-এ পাঠানো যায়নি।') }
+    finally { setBusy(false) }
+  }
+
   async function uploadProfileDocument(file?: File) {
     if (!supabase || !session || !viewedProfile || viewedProfile.id !== session.user.id || !file) return
     const client = supabase
@@ -1769,6 +1851,7 @@ export default function App() {
           <div className="profile-page-primary-actions">
             {viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <>
               <button type="button" className="profile-edit-button" onClick={()=>void toggleFollowUser(viewedProfile.id)} disabled={followBusyIds.includes(viewedProfile.id)}>{followBusyIds.includes(viewedProfile.id)?'Please wait…':followedUserIds.includes(viewedProfile.id)?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button>
+              {profileFriendRequest?.direction==='accepted' ? <button type="button" className="profile-utility-button" onClick={()=>void removeProfileFriend()} disabled={profileFriendBusy}><UsersRound size={15}/> Friends · Remove</button> : profileFriendRequest?.direction==='incoming' ? <><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('accepted')} disabled={profileFriendBusy}><UserCheck size={15}/> Accept request</button><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('declined')} disabled={profileFriendBusy}>Decline</button></> : profileFriendRequest?.direction==='outgoing' ? <button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('cancel')} disabled={profileFriendBusy}>Request sent · Cancel</button> : <button type="button" className="profile-utility-button" onClick={()=>void sendProfileFriendRequest()} disabled={profileFriendBusy}><UsersRound size={15}/> Add friend</button>}
               <button type="button" className="profile-utility-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>
             </>}
             <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
@@ -1789,7 +1872,7 @@ export default function App() {
           {activeProfileTab==='Friends' && <section className="profile-tab-panel profile-view-friends"><div className="profile-documents-heading"><h2>Friends</h2><small>{viewedProfileFriends.length} connections</small></div>{viewedProfileFriends.length?<div className="profile-friends-grid">{viewedProfileFriends.map(friend=><button type="button" className="profile-friend-chip" key={friend.id} onClick={()=>void openUserProfile(friend.id)}><span>{friend.avatar_url?<img src={friend.avatar_url} alt=""/>:(friend.display_name||friend.username||'M')[0].toUpperCase()}</span><b>{friend.display_name||friend.username||'Member'}</b></button>)}</div>:<p className="socialhub-empty">No friends to display.</p>}</section>}
           {activeProfileTab==='Posts' && <section className="profile-tab-panel profile-view-posts">
             <div className="profile-posts-heading"><div><h2>Posts</h2><small>{viewedProfilePosts.length} published posts</small></div><label className="profile-post-search"><Search size={16}/><input value={profilePostSearch} onChange={e=>setProfilePostSearch(e.target.value)} placeholder="Search this profile's posts…" aria-label="Search profile posts"/>{profilePostSearch&&<button type="button" onClick={()=>setProfilePostSearch('')} aria-label="Clear search"><X size={14}/></button>}</label></div>
-            {profileLoading?<p>Loading profile…</p>:viewedProfilePosts.filter(item=>(item.content||'').toLocaleLowerCase().includes(profilePostSearch.toLocaleLowerCase())).length?viewedProfilePosts.filter(item=>(item.content||'').toLocaleLowerCase().includes(profilePostSearch.toLocaleLowerCase())).map(item=><article className="profile-view-post" key={item.id}>{decodeCodePost(item.content)?<CodePostCard content={item.content}/>:isLegacyHtmlPost(item.content)?<LegacyHtmlPostCard content={item.content}/>:<p>{item.content}</p>}{item.media_url&&(item.media_type==="image"?<img src={item.media_url} alt="Post attachment"/>:item.media_type==="video"?<TrackedVideo postId={item.id} userId={session?.user.id||''} src={item.media_url}/>:<a href={item.media_url} target="_blank" rel="noreferrer">Open attachment</a>)}<small>{new Date(item.created_at).toLocaleString()}</small></article>):<p className="socialhub-empty">{profilePostSearch?'No posts match your search.':'No posts yet.'}</p>}
+            {profileLoading?<p>Loading profile…</p>:viewedProfilePosts.filter(item=>(item.content||'').toLocaleLowerCase().includes(profilePostSearch.toLocaleLowerCase())).length?viewedProfilePosts.filter(item=>(item.content||'').toLocaleLowerCase().includes(profilePostSearch.toLocaleLowerCase())).map(item=><article className="profile-view-post" key={item.id}><div className="profile-post-owner-tools"><span><Lock size={12}/> {item.visibility||'public'}</span>{viewedProfile.id===session?.user?.id&&<div><button type="button" onClick={()=>void editPost(item)} disabled={busy}><Pencil size={13}/> Edit</button><button type="button" onClick={()=>void updatePostVisibility(item,item.visibility==='public'?'private':'public')} disabled={busy}><Lock size={13}/> {item.visibility==='public'?'Make private':'Make public'}</button><button type="button" onClick={()=>void trashProfilePost(item)} disabled={busy}><Trash2 size={13}/> Trash</button></div>}</div>{decodeCodePost(item.content)?<CodePostCard content={item.content}/>:isLegacyHtmlPost(item.content)?<LegacyHtmlPostCard content={item.content}/>:<p>{item.content}</p>}{item.media_url&&(item.media_type==="image"?<img src={item.media_url} alt="Post attachment"/>:item.media_type==="video"?<TrackedVideo postId={item.id} userId={session?.user.id||''} src={item.media_url}/>:<a href={item.media_url} target="_blank" rel="noreferrer">Open attachment</a>)}<small>{new Date(item.created_at).toLocaleString()}</small></article>):<p className="socialhub-empty">{profilePostSearch?'No posts match your search.':'No posts yet.'}</p>}
           </section>}
           {activeProfileTab==='Photos' && <section className="profile-tab-panel"><h2>Photos</h2><div className="profile-photo-grid">{viewedProfilePosts.filter(p=>p.media_type==='image'&&p.media_url).map(item=><button type="button" key={item.id} className="profile-photo-tile" onClick={()=>setActiveProfileTab('Posts')}><img src={item.media_url!} alt="Profile post"/><span>{item.content}</span></button>)}</div>{!viewedProfilePosts.some(p=>p.media_type==='image'&&p.media_url)&&<p className="socialhub-empty">No photos yet.</p>}</section>}
           {activeProfileTab==='Videos' && <section className="profile-tab-panel profile-view-posts"><h2>Videos</h2>{viewedProfilePosts.filter(p=>p.media_type==='video').map(item=><article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url&&<TrackedVideo postId={item.id} userId={session?.user.id||''} src={item.media_url}/>}<small>{new Date(item.created_at).toLocaleString()}</small></article>)}{!viewedProfilePosts.some(p=>p.media_type==='video')&&<p className="socialhub-empty">No videos yet.</p>}</section>}
