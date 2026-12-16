@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
       if (driveObjectError) throw driveObjectError;
       if (!driveObject || driveObject.owner_user_id !== actorId || driveObject.provider !== "google_drive" ||
           driveObject.visibility !== visibility || driveObject.upload_status !== "complete" ||
-          !String(driveObject.mime_type || "").startsWith("video/") || Number(driveObject.size_bytes || 0) > 25 * 1024 * 1024) {
+          !String(driveObject.mime_type || "").startsWith("video/") || Number(driveObject.size_bytes || 0) > 1024 * 1024 * 1024) {
         return reply({ success: false, error: "আপনার Google Drive ভিডিও যাচাই করা যায়নি।" }, 400);
       }
       const mediaUrl = "drive-file:" + driveFileObjectId;
