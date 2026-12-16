@@ -25,6 +25,8 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
   const [authorized,setAuthorized] = useState<boolean|null>(null)
   const [campaigns,setCampaigns] = useState<Campaign[]>([])
   const [payments,setPayments] = useState<any[]>([])
+  const [paymentInstructions,setPaymentInstructions] = useState('')
+  const [savingInstructions,setSavingInstructions] = useState(false)
   const [loading,setLoading] = useState(true)
   const [working,setWorking] = useState<string|null>(null)
   const [filter,setFilter] = useState('pending_review')
@@ -38,9 +40,10 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
       setAuthorized(false); setCampaigns([]); setLoading(false); return
     }
     setAuthorized(true)
-    const [{data,error},{data:paymentData,error:paymentError}] = await Promise.all([
+    const [{data,error},{data:paymentData,error:paymentError},{data:settingsData,error:settingsError}] = await Promise.all([
       supabase.from('ad_campaigns').select('*').order('created_at',{ascending:false}),
-      supabase.functions.invoke('ads-api',{body:{action:'admin_payment_queue'}})
+      supabase.functions.invoke('ads-api',{body:{action:'admin_payment_queue'}}),
+      supabase.functions.invoke('ads-api',{body:{action:'admin_payment_settings'}})
     ])
     if (error) onNotice('বিজ্ঞাপনের তালিকা লোড হয়নি: '+error.message)
     else setCampaigns((data||[]) as Campaign[])
@@ -48,6 +51,8 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
       setPayments([])
       onNotice(paymentData?.error || paymentError?.message || 'পেমেন্ট যাচাইয়ের তালিকা লোড হয়নি।')
     } else setPayments(paymentData.payments || [])
+    if (settingsError || !settingsData?.success) onNotice(settingsData?.error || settingsError?.message || 'পেমেন্ট নির্দেশনা লোড হয়নি।')
+    else setPaymentInstructions(String(settingsData.instructions || ''))
     setLoading(false)
   }
   useEffect(()=>{load()},[userId])
@@ -56,6 +61,15 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
   const pending = campaigns.filter(c=>c.status==='pending_review').length
   const active = campaigns.filter(c=>c.status==='active').length
   const budget = campaigns.reduce((sum,c)=>sum+Number(c.total_budget||0),0)
+
+  async function savePaymentInstructions() {
+    if (!supabase || savingInstructions) return
+    setSavingInstructions(true)
+    const {data,error} = await supabase.functions.invoke('ads-api',{body:{action:'admin_save_payment_instructions',instructions:paymentInstructions}})
+    setSavingInstructions(false)
+    if (error || !data?.success) { onNotice(data?.error || error?.message || 'পেমেন্ট নির্দেশনা সংরক্ষণ হয়নি।'); return }
+    onNotice('বিজ্ঞাপনদাতার পেমেন্ট নির্দেশনা সংরক্ষণ হয়েছে।')
+  }
 
   async function reviewPayment(payment:any,decision:'approved'|'rejected') {
     if (!supabase || working) return
@@ -98,6 +112,12 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
     <div className="adapproval-body">
       <div className="adapproval-stats"><div><small>মোট ক্যাম্পেইন</small><b>{campaigns.length}</b></div><div><small>পর্যালোচনা বাকি</small><b>{pending}</b></div><div><small>চলমান বিজ্ঞাপন</small><b>{active}</b></div><div><small>মোট নির্ধারিত বাজেট</small><b>৳{budget.toLocaleString('en-BD')}</b></div></div>
       <div className="adapproval-toolbar"><div><h3>বিজ্ঞাপন ব্যবস্থাপনা</h3><p>প্রতিটি বিজ্ঞাপনের তথ্য যাচাই করে সিদ্ধান্ত নিন।</p></div><button type="button" onClick={load} disabled={loading}><RefreshCw size={15}/> রিফ্রেশ</button></div>
+      <section className="adapproval-payment-settings" style={{display:'grid',gap:9,margin:'14px 0',padding:14,border:'1px solid var(--border,#d0d5dd)',borderRadius:14,background:'var(--surface,#fff)'}}>
+        <div><h3 style={{margin:'0 0 4px'}}>Advertiser Payment Instructions</h3><p style={{margin:0,fontSize:12,color:'var(--muted,#64748b)'}}>আপনার অফিসিয়াল ব্যবসায়িক bKash/Nagad/Rocket বা ব্যাংক পেমেন্ট তথ্য এখানে লিখুন। বিজ্ঞাপনদাতারা Ad Center-এ এটি দেখতে পাবেন। ভুল নম্বর দেবেন না।</p></div>
+        <textarea maxLength={1500} rows={4} value={paymentInstructions} onChange={e=>setPaymentInstructions(e.target.value)} placeholder={'উদাহরণ: বিকাশ Merchant/Payment: 01XXXXXXXXX\nঅ্যাকাউন্টের নাম: Justice ULM\nপেমেন্ট করার পর Transaction ID জমা দিন।'} style={{width:'100%',boxSizing:'border-box',padding:11,border:'1px solid var(--border,#cbd5e1)',borderRadius:10,background:'var(--surface,#fff)',color:'inherit',font:'inherit',resize:'vertical'}}/>
+        <small>{paymentInstructions.length}/1500 অক্ষর</small>
+        <div><button type="button" className="approve" disabled={savingInstructions} onClick={()=>void savePaymentInstructions()}>{savingInstructions?'সংরক্ষণ হচ্ছে…':'পেমেন্ট নির্দেশনা সংরক্ষণ'}</button></div>
+      </section>
       <section className="adapproval-payment-queue" style={{display:'grid',gap:10,margin:'14px 0',padding:14,border:'1px solid var(--border,#d0d5dd)',borderRadius:14,background:'var(--surface,#fff)'}}>
         <div><h3 style={{margin:'0 0 4px'}}>Advertiser Payment Verification</h3><p style={{margin:0,fontSize:12,color:'var(--muted,#64748b)'}}>এটি নির্দিষ্ট সময়ের অগ্রিম বিজ্ঞাপন প্যাকেজ। ব্যাংক/MFS Transaction ID ও প্রকৃত জমার পরিমাণ যাচাই না করে কখনো Approved করবেন না।</p></div>
         {payments.length ? payments.map(payment=><article key={payment.id} style={{display:'grid',gap:7,padding:'11px 0',borderTop:'1px solid var(--border,#e5e7eb)'}}>
