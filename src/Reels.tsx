@@ -214,6 +214,10 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
       setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(0)
+      if (data.reel?.id) {
+        void supabase.functions.invoke('acrcloud-scan', { body: { action: 'scan_post', post_id: data.reel.id } })
+          .then(({ error: scanError }) => { if (scanError) console.warn('Copyright scan remains queued:', scanError.message) })
+      }
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
     } catch (err: any) {
