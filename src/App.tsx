@@ -18,6 +18,7 @@ import ContentEnforcementNotice from './ContentEnforcementNotice'
 const SupportCenter = lazy(() => import('./SupportCenter'))
 const AccountSettingsCenter = lazy(() => import('./AccountSettingsCenter'))
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
+import ConfirmActionDialog from './ConfirmActionDialog'
 const JusticeLegalLibrary = lazy(() => import('./JusticeLegalLibrary'))
 import PostViewTracker from './PostViewTracker'
 const Memories = lazy(() => import('./Memories'))
@@ -368,6 +369,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmDialog,setConfirmDialog] = useState<{title:string;description:string;confirmLabel?:string;requireText?:string;onConfirm:()=>void|Promise<void>}|null>(null)
   const [notice, setNoticeRaw] = useState('')
   function setNotice(message: string) { setNoticeRaw(translate(message, preferredLanguage)) }
   const [showSettings, setShowSettings] = useState(false)
@@ -745,11 +747,14 @@ export default function App() {
 
   async function deleteProfileDocument(doc: any) {
     if (!supabase || !session || doc.owner_id !== session.user.id) return
-    setProfileDocumentBusy(true)
-    const { error } = await supabase.from('profile_documents').delete().eq('id', doc.id).eq('owner_id', session.user.id)
-    if (!error) { await supabase.storage.from('profile-documents').remove([doc.storage_path]); setProfileDocuments(current => current.filter(item => item.id !== doc.id)); setNotice('ডকুমেন্ট মুছে ফেলা হয়েছে।') }
-    else setNotice('ডকুমেন্ট মুছতে সমস্যা হয়েছে: ' + error.message)
-    setProfileDocumentBusy(false)
+    setConfirmDialog({title:'প্রোফাইল ডকুমেন্ট মুছবেন?',description:'নির্বাচিত ব্যক্তিগত ডকুমেন্ট ও তার Storage object মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। নিশ্চিত করতে DELETE লিখুন।',confirmLabel:'ডকুমেন্ট মুছুন',requireText:'DELETE',onConfirm:async()=>{
+      setConfirmDialog(null)
+      setProfileDocumentBusy(true)
+      const { error } = await supabase.from('profile_documents').delete().eq('id', doc.id).eq('owner_id', session.user.id)
+      if (!error) { await supabase.storage.from('profile-documents').remove([doc.storage_path]); setProfileDocuments(current => current.filter(item => item.id !== doc.id)); setNotice('ডকুমেন্ট মুছে ফেলা হয়েছে।') }
+      else setNotice('ডকুমেন্ট মুছতে সমস্যা হয়েছে: ' + error.message)
+      setProfileDocumentBusy(false)
+    }})
   }
 
   async function shareViewedProfile() {
@@ -1501,20 +1506,29 @@ export default function App() {
   }
 
   async function movePost(post: Post, destination: 'archive'|'trash'|'restore') {
-    if (destination === 'trash' && !window.confirm('পোস্টটি Trash-এ পাঠাবেন? ৩০ দিন পর স্থায়ীভাবে মুছে যাবে।')) return
-    const patch = destination === 'archive'
-      ? { archived_at: new Date().toISOString(), trashed_at: null }
-      : destination === 'trash'
-        ? { trashed_at: new Date().toISOString(), archived_at: null }
-        : { trashed_at: null, archived_at: null }
-    await updatePostFields(post, patch, destination === 'archive' ? 'পোস্ট Archive-এ সরানো হয়েছে।' : destination === 'trash' ? 'পোস্ট Trash-এ পাঠানো হয়েছে। ৩০ দিন পর মুছে যাবে।' : 'পোস্ট পুনরুদ্ধার করা হয়েছে।')
+    const applyMove = async () => {
+      const patch = destination === 'archive'
+        ? { archived_at: new Date().toISOString(), trashed_at: null }
+        : destination === 'trash'
+          ? { trashed_at: new Date().toISOString(), archived_at: null }
+          : { trashed_at: null, archived_at: null }
+      await updatePostFields(post, patch, destination === 'archive' ? 'পোস্ট Archive-এ সরানো হয়েছে।' : destination === 'trash' ? 'পোস্ট Trash-এ পাঠানো হয়েছে। ৩০ দিন পর মুছে যাবে।' : 'পোস্ট পুনরুদ্ধার করা হয়েছে।')
+    }
+    if (destination === 'trash') {
+      setConfirmDialog({title:'পোস্ট Trash-এ পাঠাবেন?',description:'পোস্টটি এখন ফিড থেকে সরানো হবে। Trash-এ ৩০ দিন থাকবে, এরপর স্থায়ীভাবে মুছে যাবে।',confirmLabel:'Trash-এ পাঠান',onConfirm:async()=>{setConfirmDialog(null);await applyMove()}})
+      return
+    }
+    await applyMove()
   }
 
   async function permanentlyDeletePost(post: Post) {
-    if (!supabase || !session || !window.confirm('এই পোস্টটি এখনই স্থায়ীভাবে মুছে ফেলবেন?')) return
-    const { error } = await supabase.from('posts').delete().eq('id', post.id).eq('user_id', session.user.id).not('trashed_at', 'is', null)
-    if (error) setNotice('পোস্ট মুছতে সমস্যা হয়েছে: ' + error.message)
-    else { setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); await loadPosts() }
+    if (!supabase || !session) return
+    setConfirmDialog({title:'পোস্ট স্থায়ীভাবে মুছে ফেলবেন?',description:'এই পোস্টটি স্থায়ীভাবে মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। নিশ্চিত করতে DELETE লিখুন।',confirmLabel:'স্থায়ীভাবে মুছুন',requireText:'DELETE',onConfirm:async()=>{
+      setConfirmDialog(null)
+      const { error } = await supabase.from('posts').delete().eq('id', post.id).eq('user_id', session.user.id).not('trashed_at', 'is', null)
+      if (error) setNotice('পোস্ট মুছতে সমস্যা হয়েছে: ' + error.message)
+      else { setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); await loadPosts() }
+    }})
   }
 
   async function copyPostLink(post: Post) {
@@ -1995,6 +2009,7 @@ export default function App() {
     </section></div>}
     {editDialog && <div className="modal-backdrop" onClick={()=>setEditDialog(null)}><section role="dialog" aria-modal="true" aria-labelledby="edit-post-title" onClick={e=>e.stopPropagation()} style={{width:'min(94vw,650px)',maxHeight:'88vh',overflow:'auto',padding:20,borderRadius:24,background:'linear-gradient(145deg,#fff,#e9f0fb)',border:'1px solid rgba(148,163,184,.42)',boxShadow:'16px 20px 42px rgba(15,23,42,.3),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}}><header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:15}}><div><small style={{fontSize:10,letterSpacing:'.14em',color:'#64748b',fontWeight:900}}>JUSTICE ULM · POST EDITOR</small><h2 id="edit-post-title" style={{fontSize:22,margin:'4px 0 0'}}>{editDialog.codeMode ? 'Edit code' : 'Edit post'}</h2></div><button type="button" className="close-btn" onClick={()=>setEditDialog(null)} aria-label="Close">×</button></header><textarea autoFocus value={editDialog.value} onChange={e=>setEditDialog(current=>current?{...current,value:e.target.value}:current)} rows={editDialog.codeMode?14:7} spellCheck={!editDialog.codeMode} style={{display:'block',width:'100%',minHeight:150,resize:'vertical',padding:15,border:'1px solid #cbd5e1',borderRadius:16,background:'linear-gradient(145deg,#f8fbff,#edf3fb)',color:'#172033',font:'inherit',lineHeight:1.6,boxShadow:'inset 4px 4px 9px rgba(15,23,42,.08),inset -3px -3px 8px #fff',outline:'none'}}/><div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:16}}><button type="button" className="cancel-btn" onClick={()=>setEditDialog(null)}>Cancel</button><button type="button" className="primary" disabled={busy || !editDialog.value.trim()} onClick={()=>void saveEditDialog()}>{busy ? 'Saving…' : 'Save changes'}</button></div></section></div>}
     {reportPostTarget && <div className="modal-backdrop" onClick={()=>setReportPostTarget(null)}><section role="dialog" aria-modal="true" aria-labelledby="post-report-title" onClick={e=>e.stopPropagation()} style={{width:'min(94vw,520px)',maxHeight:'88vh',overflowY:'auto',padding:22,borderRadius:24,background:'linear-gradient(145deg,#fff,#e8eef8)',border:'1px solid rgba(148,163,184,.45)',boxShadow:'16px 20px 44px rgba(15,23,42,.3),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}}><header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:8}}><div><small style={{fontSize:10,letterSpacing:'.14em',fontWeight:900,color:'#64748b'}}>JUSTICE ULM · COMMUNITY SAFETY</small><h2 id="post-report-title" style={{margin:'5px 0',fontSize:22}}>{preferredLanguage==='bn'?'পোস্ট রিপোর্ট করুন':'Report post'}</h2><p style={{margin:0,fontSize:13,color:'#64748b'}}>{preferredLanguage==='bn'?'কোন কারণে এই পোস্টটি রিপোর্ট করছেন?':'Why are you reporting this post?'}</p></div><button type="button" className="close-btn" onClick={()=>setReportPostTarget(null)} aria-label={preferredLanguage==='bn'?'রিপোর্ট বন্ধ করুন':'Close report'}>×</button></header><div style={{display:'grid',gap:9,marginTop:18}}>{[{value:'spam',label:preferredLanguage==='bn'?'স্প্যাম বা প্রতারণা':'Spam or scam',desc:preferredLanguage==='bn'?'ভুয়া প্রচারণা, প্রতারণা বা বিরক্তিকর পোস্ট':'Fraudulent promotions, scams, or repetitive unwanted content'},{value:'harassment',label:preferredLanguage==='bn'?'হয়রানি বা বুলিং':'Harassment or bullying',desc:preferredLanguage==='bn'?'কাউকে অপমান, ভয় দেখানো বা লক্ষ্য করে আক্রমণ':'Insults, intimidation, or targeted abuse'},{value:'hate',label:preferredLanguage==='bn'?'ঘৃণামূলক বক্তব্য':'Hateful conduct',desc:preferredLanguage==='bn'?'পরিচয় বা গোষ্ঠীকে লক্ষ্য করে বিদ্বেষ':'Content attacking people based on identity or group'},{value:'violence',label:preferredLanguage==='bn'?'সহিংসতা বা বিপজ্জনক কাজ':'Violence or dangerous acts',desc:preferredLanguage==='bn'?'হুমকি, সহিংসতা বা ক্ষতি করার আহ্বান':'Threats, violent content, or calls to cause harm'},{value:'nudity',label:preferredLanguage==='bn'?'নগ্নতা বা যৌন বিষয়বস্তু':'Nudity or sexual content',desc:preferredLanguage==='bn'?'অনুপযুক্ত নগ্ন বা যৌন কনটেন্ট':'Inappropriate nudity or sexual content'},{value:'copyright',label:preferredLanguage==='bn'?'কপিরাইট লঙ্ঘন':'Copyright infringement',desc:preferredLanguage==='bn'?'অনুমতি ছাড়া অন্যের সুরক্ষিত কাজ ব্যবহার':'Use of protected work without permission'},{value:'misinformation',label:preferredLanguage==='bn'?'ভুল বা বিভ্রান্তিকর তথ্য':'False or misleading information',desc:preferredLanguage==='bn'?'ক্ষতিকর মিথ্যা তথ্য বা বিভ্রান্তিকর দাবি':'Harmful false information or misleading claims'},{value:'other',label:preferredLanguage==='bn'?'অন্যান্য':'Other',desc:preferredLanguage==='bn'?'উপরের কোনো কারণের সঙ্গে মেলে না':'A reason not listed above'}].map(item=><label key={item.value} style={{display:'flex',alignItems:'flex-start',gap:11,padding:12,borderRadius:14,border:reportReason===item.value?'2px solid #2563eb':'1px solid #cbd5e1',background:reportReason===item.value?'linear-gradient(145deg,#eff6ff,#dbeafe)':'linear-gradient(145deg,#fff,#edf2f8)',boxShadow:'3px 4px 8px rgba(15,23,42,.08)',cursor:'pointer'}}><input type="radio" name="post-report-reason" value={item.value} checked={reportReason===item.value} onChange={()=>setReportReason(item.value)} style={{marginTop:3,accentColor:'#2563eb'}}/><span style={{display:'grid',gap:3}}><b style={{fontSize:14}}>{item.label}</b><small style={{fontSize:12,color:'#64748b'}}>{item.desc}</small></span></label>)}</div><label style={{display:'grid',gap:7,marginTop:15,fontSize:13,fontWeight:800}}>{preferredLanguage==='bn'?'অতিরিক্ত তথ্য (ঐচ্ছিক)':'Additional details (optional)'}<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={1000} rows={3} placeholder={preferredLanguage==='bn'?'প্রয়োজনে সংক্ষেপে বিস্তারিত লিখুন...':'Add any relevant context (optional)...'} style={{width:'100%',resize:'vertical',padding:12,borderRadius:13,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',font:'inherit',fontWeight:400}}/></label><div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:17}}><button type="button" className="cancel-btn" onClick={()=>setReportPostTarget(null)}>{preferredLanguage==='bn'?'বাতিল':'Cancel'}</button><button type="button" disabled={busy} onClick={()=>void submitPostReport()} style={{minHeight:44,padding:'10px 17px',display:'inline-flex',alignItems:'center',gap:8,border:'1px solid #b91c1c',borderRadius:13,background:'linear-gradient(145deg,#fb7185,#be123c)',color:'#fff',fontWeight:900,boxShadow:'5px 6px 12px rgba(159,18,57,.25),-2px -2px 6px #fff',cursor:'pointer'}}>{busy?(preferredLanguage==='bn'?'জমা হচ্ছে…':'Submitting…'):(preferredLanguage==='bn'?'রিপোর্ট জমা দিন':'Submit report')}</button></div><small style={{display:'block',marginTop:12,color:'#64748b',fontSize:11,lineHeight:1.5}}>{preferredLanguage==='bn'?'মিথ্যা বা ইচ্ছাকৃতভাবে ভুল রিপোর্ট করবেন না। রিপোর্ট পর্যালোচনা না হওয়া পর্যন্ত অভিযোগকে প্রমাণিত সত্য হিসেবে ধরা হবে না।':'Do not submit false or intentionally misleading reports. A report is an allegation, not a confirmed finding.'}</small></section></div>}
+    {confirmDialog && <ConfirmActionDialog open={true} title={confirmDialog.title} description={confirmDialog.description} confirmLabel={confirmDialog.confirmLabel} requireText={confirmDialog.requireText} busy={profileDocumentBusy} onCancel={()=>setConfirmDialog(null)} onConfirm={confirmDialog.onConfirm}/>} 
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice.</footer>
   </div>
 }
