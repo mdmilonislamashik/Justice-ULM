@@ -1916,6 +1916,7 @@ export default function App() {
               <button type="button" className="profile-utility-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>
             </>}
             {viewedProfile.id !== session?.user?.id && <><button type="button" className="profile-utility-button" onClick={()=>void reportViewedProfile()} disabled={profileActionBusy}>⚑ Report</button><button type="button" className="profile-utility-button" onClick={()=>void toggleProfileBlock()} disabled={profileActionBusy}>{profileIsBlocked?'Unblock user':'Block user'}</button></>}
+            </>}
             <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
             <button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy</button>
             <button type="button" className="profile-utility-button" onClick={()=>void openUserProfile(viewedProfile.id)} disabled={profileLoading}><RotateCcw size={15}/> Refresh</button>
