@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
         .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       const reels = await Promise.all((data || []).map(async (reel: Record<string, any>) => {
-        if (!reel.reel_media_path) return reel; // Older public Reels remain playable.
+        if (!reel.reel_media_path || String(reel.reel_media_path).includes("/drive/")) return reel; // Drive media URLs are resolved with viewer-bound tickets in the client.
         const { data: signed, error: signError } = await admin.storage.from("reels-private")
           .createSignedUrl(String(reel.reel_media_path), 60 * 60);
         if (signError || !signed?.signedUrl) {
@@ -75,33 +75,34 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "publish") {
-      const path = String(body.storage_path || "");
+      const driveFileObjectId = String(body.drive_file_object_id || "");
       const caption = String(body.caption || "").trim().slice(0, 3000);
       const duration = Number(body.duration_seconds);
       const visibility = String(body.visibility || "public");
       const audioTitle = String(body.audio_title || "").trim().slice(0, 120) || null;
-      if (!path.startsWith(actorId + "/") || path.includes("..")) return reply({ success: false, error: "ভিডিও ফাইলের পথ সঠিক নয়।" }, 400);
+      if (!/^[0-9a-f-]{36}$/i.test(driveFileObjectId)) return reply({ success: false, error: "Google Drive media reference is invalid." }, 400);
       if (!Number.isInteger(duration) || duration < 1 || duration > 180) return reply({ success: false, error: "Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।" }, 400);
-      if (!["public", "followers", "private"].includes(visibility)) return reply({ success: false, error: "Reel-এর privacy নির্বাচন সঠিক নয়।" }, 400);
-      const segments = path.split("/");
-      if (segments.length !== 2 || segments[0] !== actorId || !/^[a-zA-Z0-9._-]{1,120}$/.test(segments[1])) {
-        return reply({ success: false, error: "ভিডিও ফাইলের পথ সঠিক নয়।" }, 400);
+      if (!["public", "followers", "private"].includes(visibility)) return reply({ success: false, error: "Reel visibility value is invalid." }, 400);
+      const { data: driveObject, error: driveObjectError } = await admin.from("storage_file_objects")
+        .select("id,owner_user_id,provider,external_file_id,mime_type,size_bytes,visibility,upload_status")
+        .eq("id", driveFileObjectId).maybeSingle();
+      if (driveObjectError) throw driveObjectError;
+      if (!driveObject || driveObject.owner_user_id !== actorId || driveObject.provider !== "google_drive" ||
+          driveObject.visibility !== visibility || driveObject.upload_status !== "complete" ||
+          !String(driveObject.mime_type || "").startsWith("video/") || Number(driveObject.size_bytes || 0) > 1024 * 1024 * 1024) {
+        return reply({ success: false, error: "আপনার Google Drive ভিডিও যাচাই করা যায়নি।" }, 400);
       }
-      const { data: files, error: storageError } = await admin.storage.from("reels-private")
-        .list(actorId, { search: segments[1], limit: 10 });
-      if (storageError) throw storageError;
-      const file = files?.find((item) => item.name === segments[1]);
-      const mime = String(file?.metadata?.mimetype || "");
-      const size = Number(file?.metadata?.size || 0);
-      if (!file || !["video/mp4", "video/webm"].includes(mime) || size < 1 || size > 25 * 1024 * 1024) {
-        return reply({ success: false, error: "ভিডিও ফাইল যাচাই করা যায়নি। MP4/WebM এবং সর্বোচ্চ ২৫ MB ফাইল দিন।" }, 400);
-      }
+      const mediaUrl = "drive-file:" + driveFileObjectId;
       const { data: post, error } = await caller.from("posts").insert({
-        user_id: actorId, content: caption, media_url: null, reel_media_path: path, media_type: "video",
+        user_id: actorId, content: caption, media_url: mediaUrl, reel_media_path: actorId + "/drive/" + driveFileObjectId, media_type: "video",
         visibility, is_reel: true, reel_duration_seconds: duration, reel_audio_title: audioTitle,
       }).select("id,user_id,content,media_url,reel_media_path,media_type,visibility,created_at,reel_duration_seconds,reel_audio_title").single();
       if (error) throw error;
-      return reply({ success: true, reel: post, message: "আপনার Reel প্রকাশিত হয়েছে।" }, 201);
+      const { error: linkError } = await admin.from("storage_file_objects").update({
+        related_entity_type: "reel", related_entity_id: post.id, content_kind: "video",
+      }).eq("id", driveFileObjectId).eq("owner_user_id", actorId);
+      if (linkError) throw linkError;
+      return reply({ success: true, reel: post, message: "আপনার Reel Google Drive-এ সংরক্ষণ করে প্রকাশিত হয়েছে।" }, 201);
     }
 
     if (action === "list_comments" || action === "add_comment") {

@@ -534,7 +534,8 @@ export default function App() {
       let query = supabase.from('posts').select('id,user_id,content,media_url,media_type,visibility,created_at').eq('user_id', userId).is('archived_at', null).is('trashed_at', null).order('created_at', { ascending: false }).limit(1000)
       const { data: profilePosts, error: postsError } = await query
       if (postsError) throw postsError
-      setViewedProfilePosts((profilePosts || []) as Post[])
+      const resolvedProfilePosts = await resolveDrivePostMedia((profilePosts || []) as Post[])
+      setViewedProfilePosts(resolvedProfilePosts)
       const { data: docs, error: docsError } = await supabase.from('profile_documents').select('id,owner_id,file_name,storage_path,mime_type,size_bytes,audience,created_at').eq('owner_id', userId).order('created_at', { ascending: false })
       if (docsError) throw docsError
       const docsWithLinks = await Promise.all((docs || []).map(async (doc: any) => {
@@ -839,9 +840,35 @@ export default function App() {
     return false
   }
 
+  async function resolveDrivePostMedia<T extends { id: string; media_url?: string | null }>(items: T[]): Promise<T[]> {
+    if (!supabase || !items.length) return items;
+    const client = supabase;
+    return Promise.all(items.map(async item => {
+      const source = item.media_url || "";
+      if (!source) return item;
+      let fileObjectId = "";
+      let driveFileId = "";
+      if (source.startsWith("drive-file:")) fileObjectId = source.slice("drive-file:".length);
+      else if (source.toLowerCase().includes("drive.google.com/")) {
+        try {
+          const parsed = new URL(source);
+          const pathParts = parsed.pathname.split("/").filter(Boolean);
+          const fileIndex = pathParts.indexOf("d");
+          driveFileId = parsed.searchParams.get("id") || (fileIndex >= 0 ? pathParts[fileIndex + 1] || "" : "");
+        } catch { /* Keep malformed URLs unresolved. */ }
+      } else return item;
+      const body: Record<string, string> = { action: "media_ticket", post_id: item.id };
+      if (fileObjectId) body.file_object_id = fileObjectId;
+      if (driveFileId) body.drive_file_id = driveFileId;
+      const { data, error } = await client.functions.invoke("drive-storage", { body });
+      return { ...item, media_url: !error && data?.success && data?.mediaUrl ? data.mediaUrl : null };
+    }));
+  }
+
   async function loadPosts() {
     if (!supabase) return
-    let query = supabase.from('posts')
+    const client = supabase
+    let query = client.from('posts')
       .select('id,user_id,content,media_url,visibility,media_type,content_hash,declared_source,detection_status,file_scan,is_ai_content,tagged_user_ids,archived_at,trashed_at,created_at,shared_post_id,profiles!posts_user_id_fkey(id,display_name,username,avatar_url,profile_locked,is_active,admin_deleted_at,admin_banned_until),likes(user_id,reaction_type,profiles!likes_user_id_fkey(display_name,username,avatar_url)),comments(id,body,user_id,created_at,parent_comment_id,profiles!comments_user_id_fkey(id,display_name,username,avatar_url))')
     if (postCollection === 'archive') query = query.eq('user_id', session?.user?.id || '').not('archived_at', 'is', null).is('trashed_at', null)
     else if (postCollection === 'trash') query = query.eq('user_id', session?.user?.id || '').not('trashed_at', 'is', null)
@@ -850,6 +877,8 @@ export default function App() {
     if (error) setNotice(error.message)
     else {
       let rows = (data || []) as unknown as Post[]
+      // Resolve short-lived, authorization-checked Google Drive URLs for restricted media.
+      rows = await resolveDrivePostMedia(rows)
       // Fetch shared originals separately to avoid PostgREST self-join schema-cache failures.
       const sharedOriginalIds = [...new Set(rows.map(post => post.shared_post_id).filter((id): id is string => !!id))]
       if (sharedOriginalIds.length) {
@@ -991,7 +1020,7 @@ export default function App() {
   }
   async function requestPasswordReset(targetEmail = email.trim()) {
     if (!supabase) return
-    if (!targetEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) {
+    if (!targetEmail || !/^[^\\s@]+@[^\\s@]+\.[^\\s@]+$/.test(targetEmail)) {
       setNotice('পাসওয়ার্ড রিসেট লিংক পেতে আগে আপনার ইমেইল ঠিকানা লিখুন।')
       return
     }
@@ -1339,9 +1368,10 @@ export default function App() {
     const extension = file.name.split('.').pop()?.toLowerCase() || ''
     const blockedExtensions = ['exe','dll','msi','msp','com','bat','cmd','scr','ps1','psm1','sh','bash','zsh','vbs','vbe','js','mjs','cjs','jse','wsf','wsh','jar','apk','aab','appx','dmg','iso','hta','reg','lnk','url','php','phtml','asp','aspx','jsp','svg']
     if (blockedExtensions.includes(extension)) { setNotice('নিরাপত্তার কারণে executable, script ও installable ফাইল আপলোড করা যাবে না।'); return }
-    if (file.size > 25 * 1024 * 1024) { setNotice('ফাইলের আকার সর্বোচ্চ ২৫ MB হতে পারবে।'); return }
+    if (file.size > 256 * 1024 * 1024) { setNotice('সাধারণ পোস্টের ফাইল সর্বোচ্চ ২৫৬ MB হতে পারবে।'); return }
     setBusy(true); setNotice('ফাইল পরীক্ষা করা হচ্ছে…')
     let uploadedPath: string | null = null
+    let uploadVisibility = defaultVisibility
     try {
       const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
       const contentHash = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('')
@@ -1358,45 +1388,108 @@ export default function App() {
       if (matches && matches.length > 0) { setNotice('একই ফাইল আগে আপলোড করা হয়েছে।'); return }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)
       const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
-      let publicUrl = ''
-      let storedOnDrive = false
-      if (defaultVisibility === 'public' && supabaseUrl && supabaseAnonKey) {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-        const accessToken = sessionData.session?.access_token
-        if (!sessionError && accessToken) {
-          try {
-            const routeResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload', {
-              method: 'POST',
-              headers: {
-                apikey: supabaseAnonKey,
-                Authorization: 'Bearer ' + accessToken,
-                'Content-Type': file.type || 'application/octet-stream',
-                'x-file-name': file.name,
-                'x-file-size': String(file.size),
-                'x-file-sha256': contentHash,
-                'x-visibility': 'public',
-              },
-              body: file,
-            })
-            const routeResult = await routeResponse.json()
-            if (routeResponse.ok && routeResult?.success && routeResult.mediaUrl) {
-              publicUrl = routeResult.mediaUrl
-              storedOnDrive = true
-            }
-          } catch (routeError) {
-            console.warn('Drive route unavailable; using Supabase Storage fallback.', routeError)
-          }
+      let mediaUrl = ''
+      let driveFileObjectId = ''
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (!supabaseUrl || !supabaseAnonKey) throw new Error('Google Drive আপলোড কনফিগার করা নেই।')
+      if (sessionError || !accessToken) throw new Error('Google Drive আপলোডের জন্য লগইন সেশন পাওয়া যায়নি।')
+      const uploadHeaders = {
+        apikey: supabaseAnonKey,
+        Authorization: 'Bearer ' + accessToken,
+        'Content-Type': file.type || 'application/octet-stream',
+        'x-file-name': file.name,
+        'x-file-size': String(file.size),
+        'x-file-sha256': contentHash,
+        'x-visibility': defaultVisibility,
+      }
+      const resumeKey = 'justice-drive-upload:' + session.user.id + ':' + file.name + ':' + file.size + ':' + file.lastModified
+      let uploadId = localStorage.getItem(resumeKey) || ''
+      let offset = 0
+      let fileObjectId = ''
+      if (uploadId) {
+        const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
+          method: 'POST',
+          headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ upload_id: uploadId }),
+        })
+        const status = await statusResponse.json()
+        if (statusResponse.ok && status?.success) {
+          uploadVisibility = status.visibility || defaultVisibility
+          if (status.complete && status.fileObjectId) fileObjectId = String(status.fileObjectId)
+          else offset = Number(status.nextOffset) || 0
+        } else {
+          localStorage.removeItem(resumeKey)
+          uploadId = ''
         }
       }
-      if (!storedOnDrive) {
-        const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
-        if (uploadError) throw uploadError
-        uploadedPath = path
-        publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
+      if (!uploadId) {
+        const initResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_init', {
+          method: 'POST', headers: uploadHeaders,
+        })
+        const initResult = await initResponse.json()
+        if (!initResponse.ok || !initResult?.success || !initResult.uploadId) throw new Error(initResult?.error || 'Google Drive upload session তৈরি করা যায়নি।')
+        uploadId = String(initResult.uploadId)
+        localStorage.setItem(resumeKey, uploadId)
       }
+      const chunkSize = 4 * 1024 * 1024
+      let attempts = 0
+      while (!fileObjectId && offset < file.size) {
+        const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size))
+        const end = offset + chunk.size - 1
+        const chunkResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_chunk', {
+          method: 'POST',
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: 'Bearer ' + accessToken,
+            'Content-Type': 'application/octet-stream',
+            'x-upload-id': uploadId,
+            'Content-Range': 'bytes ' + offset + '-' + end + '/' + file.size,
+          },
+          body: chunk,
+        })
+        const chunkResult = await chunkResponse.json()
+        if (!chunkResponse.ok || !chunkResult?.success) {
+          const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
+            method: 'POST',
+            headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ upload_id: uploadId }),
+          })
+          const status = await statusResponse.json()
+          if (statusResponse.ok && status?.success) {
+            if (status.complete && status.fileObjectId) { fileObjectId = String(status.fileObjectId); break }
+            const confirmedOffset = Number(status.nextOffset) || 0
+            if (confirmedOffset > offset) { offset = confirmedOffset; attempts = 0; continue }
+          }
+          if (attempts++ < 2) continue
+          throw new Error(chunkResult?.error || 'Google Drive upload chunk ব্যর্থ হয়েছে।')
+        }
+        attempts = 0
+        if (chunkResult.complete) fileObjectId = String(chunkResult.fileObjectId || '')
+        else offset = Number(chunkResult.nextOffset) || (end + 1)
+      }
+      if (!fileObjectId) {
+        const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
+          method: 'POST',
+          headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ upload_id: uploadId }),
+        })
+        const status = await statusResponse.json()
+        if (statusResponse.ok && status?.complete) fileObjectId = String(status.fileObjectId || '')
+      }
+      if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ফাইল সংরক্ষণ নিশ্চিত করেনি।')
+      localStorage.removeItem(resumeKey)
+      driveFileObjectId = fileObjectId
+      mediaUrl = 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
-      const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: publicUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility })
+      const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: uploadVisibility }).select('id').single()
       if (error) throw error
+      const { data: linkResult, error: linkError } = await supabase.functions.invoke('drive-storage', { body: { action: 'link_media', file_object_id: driveFileObjectId, post_id: insertedPost.id } })
+      if (linkError || !linkResult?.success) throw new Error(linkResult?.error || linkError?.message || 'মিডিয়া পোস্টের সঙ্গে সংযুক্ত করা যায়নি।')
+      if (mediaType === 'video' || mediaType === 'audio') {
+        void supabase.functions.invoke('acrcloud-scan', { body: { action: 'scan_post', post_id: insertedPost.id } })
+          .then(({ error: scanError }) => { if (scanError) console.warn('Copyright scan remains queued:', scanError.message) })
+      }
       uploadedPath = null
       setContent(''); setSelectedAttachment(null); setNotice('ফাইলসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts()
     } catch (error) { if (uploadedPath) await supabase.storage.from('post-media').remove([uploadedPath]); const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
