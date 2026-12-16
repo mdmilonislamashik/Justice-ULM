@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
-import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
 const SocialHub = lazy(() => import('./SocialHub'))
 const Reels = lazy(() => import('./Reels'))
 const LiveStreaming = lazy(() => import('./LiveStreaming'))
@@ -1358,10 +1358,42 @@ export default function App() {
       if (matches && matches.length > 0) { setNotice('একই ফাইল আগে আপলোড করা হয়েছে।'); return }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)
       const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
-      const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
-      if (uploadError) throw uploadError
-      uploadedPath = path
-      const publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
+      let publicUrl = ''
+      let storedOnDrive = false
+      if (defaultVisibility === 'public' && supabaseUrl && supabaseAnonKey) {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        const accessToken = sessionData.session?.access_token
+        if (!sessionError && accessToken) {
+          try {
+            const routeResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload', {
+              method: 'POST',
+              headers: {
+                apikey: supabaseAnonKey,
+                Authorization: 'Bearer ' + accessToken,
+                'Content-Type': file.type || 'application/octet-stream',
+                'x-file-name': file.name,
+                'x-file-size': String(file.size),
+                'x-file-sha256': contentHash,
+                'x-visibility': 'public',
+              },
+              body: file,
+            })
+            const routeResult = await routeResponse.json()
+            if (routeResponse.ok && routeResult?.success && routeResult.mediaUrl) {
+              publicUrl = routeResult.mediaUrl
+              storedOnDrive = true
+            }
+          } catch (routeError) {
+            console.warn('Drive route unavailable; using Supabase Storage fallback.', routeError)
+          }
+        }
+      }
+      if (!storedOnDrive) {
+        const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
+        if (uploadError) throw uploadError
+        uploadedPath = path
+        publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
+      }
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: publicUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility })
       if (error) throw error
