@@ -63,13 +63,24 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       const reels = await Promise.all((data || []).map(async (reel: Record<string, any>) => {
         if (!reel.reel_media_path || String(reel.reel_media_path).includes("/drive/")) return reel; // Drive media URLs are resolved with viewer-bound tickets in the client.
-        const { data: signed, error: signError } = await admin.storage.from("reels-private")
-          .createSignedUrl(String(reel.reel_media_path), 60 * 60);
-        if (signError || !signed?.signedUrl) {
-          console.error("reel signed URL error", signError);
+        const { data: legacyObject, error: objectError } = await admin.from("storage_file_objects")
+          .select("id").eq("related_entity_type", "reel").eq("related_entity_id", reel.id)
+          .eq("provider", "supabase").eq("upload_status", "complete").maybeSingle();
+        if (objectError || !legacyObject?.id) {
+          console.error("legacy reel metadata missing", objectError);
           return { ...reel, media_url: null };
         }
-        return { ...reel, media_url: signed.signedUrl };
+        const ticketResponse = await fetch(url + "/functions/v1/drive-storage", {
+          method: "POST",
+          headers: { apikey: anon, Authorization: authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "media_ticket", file_object_id: legacyObject.id }),
+        });
+        const ticket = await ticketResponse.json().catch(() => ({}));
+        if (!ticketResponse.ok || !ticket?.success || !ticket?.mediaUrl) {
+          console.error("legacy reel media ticket failed", ticket?.error || ticketResponse.status);
+          return { ...reel, media_url: null };
+        }
+        return { ...reel, media_url: ticket.mediaUrl };
       }));
       return reply({ success: true, reels });
     }
