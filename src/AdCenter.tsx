@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { X, Megaphone, Plus, Trash2, ExternalLink, BarChart3, ShieldCheck } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import AdPaymentSubmission from './AdPaymentSubmission'
 
 type Campaign = {
   id: string
@@ -15,6 +16,8 @@ type Campaign = {
   start_date: string
   end_date: string
   status: string
+  payment_status: 'unpaid' | 'pending_review' | 'paid' | 'rejected'
+  paid_amount?: number | null
   impressions: number
   clicks: number
   created_at: string
@@ -29,6 +32,7 @@ const statusLabels: Record<string, string> = {
   active: 'চলমান',
   completed: 'সম্পন্ন'
 }
+const paymentStatusLabels: Record<string,string> = { unpaid: 'পেমেন্ট বাকি', pending_review: 'পেমেন্ট যাচাই চলছে', paid: 'পেমেন্ট যাচাই হয়েছে', rejected: 'পেমেন্ট প্রত্যাখ্যাত' }
 
 export default function AdCenter({ userId, onClose, onNotice }: { userId: string; onClose: () => void; onNotice: (s: string) => void }) {
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
@@ -122,7 +126,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
   return <div className="adcenter-backdrop"><section className="adcenter" role="dialog" aria-modal="true" aria-labelledby="adcenter-title">
     <header className="adcenter-head"><div><span>JUSTICE ULM BUSINESS TOOLS</span><h2 id="adcenter-title"><Megaphone size={23}/> Ad Center</h2><p>আপনার বিজ্ঞাপন তৈরি ও পরিচালনা করুন</p></div><button type="button" onClick={onClose} aria-label="বন্ধ করুন"><X/></button></header>
     <div className="adcenter-content">
-      <div className="adcenter-notice"><ShieldCheck size={19}/><p><b>বিজ্ঞাপন নীতিমালা:</b> জমা দেওয়া বিজ্ঞাপন প্রথমে পর্যালোচনা করা হবে। এই সংস্করণে অনলাইন পেমেন্ট, বিজ্ঞাপন চালু করা এবং প্রকৃত ভিউ/ক্লিক গণনা এখনো সংযুক্ত নয়। অনুমোদন না পাওয়া পর্যন্ত বিজ্ঞাপন প্রচার হবে না।</p></div>
+      <div className="adcenter-notice"><ShieldCheck size={19}/><p><b>বিজ্ঞাপন নীতিমালা:</b> ক্যাম্পেইন Admin অনুমোদনের পর পেমেন্ট রেফারেন্স জমা দিন। Admin পেমেন্ট যাচাই করে দিলে বিজ্ঞাপন চালু করা যাবে। Feed-এ প্রকৃত impression ও click এখন ট্র্যাক হবে। এই ধাপে অনলাইন পেমেন্ট গেটওয়ে নয়, ম্যানুয়াল Transaction ID যাচাই ব্যবহৃত হচ্ছে।</p></div>
       <div className="adcenter-summary"><div><small>মোট ক্যাম্পেইন</small><strong>{campaigns.length}</strong></div><div><small>মোট ভিউ</small><strong>{campaigns.reduce((n, c) => n + Number(c.impressions || 0), 0)}</strong></div><div><small>মোট ক্লিক</small><strong>{campaigns.reduce((n, c) => n + Number(c.clicks || 0), 0)}</strong></div></div>
       <div className="adcenter-toolbar"><div><h3>আপনার বিজ্ঞাপন</h3><p>প্রতিটি ক্যাম্পেইনের অবস্থা ও পরিসংখ্যান দেখুন।</p></div><button type="button" onClick={() => setShowForm(x => !x)}><Plus size={17}/>{showForm ? 'ফর্ম বন্ধ করুন' : 'বিজ্ঞাপন তৈরি করুন'}</button></div>
       {showForm && <form className="adcenter-form" onSubmit={submitCampaign}>
@@ -138,7 +142,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
       </form>}
       {loading ? <p className="adcenter-empty">বিজ্ঞাপনের তথ্য লোড হচ্ছে…</p> : campaigns.length === 0 ? <div className="adcenter-empty"><Megaphone size={30}/><b>এখনো কোনো বিজ্ঞাপন নেই</b><span>প্রথম বিজ্ঞাপন ক্যাম্পেইন তৈরি করতে উপরের বাটনে চাপ দিন।</span></div> : <div className="adcenter-campaigns">{campaigns.map(c => <article className="adcenter-campaign" key={c.id}>
         {c.creative_url && <img src={c.creative_url} alt={c.title} onError={e => { e.currentTarget.style.display = 'none' }}/>}
-        <div className="adcenter-campaign-main"><div className="adcenter-campaign-title"><h4>{c.title}</h4><span className={'adcenter-status '+c.status}>{statusLabels[c.status] || c.status}</span></div><p>{c.description}</p><a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> গন্তব্য লিংক</a><div className="adcenter-campaign-meta"><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')}</span><span>প্রতিদিন: ৳{Number(c.daily_budget).toLocaleString('en-BD')}</span><span>{c.audience_location}</span><span>{c.start_date} থেকে {c.end_date}</span></div><div className="adcenter-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div></div>
+        <div className="adcenter-campaign-main"><div className="adcenter-campaign-title"><h4>{c.title}</h4><span className={'adcenter-status '+c.status}>{statusLabels[c.status] || c.status}</span></div><p>{c.description}</p><a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> গন্তব্য লিংক</a><div className="adcenter-campaign-meta"><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')}</span><span>প্রতিদিন: ৳{Number(c.daily_budget).toLocaleString('en-BD')}</span><span>{c.audience_location}</span><span>{c.start_date} থেকে {c.end_date}</span></div><div className="adcenter-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div><div className="adcenter-campaign-meta"><span>পেমেন্ট: {paymentStatusLabels[c.payment_status] || c.payment_status}</span>{c.paid_amount ? <span>পরিশোধিত: ৳{Number(c.paid_amount).toLocaleString('en-BD')}</span> : null}</div>{c.status === 'approved' && ['unpaid','rejected'].includes(c.payment_status) && <AdPaymentSubmission campaignId={c.id} amount={Number(c.total_budget)} onSubmitted={()=>void loadCampaigns()} onNotice={onNotice}/>}</div>
         {['pending_review','rejected'].includes(c.status) && <button className="adcenter-delete" type="button" onClick={() => removeCampaign(c)} aria-label="বিজ্ঞাপন মুছুন"><Trash2 size={16}/></button>}
       </article>)}</div>}
     </div>
