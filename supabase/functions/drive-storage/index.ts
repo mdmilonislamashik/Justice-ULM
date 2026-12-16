@@ -95,7 +95,8 @@ async function driveAccessToken(admin: any, account: any): Promise<string> {
 }
 
 async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
-  if (!fileObject || fileObject.provider !== "google_drive" || fileObject.upload_status !== "complete") return false;
+  if (!fileObject || !["google_drive", "supabase"].includes(fileObject.provider) || fileObject.upload_status !== "complete") return false;
+  if (fileObject.provider === "supabase" && (!["reels-private", "post-media"].includes(String(fileObject.bucket || "")) || !fileObject.object_path)) return false;
   if (fileObject.owner_user_id === viewerId) return true;
   if (fileObject.related_entity_type !== "post" && fileObject.related_entity_type !== "reel") return false;
   const { data: post, error } = await admin.from("posts")
@@ -192,8 +193,19 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET" && url.searchParams.get("action") === "media") {
     try {
       const ticket = await readTicket(url.searchParams.get("ticket") || "");
-      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,drive_account_id,provider,external_file_id,mime_type,visibility,upload_status,related_entity_type,related_entity_id").eq("id", ticket.f).maybeSingle();
+      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,drive_account_id,provider,bucket,object_path,external_file_id,mime_type,visibility,upload_status,related_entity_type,related_entity_id").eq("id", ticket.f).maybeSingle();
       if (fileError || !fileObject || !(await canViewMedia(admin, fileObject, ticket.v))) return new Response("Media access denied.", { status: 403, headers: { "Cache-Control": "no-store" } });
+      if (fileObject.provider === "supabase") {
+        const { data: signed, error: signError } = await admin.storage.from(String(fileObject.bucket)).createSignedUrl(String(fileObject.object_path), 60);
+        if (signError || !signed?.signedUrl) return new Response("Stored media unavailable.", { status: 404, headers: { "Cache-Control": "no-store" } });
+        const upstreamHeaders: Record<string, string> = {};
+        const range = req.headers.get("Range"); if (range) upstreamHeaders.Range = range;
+        const upstream = await fetch(signed.signedUrl, { headers: upstreamHeaders });
+        if (!upstream.ok && upstream.status !== 206) return new Response("Stored media fetch failed.", { status: upstream.status, headers: { "Cache-Control": "no-store" } });
+        const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" });
+        for (const key of ["Content-Length", "Content-Range"]) { const value = upstream.headers.get(key); if (value) responseHeaders.set(key, value); }
+        return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+      }
       const { data: account, error: accountError } = await admin.from("storage_drive_accounts").select("id,encrypted_access_token,encrypted_refresh_token,token_expires_at").eq("id", fileObject.drive_account_id).eq("enabled", true).eq("status", "connected").maybeSingle();
       if (accountError || !account) return new Response("Drive account unavailable.", { status: 503 });
       let accessToken = account.encrypted_access_token ? await decrypt(account.encrypted_access_token) : "";
@@ -225,7 +237,7 @@ Deno.serve(async (req: Request) => {
     const fileObjectId = String(publicBody.file_object_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(fileObjectId)) return json({ success: false, error: "Media reference is invalid." }, 400);
     const { data: fileObject, error: fileError } = await admin.from("storage_file_objects")
-      .select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id,external_file_id")
+      .select("id,owner_user_id,provider,bucket,object_path,visibility,upload_status,related_entity_type,related_entity_id,external_file_id")
       .eq("id", fileObjectId).maybeSingle();
     if (fileError) return json({ success: false, error: "Media record could not be checked." }, 500);
     if (!fileObject) return json({ success: false, error: "Media record was not found." }, 404);
@@ -499,7 +511,7 @@ Deno.serve(async (req: Request) => {
       const postId = String(mediaBody.post_id || "");
       if (driveFileId && !fileObjectId) {
         if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) return json({ success: false, error: "Drive media reference is invalid." }, 400);
-        const { data: matched, error: matchError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id,external_file_id").eq("external_file_id", driveFileId).eq("provider", "google_drive").eq("upload_status", "complete").maybeSingle();
+        const { data: matched, error: matchError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,bucket,object_path,visibility,upload_status,related_entity_type,related_entity_id,external_file_id").eq("external_file_id", driveFileId).eq("provider", "google_drive").eq("upload_status", "complete").maybeSingle();
         if (matchError) return json({ success: false, error: "Drive media record could not be checked." }, 500);
         fileObjectId = matched?.id || "";
       }
