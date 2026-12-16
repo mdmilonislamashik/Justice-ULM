@@ -227,7 +227,15 @@ Object.assign(translations, {
   "User Reports · Policy Review":"ব্যবহারকারীর রিপোর্ট · নীতিমালা পর্যালোচনা","Open media ↗":"মিডিয়া খুলুন ↗","Dismiss report":"রিপোর্ট বাতিল করুন","Remove reported post":"রিপোর্ট করা পোস্ট সরান",
   "Selected Approve":"নির্বাচিত অনুমোদন","Selected Reject":"নির্বাচিত প্রত্যাখ্যান","Selected Delete":"নির্বাচিত মুছে ফেলা","Clear selection":"নির্বাচন বাতিল","Approve":"অনুমোদন করুন","Reject":"প্রত্যাখ্যান করুন","Delete application":"আবেদন মুছুন","Delete log":"লগ মুছুন",
   "Feature Management":"ফিচার ব্যবস্থাপনা","Permission Role:":"অনুমতির ভূমিকা:","Recent Feature Audit Log":"সাম্প্রতিক ফিচার অডিট লগ",
-  "Save setting":"সেটিংস সংরক্ষণ করুন","Cancel":"বাতিল","Privacy":"গোপনীয়তা","Page":"পেজ"
+  "Save setting":"সেটিংস সংরক্ষণ করুন","Cancel":"বাতিল","Privacy":"গোপনীয়তা","Page":"পেজ",
+  "On":"চালু",
+  "Language":"ভাষা",
+  "English":"ইংরেজি",
+  "Live Streams":"লাইভ স্ট্রিমগুলো",
+  "Post Scheduler":"পোস্ট শিডিউলার",
+  "Publish date & time":"প্রকাশের তারিখ ও সময়",
+  "Ad Center":"বিজ্ঞাপন কেন্দ্র",
+  "News Feed":"নিউজ ফিড"
 })
 
 const reverseTranslations: Record<string, string> = Object.fromEntries(Object.entries(translations).map(([bn, en]) => [en, bn]))
