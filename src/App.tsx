@@ -1347,7 +1347,7 @@ export default function App() {
     const extension = file.name.split('.').pop()?.toLowerCase() || ''
     const blockedExtensions = ['exe','dll','msi','msp','com','bat','cmd','scr','ps1','psm1','sh','bash','zsh','vbs','vbe','js','mjs','cjs','jse','wsf','wsh','jar','apk','aab','appx','dmg','iso','hta','reg','lnk','url','php','phtml','asp','aspx','jsp','svg']
     if (blockedExtensions.includes(extension)) { setNotice('নিরাপত্তার কারণে executable, script ও installable ফাইল আপলোড করা যাবে না।'); return }
-    if (file.size > 25 * 1024 * 1024) { setNotice('ফাইলের আকার সর্বোচ্চ ২৫ MB হতে পারবে।'); return }
+    if (file.size > 256 * 1024 * 1024) { setNotice('সাধারণ পোস্টের ফাইল সর্বোচ্চ ২৫৬ MB হতে পারবে।'); return }
     setBusy(true); setNotice('ফাইল পরীক্ষা করা হচ্ছে…')
     let uploadedPath: string | null = null
     try {
@@ -1372,22 +1372,42 @@ export default function App() {
       const accessToken = sessionData.session?.access_token
       if (!supabaseUrl || !supabaseAnonKey) throw new Error('Google Drive আপলোড কনফিগার করা নেই।')
       if (sessionError || !accessToken) throw new Error('Google Drive আপলোডের জন্য লগইন সেশন পাওয়া যায়নি।')
-      const routeResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload', {
-        method: 'POST',
-        headers: {
-          apikey: supabaseAnonKey,
-          Authorization: 'Bearer ' + accessToken,
-          'Content-Type': file.type || 'application/octet-stream',
-          'x-file-name': file.name,
-          'x-file-size': String(file.size),
-          'x-file-sha256': contentHash,
-          'x-visibility': defaultVisibility,
-        },
-        body: file,
+      const uploadHeaders = {
+        apikey: supabaseAnonKey,
+        Authorization: 'Bearer ' + accessToken,
+        'Content-Type': file.type || 'application/octet-stream',
+        'x-file-name': file.name,
+        'x-file-size': String(file.size),
+        'x-file-sha256': contentHash,
+        'x-visibility': defaultVisibility,
+      }
+      const initResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_init', {
+        method: 'POST', headers: uploadHeaders,
       })
-      const routeResult = await routeResponse.json()
-      if (!routeResponse.ok || !routeResult?.success || !routeResult.fileObjectId) throw new Error(routeResult?.error || 'Google Drive-এ ফাইল সংরক্ষণ করা যায়নি।')
-      driveFileObjectId = String(routeResult.fileObjectId)
+      const initResult = await initResponse.json()
+      if (!initResponse.ok || !initResult?.success || !initResult.uploadId) throw new Error(initResult?.error || 'Google Drive upload session তৈরি করা যায়নি।')
+      const chunkSize = Number(initResult.chunkSize) || (4 * 1024 * 1024)
+      let fileObjectId = ''
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size))
+        const end = offset + chunk.size - 1
+        const chunkResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_chunk', {
+          method: 'POST',
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: 'Bearer ' + accessToken,
+            'Content-Type': 'application/octet-stream',
+            'x-upload-id': String(initResult.uploadId),
+            'Content-Range': 'bytes ' + offset + '-' + end + '/' + file.size,
+          },
+          body: chunk,
+        })
+        const chunkResult = await chunkResponse.json()
+        if (!chunkResponse.ok || !chunkResult?.success) throw new Error(chunkResult?.error || 'Google Drive upload chunk ব্যর্থ হয়েছে।')
+        if (chunkResult.complete) fileObjectId = String(chunkResult.fileObjectId || '')
+      }
+      if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ফাইল সংরক্ষণ নিশ্চিত করেনি।')
+      driveFileObjectId = fileObjectId
       mediaUrl = 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility }).select('id').single()
