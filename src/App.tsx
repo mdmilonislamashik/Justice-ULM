@@ -850,6 +850,13 @@ export default function App() {
     if (error) setNotice(error.message)
     else {
       let rows = (data || []) as unknown as Post[]
+      // Resolve short-lived, authorization-checked Google Drive URLs for restricted media.
+      rows = await Promise.all(rows.map(async post => {
+        if (!post.media_url?.startsWith('drive-file:')) return post
+        const fileObjectId = post.media_url.slice('drive-file:'.length)
+        const { data: ticket, error: ticketError } = await supabase.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
+        return { ...post, media_url: !ticketError && ticket?.success ? ticket.mediaUrl : null }
+      }))
       // Fetch shared originals separately to avoid PostgREST self-join schema-cache failures.
       const sharedOriginalIds = [...new Set(rows.map(post => post.shared_post_id).filter((id): id is string => !!id))]
       if (sharedOriginalIds.length) {
@@ -1358,49 +1365,34 @@ export default function App() {
       if (matches && matches.length > 0) { setNotice('একই ফাইল আগে আপলোড করা হয়েছে।'); return }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)
       const path = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
-      let publicUrl = ''
-      let storedOnDrive = false
-      if (defaultVisibility === 'public' && supabaseUrl && supabaseAnonKey) {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-        const accessToken = sessionData.session?.access_token
-        if (!sessionError && accessToken) {
-          try {
-            const routeResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload', {
-              method: 'POST',
-              headers: {
-                apikey: supabaseAnonKey,
-                Authorization: 'Bearer ' + accessToken,
-                'Content-Type': file.type || 'application/octet-stream',
-                'x-file-name': file.name,
-                'x-file-size': String(file.size),
-                'x-file-sha256': contentHash,
-                'x-visibility': 'public',
-              },
-              body: file,
-            })
-            const routeResult = await routeResponse.json()
-            if (routeResponse.ok && routeResult?.success && routeResult.mediaUrl) {
-              publicUrl = routeResult.mediaUrl
-              storedOnDrive = true
-            } else {
-              throw new Error(routeResult?.error || 'Google Drive-এ ফাইল সংরক্ষণ করা যায়নি।')
-            }
-          } catch (routeError) {
-            console.error('Google Drive upload failed; no fallback was used.', routeError)
-            throw routeError
-          }
-        } else {
-          throw new Error('Google Drive আপলোডের জন্য লগইন সেশন পাওয়া যায়নি।')
-        }
-      } else if (defaultVisibility !== 'public') {
-        throw new Error('Followers ও Private ফাইলের নিরাপদ Google Drive playback এখনো চালু হয়নি। আপনার ফাইল অন্য স্টোরেজে নীরবে পাঠানো হয়নি; এই পোস্ট আপাতত প্রকাশ করা যাচ্ছে না।')
-      } else {
-        throw new Error('Google Drive আপলোড কনফিগার করা নেই। নিরাপত্তার কারণে Supabase-এ নীরব fallback বন্ধ রাখা হয়েছে।')
-      }
-      if (!storedOnDrive) throw new Error('Google Drive-এ ফাইল সংরক্ষণ নিশ্চিত করা যায়নি। পোস্ট প্রকাশ বন্ধ রাখা হয়েছে।')
+      let mediaUrl = ''
+      let driveFileObjectId = ''
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (!supabaseUrl || !supabaseAnonKey) throw new Error('Google Drive আপলোড কনফিগার করা নেই।')
+      if (sessionError || !accessToken) throw new Error('Google Drive আপলোডের জন্য লগইন সেশন পাওয়া যায়নি।')
+      const routeResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload', {
+        method: 'POST',
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: 'Bearer ' + accessToken,
+          'Content-Type': file.type || 'application/octet-stream',
+          'x-file-name': file.name,
+          'x-file-size': String(file.size),
+          'x-file-sha256': contentHash,
+          'x-visibility': defaultVisibility,
+        },
+        body: file,
+      })
+      const routeResult = await routeResponse.json()
+      if (!routeResponse.ok || !routeResult?.success || !routeResult.fileObjectId) throw new Error(routeResult?.error || 'Google Drive-এ ফাইল সংরক্ষণ করা যায়নি।')
+      driveFileObjectId = String(routeResult.fileObjectId)
+      mediaUrl = routeResult.mediaUrl || 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
-      const { error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: publicUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility })
+      const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility }).select('id').single()
       if (error) throw error
+      const { error: linkError } = await supabase.from('storage_file_objects').update({ related_entity_type: 'post', related_entity_id: insertedPost.id, content_kind: mediaType }).eq('id', driveFileObjectId)
+      if (linkError) throw linkError
       uploadedPath = null
       setContent(''); setSelectedAttachment(null); setNotice('ফাইলসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts()
     } catch (error) { if (uploadedPath) await supabase.storage.from('post-media').remove([uploadedPath]); const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
