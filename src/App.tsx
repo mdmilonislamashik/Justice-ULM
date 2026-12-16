@@ -746,12 +746,14 @@ export default function App() {
   }
 
   async function deleteProfileDocument(doc: any) {
-    if (!supabase || !session || doc.owner_id !== session.user.id) return
+    const client = supabase
+    if (!client || !session || doc.owner_id !== session.user.id) return
+    const ownerId = session.user.id
     setConfirmDialog({title:'প্রোফাইল ডকুমেন্ট মুছবেন?',description:'নির্বাচিত ব্যক্তিগত ডকুমেন্ট ও তার Storage object মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। নিশ্চিত করতে DELETE লিখুন।',confirmLabel:'ডকুমেন্ট মুছুন',requireText:'DELETE',onConfirm:async()=>{
       setConfirmDialog(null)
       setProfileDocumentBusy(true)
-      const { error } = await supabase.from('profile_documents').delete().eq('id', doc.id).eq('owner_id', session.user.id)
-      if (!error) { await supabase.storage.from('profile-documents').remove([doc.storage_path]); setProfileDocuments(current => current.filter(item => item.id !== doc.id)); setNotice('ডকুমেন্ট মুছে ফেলা হয়েছে।') }
+      const { error } = await client.from('profile_documents').delete().eq('id', doc.id).eq('owner_id', ownerId)
+      if (!error) { await client.storage.from('profile-documents').remove([doc.storage_path]); setProfileDocuments(current => current.filter(item => item.id !== doc.id)); setNotice('ডকুমেন্ট মুছে ফেলা হয়েছে।') }
       else setNotice('ডকুমেন্ট মুছতে সমস্যা হয়েছে: ' + error.message)
       setProfileDocumentBusy(false)
     }})
@@ -1522,10 +1524,12 @@ export default function App() {
   }
 
   async function permanentlyDeletePost(post: Post) {
-    if (!supabase || !session) return
+    const client = supabase
+    if (!client || !session) return
+    const ownerId = session.user.id
     setConfirmDialog({title:'পোস্ট স্থায়ীভাবে মুছে ফেলবেন?',description:'এই পোস্টটি স্থায়ীভাবে মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। নিশ্চিত করতে DELETE লিখুন।',confirmLabel:'স্থায়ীভাবে মুছুন',requireText:'DELETE',onConfirm:async()=>{
       setConfirmDialog(null)
-      const { error } = await supabase.from('posts').delete().eq('id', post.id).eq('user_id', session.user.id).not('trashed_at', 'is', null)
+      const { error } = await client.from('posts').delete().eq('id', post.id).eq('user_id', ownerId).not('trashed_at', 'is', null)
       if (error) setNotice('পোস্ট মুছতে সমস্যা হয়েছে: ' + error.message)
       else { setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); await loadPosts() }
     }})
