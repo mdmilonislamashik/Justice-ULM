@@ -1381,14 +1381,37 @@ export default function App() {
         'x-file-sha256': contentHash,
         'x-visibility': defaultVisibility,
       }
-      const initResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_init', {
-        method: 'POST', headers: uploadHeaders,
-      })
-      const initResult = await initResponse.json()
-      if (!initResponse.ok || !initResult?.success || !initResult.uploadId) throw new Error(initResult?.error || 'Google Drive upload session তৈরি করা যায়নি।')
-      const chunkSize = Number(initResult.chunkSize) || (4 * 1024 * 1024)
+      const resumeKey = 'justice-drive-upload:' + session.user.id + ':' + file.name + ':' + file.size + ':' + file.lastModified
+      let uploadId = localStorage.getItem(resumeKey) || ''
+      let offset = 0
       let fileObjectId = ''
-      for (let offset = 0; offset < file.size; offset += chunkSize) {
+      if (uploadId) {
+        const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
+          method: 'POST',
+          headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ upload_id: uploadId }),
+        })
+        const status = await statusResponse.json()
+        if (statusResponse.ok && status?.success) {
+          if (status.complete && status.fileObjectId) fileObjectId = String(status.fileObjectId)
+          else offset = Number(status.nextOffset) || 0
+        } else {
+          localStorage.removeItem(resumeKey)
+          uploadId = ''
+        }
+      }
+      if (!uploadId) {
+        const initResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_init', {
+          method: 'POST', headers: uploadHeaders,
+        })
+        const initResult = await initResponse.json()
+        if (!initResponse.ok || !initResult?.success || !initResult.uploadId) throw new Error(initResult?.error || 'Google Drive upload session তৈরি করা যায়নি।')
+        uploadId = String(initResult.uploadId)
+        localStorage.setItem(resumeKey, uploadId)
+      }
+      const chunkSize = 4 * 1024 * 1024
+      let attempts = 0
+      while (!fileObjectId && offset < file.size) {
         const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size))
         const end = offset + chunk.size - 1
         const chunkResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_chunk', {
@@ -1397,17 +1420,42 @@ export default function App() {
             apikey: supabaseAnonKey,
             Authorization: 'Bearer ' + accessToken,
             'Content-Type': 'application/octet-stream',
-            'x-upload-id': String(initResult.uploadId),
+            'x-upload-id': uploadId,
             'Content-Range': 'bytes ' + offset + '-' + end + '/' + file.size,
           },
           body: chunk,
         })
         const chunkResult = await chunkResponse.json()
-        if (!chunkResponse.ok || !chunkResult?.success) throw new Error(chunkResult?.error || 'Google Drive upload chunk ব্যর্থ হয়েছে।')
+        if (!chunkResponse.ok || !chunkResult?.success) {
+          const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
+            method: 'POST',
+            headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ upload_id: uploadId }),
+          })
+          const status = await statusResponse.json()
+          if (statusResponse.ok && status?.success) {
+            if (status.complete && status.fileObjectId) { fileObjectId = String(status.fileObjectId); break }
+            const confirmedOffset = Number(status.nextOffset) || 0
+            if (confirmedOffset > offset) { offset = confirmedOffset; attempts = 0; continue }
+          }
+          if (attempts++ < 2) continue
+          throw new Error(chunkResult?.error || 'Google Drive upload chunk ব্যর্থ হয়েছে।')
+        }
+        attempts = 0
         if (chunkResult.complete) fileObjectId = String(chunkResult.fileObjectId || '')
+        else offset = Number(chunkResult.nextOffset) || (end + 1)
+      }
+      if (!fileObjectId) {
+        const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
+          method: 'POST',
+          headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ upload_id: uploadId }),
+        })
+        const status = await statusResponse.json()
+        if (statusResponse.ok && status?.complete) fileObjectId = String(status.fileObjectId || '')
       }
       if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ফাইল সংরক্ষণ নিশ্চিত করেনি।')
-      driveFileObjectId = fileObjectId
+      localStorage.removeItem(resumeKey)
       mediaUrl = 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility }).select('id').single()
