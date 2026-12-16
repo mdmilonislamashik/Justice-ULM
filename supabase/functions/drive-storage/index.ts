@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-file-name, x-file-size, x-file-sha256, x-visibility",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, range, x-file-name, x-file-size, x-file-sha256, x-visibility",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Content-Type": "application/json",
 };
