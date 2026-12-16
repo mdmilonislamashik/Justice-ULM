@@ -381,6 +381,7 @@ export default function App() {
   const [activeProfileSettingsTab, setActiveProfileSettingsTab] = useState<'Profile'|'Privacy'|'Notifications'|'Appearance'|'Security'>('Profile')
   const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null; profile_locked?: boolean }) | null>(null)
   const [activeProfileTab, setActiveProfileTab] = useState<'Posts'|'About'|'Photos'|'Videos'|'Friends'|'Documents'>('Posts')
+  const [profilePostSearch, setProfilePostSearch] = useState('')
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
   const [viewedProfileCanSeeContent, setViewedProfileCanSeeContent] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
@@ -586,6 +587,34 @@ export default function App() {
     if (!error) { await supabase.storage.from('profile-documents').remove([doc.storage_path]); setProfileDocuments(current => current.filter(item => item.id !== doc.id)); setNotice('ডকুমেন্ট মুছে ফেলা হয়েছে।') }
     else setNotice('ডকুমেন্ট মুছতে সমস্যা হয়েছে: ' + error.message)
     setProfileDocumentBusy(false)
+  }
+
+  async function shareViewedProfile() {
+    if (!viewedProfile) return
+    const profileName = viewedProfile.display_name || viewedProfile.username || 'Justice ULM member'
+    const shareText = profileName + (viewedProfile.username ? ' (@' + viewedProfile.username + ')' : '') + ' on Justice ULM'
+    try {
+      if (navigator.share) await navigator.share({ title: profileName + ' · Justice ULM', text: shareText, url: window.location.href })
+      else {
+        await navigator.clipboard.writeText(shareText + '\\n' + window.location.href)
+        setNotice('প্রোফাইলের তথ্য ও লিংক কপি হয়েছে।')
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return
+      setNotice('প্রোফাইল শেয়ার করা যায়নি। আবার চেষ্টা করুন।')
+    }
+  }
+
+  async function copyViewedProfile() {
+    if (!viewedProfile) return
+    const profileName = viewedProfile.display_name || viewedProfile.username || 'Justice ULM member'
+    const profileText = profileName + (viewedProfile.username ? ' · @' + viewedProfile.username : '') + '\\n' + window.location.href
+    try {
+      await navigator.clipboard.writeText(profileText)
+      setNotice('প্রোফাইলের তথ্য কপি হয়েছে।')
+    } catch {
+      setNotice('কপি করা যায়নি। ব্রাউজারের Clipboard permission পরীক্ষা করুন।')
+    }
   }
 
   async function toggleViewedProfileSaved() {
@@ -1718,7 +1747,12 @@ export default function App() {
             {viewedProfile.bio && <p className="profile-page-bio">{viewedProfile.bio}</p>}
             <div className="profile-page-quick-info">{[viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(' · ') && <span><MapPin size={14}/>{[viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(' · ')}</span>}{viewedProfile.profile_locked && <span><Lock size={14}/> Private profile</span>}</div>
           </div>
-          <div className="profile-page-primary-actions">{viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <button type="button" className="profile-edit-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>}</div>
+          <div className="profile-page-primary-actions">
+            {viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <button type="button" className="profile-edit-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>}
+            <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
+            <button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy</button>
+            <button type="button" className="profile-utility-button" onClick={()=>void openUserProfile(viewedProfile.id)} disabled={profileLoading}><RotateCcw size={15}/> Refresh</button>
+          </div>
         </section>
         {viewedProfileCanSeeContent && <>
           <div className="profile-page-stats"><div><b>{viewedProfilePosts.length}</b><span>Posts</span></div><div><b>{viewedProfileFriends.length}</b><span>Friends</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='image').length}</b><span>Photos</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='video').length}</b><span>Videos</span></div></div>
@@ -1731,7 +1765,10 @@ export default function App() {
           </div></section>}
           {activeProfileTab==='Documents' && <section className="profile-tab-panel profile-documents-panel"><div className="profile-documents-heading"><div><h2>Profile documents</h2><small>Files are stored privately and opened through temporary authorized links.</small></div><FileText size={18}/></div>{viewedProfile.id===session?.user?.id && <div className="profile-document-upload"><select aria-label="Document audience" value={profileDocumentAudience} onChange={e=>setProfileDocumentAudience(e.target.value as 'public'|'friends'|'private')}><option value="private">Only me</option><option value="friends">Friends</option><option value="public">Public</option></select><label className="outline-btn">{profileDocumentBusy?'Uploading…':'Add document'}<input type="file" disabled={profileDocumentBusy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileDocument(file);e.currentTarget.value=''}}/></label></div>}{profileDocuments.length?profileDocuments.map(doc=><div className="profile-document-row" key={doc.id}><FileText size={16}/><span><b>{doc.file_name}</b><small>{(doc.size_bytes/1048576).toFixed(2)} MB · {doc.audience==='private'?'Only me':doc.audience==='friends'?'Friends':'Public'}</small></span>{doc.signedUrl?<a href={doc.signedUrl} target="_blank" rel="noreferrer">Open</a>:<small>Access unavailable</small>}{doc.owner_id===session?.user?.id&&<button type="button" onClick={()=>void deleteProfileDocument(doc)} disabled={profileDocumentBusy}>Delete</button>}</div>):<p className="socialhub-empty">No documents shared on this profile.</p>}</section>}
           {activeProfileTab==='Friends' && <section className="profile-tab-panel profile-view-friends"><div className="profile-documents-heading"><h2>Friends</h2><small>{viewedProfileFriends.length} connections</small></div>{viewedProfileFriends.length?<div className="profile-friends-grid">{viewedProfileFriends.map(friend=><button type="button" className="profile-friend-chip" key={friend.id} onClick={()=>void openUserProfile(friend.id)}><span>{friend.avatar_url?<img src={friend.avatar_url} alt=""/>:(friend.display_name||friend.username||'M')[0].toUpperCase()}</span><b>{friend.display_name||friend.username||'Member'}</b></button>)}</div>:<p className="socialhub-empty">No friends to display.</p>}</section>}
-          {activeProfileTab==='Posts' && <section className="profile-tab-panel profile-view-posts"><h2>Posts</h2>{profileLoading?<p>Loading profile…</p>:viewedProfilePosts.length?viewedProfilePosts.map(item=><article className="profile-view-post" key={item.id}>{decodeCodePost(item.content)?<CodePostCard content={item.content}/>:isLegacyHtmlPost(item.content)?<LegacyHtmlPostCard content={item.content}/>:<p>{item.content}</p>}{item.media_url&&(item.media_type==="image"?<img src={item.media_url} alt="Post attachment"/>:item.media_type==="video"?<TrackedVideo postId={item.id} userId={session?.user.id||''} src={item.media_url}/>:<a href={item.media_url} target="_blank" rel="noreferrer">Open attachment</a>)}<small>{new Date(item.created_at).toLocaleString()}</small></article>):<p className="socialhub-empty">No posts yet.</p>}</section>}
+          {activeProfileTab==='Posts' && <section className="profile-tab-panel profile-view-posts">
+            <div className="profile-posts-heading"><div><h2>Posts</h2><small>{viewedProfilePosts.length} published posts</small></div><label className="profile-post-search"><Search size={16}/><input value={profilePostSearch} onChange={e=>setProfilePostSearch(e.target.value)} placeholder="Search this profile's posts…" aria-label="Search profile posts"/>{profilePostSearch&&<button type="button" onClick={()=>setProfilePostSearch('')} aria-label="Clear search"><X size={14}/></button>}</label></div>
+            {profileLoading?<p>Loading profile…</p>:viewedProfilePosts.filter(item=>(item.content||'').toLocaleLowerCase().includes(profilePostSearch.toLocaleLowerCase())).length?viewedProfilePosts.filter(item=>(item.content||'').toLocaleLowerCase().includes(profilePostSearch.toLocaleLowerCase())).map(item=><article className="profile-view-post" key={item.id}>{decodeCodePost(item.content)?<CodePostCard content={item.content}/>:isLegacyHtmlPost(item.content)?<LegacyHtmlPostCard content={item.content}/>:<p>{item.content}</p>}{item.media_url&&(item.media_type==="image"?<img src={item.media_url} alt="Post attachment"/>:item.media_type==="video"?<TrackedVideo postId={item.id} userId={session?.user.id||''} src={item.media_url}/>:<a href={item.media_url} target="_blank" rel="noreferrer">Open attachment</a>)}<small>{new Date(item.created_at).toLocaleString()}</small></article>):<p className="socialhub-empty">{profilePostSearch?'No posts match your search.':'No posts yet.'}</p>}
+          </section>}
           {activeProfileTab==='Photos' && <section className="profile-tab-panel"><h2>Photos</h2><div className="profile-photo-grid">{viewedProfilePosts.filter(p=>p.media_type==='image'&&p.media_url).map(item=><button type="button" key={item.id} className="profile-photo-tile" onClick={()=>setActiveProfileTab('Posts')}><img src={item.media_url!} alt="Profile post"/><span>{item.content}</span></button>)}</div>{!viewedProfilePosts.some(p=>p.media_type==='image'&&p.media_url)&&<p className="socialhub-empty">No photos yet.</p>}</section>}
           {activeProfileTab==='Videos' && <section className="profile-tab-panel profile-view-posts"><h2>Videos</h2>{viewedProfilePosts.filter(p=>p.media_type==='video').map(item=><article className="profile-view-post" key={item.id}><p>{item.content}</p>{item.media_url&&<TrackedVideo postId={item.id} userId={session?.user.id||''} src={item.media_url}/>}<small>{new Date(item.created_at).toLocaleString()}</small></article>)}{!viewedProfilePosts.some(p=>p.media_type==='video')&&<p className="socialhub-empty">No videos yet.</p>}</section>}
         </>}
