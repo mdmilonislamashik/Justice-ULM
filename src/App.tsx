@@ -292,7 +292,19 @@ Object.assign(translations, {
 })
 
 const reverseTranslations: Record<string, string> = Object.fromEntries(Object.entries(translations).map(([bn, en]) => [en, bn]))
-function translate(value: string, language: 'bn'|'en') { if (language !== 'en') return reverseTranslations[value] || value; if (translations[value]) return translations[value]; let result = value; for (const [source, target] of Object.entries(translations).sort((a, b) => b[0].length - a[0].length)) if (source && result.includes(source)) result = result.split(source).join(target); return result }
+function translate(value: string, language: 'bn'|'en') {
+  const allPairs = [...Object.entries(translations), ...Object.entries(reverseTranslations)]
+  const pairs = allPairs
+    .filter(([source, target]) => language === 'bn'
+      ? /[\\u0980-\\u09FF]/.test(target) && !/[\\u0980-\\u09FF]/.test(source)
+      : /[\\u0980-\\u09FF]/.test(source) && !/[\\u0980-\\u09FF]/.test(target))
+    .sort((a, b) => b[0].length - a[0].length)
+  let result = value
+  for (const [source, target] of pairs) {
+    if (source && result.includes(source)) result = result.split(source).join(target)
+  }
+  return result
+}
 
 export default function App() {
   useEffect(() => {
