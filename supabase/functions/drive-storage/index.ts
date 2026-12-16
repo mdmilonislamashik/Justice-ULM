@@ -102,6 +102,7 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
     .select("id,user_id,visibility,is_reel,moderation_hold,archived_at,trashed_at")
     .eq("id", fileObject.related_entity_id).maybeSingle();
   if (error || !post || post.user_id !== fileObject.owner_user_id || post.moderation_hold || post.archived_at || post.trashed_at) return false;
+  if ((post.is_reel && fileObject.related_entity_type !== "reel") || (!post.is_reel && fileObject.related_entity_type !== "post")) return false;
 
   const { data: profile, error: profileError } = await admin.from("profiles")
     .select("profile_locked,is_active,admin_deleted_at,admin_banned_until")
@@ -117,6 +118,7 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
   if (friendBError) return false;
   const acceptedFriend = !!friendA || !!friendB;
 
+  if (viewerId === "__public__") return post.visibility === "public";
   if (post.visibility === "public") return true;
   if (post.visibility === "private") return false;
   if (post.visibility !== "followers") return false;
@@ -214,7 +216,23 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
   const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return json({ success: false, error: "Login session required." }, 401);
+  // Anonymous media tickets are restricted to explicitly public, fully linked posts/Reels.
+  // The media endpoint rechecks the same audience policy on every request and never exposes a Drive URL.
+  if (!authorization.startsWith("Bearer ")) {
+    let publicBody: Record<string, unknown> = {};
+    try { publicBody = await req.clone().json(); } catch {}
+    if (publicBody.action !== "media_ticket") return json({ success: false, error: "Login session required." }, 401);
+    const fileObjectId = String(publicBody.file_object_id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(fileObjectId)) return json({ success: false, error: "Media reference is invalid." }, 400);
+    const { data: fileObject, error: fileError } = await admin.from("storage_file_objects")
+      .select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id,external_file_id")
+      .eq("id", fileObjectId).maybeSingle();
+    if (fileError) return json({ success: false, error: "Media record could not be checked." }, 500);
+    if (!fileObject) return json({ success: false, error: "Media record was not found." }, 404);
+    if (!(await canViewMedia(admin, fileObject, "__public__"))) return json({ success: false, error: "এই মিডিয়া Public নয় অথবা দেখার অনুমতি নেই।" }, 403);
+    const ticket = await makeTicket(fileObjectId, "__public__");
+    return json({ success: true, mediaUrl: supabaseUrl + "/functions/v1/drive-storage?action=media&ticket=" + encodeURIComponent(ticket) });
+  }
   const caller = createClient(supabaseUrl, anon, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
