@@ -66,6 +66,24 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
   const { data: follow, error: followError } = await admin.from("follows").select("follower_id").eq("follower_id", viewerId).eq("following_id", post.user_id).maybeSingle();
   return !followError && !!follow;
 }
+async function driveAccessToken(admin: any, account: any) {
+  let accessToken = account.encrypted_access_token ? await decrypt(account.encrypted_access_token) : "";
+  if (!account.token_expires_at || new Date(account.token_expires_at).getTime() < Date.now() + 60_000) {
+    const refreshToken = await decrypt(account.encrypted_refresh_token);
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: Deno.env.get("GOOGLE_CLIENT_ID") || "", client_secret: Deno.env.get("GOOGLE_CLIENT_SECRET") || "", refresh_token: refreshToken, grant_type: "refresh_token" }),
+    });
+    const tokens = await response.json();
+    if (!response.ok || !tokens.access_token) throw new Error("Google Drive access token refresh failed.");
+    accessToken = tokens.access_token;
+    await admin.from("storage_drive_accounts").update({
+      encrypted_access_token: await encrypt(accessToken),
+      token_expires_at: new Date(Date.now() + Number(tokens.expires_in || 3600) * 1000).toISOString(),
+    }).eq("id", account.id);
+  }
+  return accessToken;
+}
 const appUrl = () => (Deno.env.get("APP_BASE_URL") || "https://justice-ulm.vercel.app").replace(/\/$/, "");
 const redirectUri = () => Deno.env.get("GOOGLE_DRIVE_REDIRECT_URI") ||
   Deno.env.get("SUPABASE_URL") + "/functions/v1/drive-storage";
@@ -159,6 +177,120 @@ Deno.serve(async (req: Request) => {
   });
   const { data: authData, error: authError } = await caller.auth.getUser();
   if (authError || !authData.user) return json({ success: false, error: "Could not verify login session." }, 401);
+  // Resumable uploads keep each request below the Edge Function body limit.
+  if (req.method === "POST" && url.searchParams.get("action") === "upload_init") {
+    try {
+      const visibility = req.headers.get("x-visibility") || "public";
+      const fileName = (req.headers.get("x-file-name") || "upload.bin").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+      const mimeType = req.headers.get("Content-Type") || "application/octet-stream";
+      const sizeBytes = Number(req.headers.get("x-file-size") || "0");
+      const checksum = req.headers.get("x-file-sha256") || null;
+      if (!["public", "followers", "private"].includes(visibility)) return json({ success: false, error: "Visibility value is invalid." }, 400);
+      if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > 1024 * 1024 * 1024) return json({ success: false, error: "File size must be between 1 byte and 1 GB." }, 413);
+      const { data: pool, error: poolError } = await admin.from("storage_drive_accounts")
+        .select("id,drive_email,encrypted_refresh_token,encrypted_access_token,token_expires_at,storage_limit_bytes,storage_usage_bytes,priority")
+        .eq("enabled", true).eq("status", "connected").order("priority", { ascending: true });
+      if (poolError) throw poolError;
+      const candidates = (pool || []).filter((account: any) =>
+        account.storage_limit_bytes && account.storage_usage_bytes !== null &&
+        Number(account.storage_limit_bytes) - Number(account.storage_usage_bytes) > sizeBytes + 20 * 1024 * 1024
+      ).sort((a: any, b: any) =>
+        (Number(b.storage_limit_bytes) - Number(b.storage_usage_bytes)) -
+        (Number(a.storage_limit_bytes) - Number(a.storage_usage_bytes))
+      );
+      if (!candidates.length) return json({ success: false, error: "No connected Google Drive has enough available space." }, 503);
+      let lastFailure = "No eligible Google Drive account.";
+      for (const account of candidates as any[]) {
+        try {
+          const accessToken = await driveAccessToken(admin, account);
+          const start = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mimeType, "X-Upload-Content-Length": String(sizeBytes) },
+            body: JSON.stringify({ name: fileName, mimeType }),
+          });
+          if (!start.ok) throw new Error("Google Drive resumable session failed (" + start.status + "): " + (await start.text()).slice(0, 180));
+          const sessionUrl = start.headers.get("Location");
+          if (!sessionUrl || !sessionUrl.startsWith("https://www.googleapis.com/upload/drive/")) throw new Error("Google Drive did not return a valid resumable session URL.");
+          const { data: sessionRow, error: sessionError } = await admin.from("storage_drive_upload_sessions").insert({
+            owner_user_id: authData.user.id, drive_account_id: account.id, encrypted_session_url: await encrypt(sessionUrl),
+            file_name: fileName, mime_type: mimeType, size_bytes: sizeBytes, checksum_sha256: checksum, visibility,
+            next_offset: 0, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          }).select("id").single();
+          if (sessionError) throw sessionError;
+          return json({ success: true, uploadId: sessionRow.id, chunkSize: 4 * 1024 * 1024, provider: "google_drive" }, 201);
+        } catch (error) {
+          lastFailure = error instanceof Error ? error.message : "Could not start Google Drive upload.";
+          await admin.from("storage_drive_accounts").update({ last_error: lastFailure }).eq("id", account.id);
+        }
+      }
+      return json({ success: false, error: lastFailure }, 503);
+    } catch (error) {
+      return json({ success: false, error: error instanceof Error ? error.message : "Could not start resumable upload." }, 503);
+    }
+  }
+  if (req.method === "POST" && url.searchParams.get("action") === "upload_chunk") {
+    try {
+      const uploadId = req.headers.get("x-upload-id") || "";
+      const range = req.headers.get("Content-Range") || "";
+      const match = range.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+      if (!/^[0-9a-f-]{36}$/i.test(uploadId) || !match) return json({ success: false, error: "Upload session or byte range is invalid." }, 400);
+      const start = Number(match[1]), end = Number(match[2]), total = Number(match[3]);
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (!bytes.length || bytes.length > 4 * 1024 * 1024 || end < start || end - start + 1 !== bytes.length || end >= total) return json({ success: false, error: "Upload chunk size or byte range is invalid." }, 400);
+      const { data: sessionRow, error: sessionError } = await admin.from("storage_drive_upload_sessions")
+        .select("id,owner_user_id,drive_account_id,encrypted_session_url,file_name,mime_type,size_bytes,checksum_sha256,visibility,next_offset,expires_at")
+        .eq("id", uploadId).maybeSingle();
+      if (sessionError) throw sessionError;
+      if (!sessionRow || sessionRow.owner_user_id !== authData.user.id) return json({ success: false, error: "Upload session not found." }, 404);
+      if (new Date(sessionRow.expires_at).getTime() < Date.now()) {
+        await admin.from("storage_drive_upload_sessions").delete().eq("id", uploadId);
+        return json({ success: false, error: "Upload session expired. Start the upload again." }, 410);
+      }
+      if (total !== Number(sessionRow.size_bytes) || start !== Number(sessionRow.next_offset)) return json({ success: false, error: "Upload chunk is out of order. Resume from the last confirmed byte." }, 409);
+      const { data: account, error: accountError } = await admin.from("storage_drive_accounts")
+        .select("id,encrypted_access_token,encrypted_refresh_token,token_expires_at,storage_limit_bytes,storage_usage_bytes")
+        .eq("id", sessionRow.drive_account_id).eq("enabled", true).eq("status", "connected").maybeSingle();
+      if (accountError || !account) return json({ success: false, error: "Google Drive account is unavailable." }, 503);
+      const accessToken = await driveAccessToken(admin, account);
+      const sessionUrl = await decrypt(sessionRow.encrypted_session_url);
+      const upstream = await fetch(sessionUrl, { method: "PUT", headers: { Authorization: "Bearer " + accessToken, "Content-Length": String(bytes.length), "Content-Range": range }, body: bytes });
+      if (upstream.status === 308) {
+        const receivedMatch = (upstream.headers.get("Range") || "").match(/bytes=0-(\d+)/);
+        const nextOffset = receivedMatch ? Number(receivedMatch[1]) + 1 : 0;
+        if (nextOffset !== end + 1) return json({ success: false, error: "Google Drive acknowledged an unexpected byte range." }, 502);
+        const { data: updated, error: updateError } = await admin.from("storage_drive_upload_sessions")
+          .update({ next_offset: nextOffset }).eq("id", uploadId).eq("owner_user_id", authData.user.id).eq("next_offset", start).select("id").maybeSingle();
+        if (updateError) throw updateError;
+        if (!updated) return json({ success: false, error: "Upload session changed. Refresh and resume." }, 409);
+        return json({ success: true, complete: false, nextOffset });
+      }
+      if (upstream.status !== 200 && upstream.status !== 201) return json({ success: false, error: "Google Drive chunk upload failed (" + upstream.status + "): " + (await upstream.text()).slice(0, 180) }, 502);
+      if (end + 1 !== total) return json({ success: false, error: "Google Drive finalized before all bytes were sent." }, 502);
+      const driveFile = await upstream.json();
+      if (!driveFile?.id) return json({ success: false, error: "Google Drive did not confirm the completed file." }, 502);
+      const { data: stored, error: storeError } = await admin.from("storage_file_objects").insert({
+        owner_user_id: authData.user.id, drive_account_id: account.id, provider: "google_drive",
+        bucket: "google_drive_private_media", object_path: sessionRow.file_name, external_file_id: driveFile.id,
+        mime_type: sessionRow.mime_type, size_bytes: total, checksum_sha256: sessionRow.checksum_sha256,
+        visibility: sessionRow.visibility, upload_status: "complete",
+      }).select("id").single();
+      if (storeError) {
+        await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id), { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } });
+        throw storeError;
+      }
+      const aboutResponse = await fetch("https://www.googleapis.com/drive/v3/about?fields=storageQuota", { headers: { Authorization: "Bearer " + accessToken } });
+      const about = aboutResponse.ok ? await aboutResponse.json() : {};
+      await admin.from("storage_drive_accounts").update({
+        storage_limit_bytes: about.storageQuota?.limit ? Number(about.storageQuota.limit) : account.storage_limit_bytes,
+        storage_usage_bytes: about.storageQuota?.usage ? Number(about.storageQuota.usage) : Number(account.storage_usage_bytes || 0) + total,
+        last_checked_at: new Date().toISOString(), last_error: null,
+      }).eq("id", account.id);
+      await admin.from("storage_drive_upload_sessions").delete().eq("id", uploadId).eq("owner_user_id", authData.user.id);
+      return json({ success: true, complete: true, fileObjectId: stored.id, fileId: driveFile.id, provider: "google_drive" });
+    } catch (error) {
+      return json({ success: false, error: error instanceof Error ? error.message : "Upload chunk failed." }, 503);
+    }
+  }
   // Authenticated public-post media upload. Private files and Reels remain in their existing private Supabase buckets.
   if (req.method === "POST" && url.searchParams.get("action") === "upload") {
     try {
