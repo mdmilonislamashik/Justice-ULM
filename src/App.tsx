@@ -1377,6 +1377,7 @@ export default function App() {
     setBusy(false)
     if (error || !data) { setNotice(error?.message || 'পোস্ট আপডেট করা যায়নি।'); return }
     setNotice(success)
+    setViewedProfilePosts(current => current.map(item => item.id === post.id ? ({ ...item, ...patch } as Post) : item))
     await loadPosts()
   }
 
