@@ -382,6 +382,8 @@ export default function App() {
   const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null; profile_locked?: boolean }) | null>(null)
   const [activeProfileTab, setActiveProfileTab] = useState<'Posts'|'About'|'Photos'|'Videos'|'Friends'|'Documents'>('Posts')
   const [profilePostSearch, setProfilePostSearch] = useState('')
+  const [profileFollowerCount, setProfileFollowerCount] = useState(0)
+  const [profileFollowingCount, setProfileFollowingCount] = useState(0)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
   const [viewedProfileCanSeeContent, setViewedProfileCanSeeContent] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
@@ -506,6 +508,8 @@ export default function App() {
     setViewedProfileCanSeeContent(true)
     setProfileDocuments([])
     setViewedProfileFriends([])
+    setProfileFollowerCount(0)
+    setProfileFollowingCount(0)
     try {
       const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,username,avatar_url,bio,profile_locked,is_active,admin_deleted_at,admin_banned_until,country,division,district,upazila,union_name,village,birthday_date,birthday_visibility,created_at').eq('id', userId).maybeSingle()
       if (profileError) throw profileError
@@ -517,6 +521,19 @@ export default function App() {
         return
       }
       setViewedProfile(profile as Profile & { bio?: string | null; profile_locked?: boolean })
+      const [{ count: followerCount, error: followerCountError }, { count: followingCount, error: followingCountError }, { data: myFollowRow, error: myFollowError }] = await Promise.all([
+        supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
+        supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId),
+        session?.user?.id && userId !== session.user.id
+          ? supabase.from('follows').select('following_id').eq('follower_id', session.user.id).eq('following_id', userId).maybeSingle()
+          : Promise.resolve({ data: null, error: null })
+      ])
+      if (followerCountError) throw followerCountError
+      if (followingCountError) throw followingCountError
+      if (myFollowError) throw myFollowError
+      setProfileFollowerCount(followerCount || 0)
+      setProfileFollowingCount(followingCount || 0)
+      setFollowedUserIds(current => userId === session?.user?.id ? current : (myFollowRow ? [...new Set([...current, userId])] : current.filter(id => id !== userId)))
       const isOwner = userId === session?.user?.id
       let isAcceptedFriend = false
       if (!isOwner) {
@@ -1749,14 +1766,17 @@ export default function App() {
             <div className="profile-page-quick-info">{[viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(' · ') && <span><MapPin size={14}/>{[viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(' · ')}</span>}{viewedProfile.profile_locked && <span><Lock size={14}/> Private profile</span>}</div>
           </div>
           <div className="profile-page-primary-actions">
-            {viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <button type="button" className="profile-edit-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>}
+            {viewedProfile.id === session?.user?.id ? <button type="button" className="profile-edit-button" onClick={() => { setViewedProfile(null); setActiveProfileSettingsTab('Profile'); setShowSettings(false); setShowProfileSettings(true); }}><Pencil size={16}/> Edit profile</button> : <>
+              <button type="button" className="profile-edit-button" onClick={()=>void toggleFollowUser(viewedProfile.id)} disabled={followBusyIds.includes(viewedProfile.id)}>{followBusyIds.includes(viewedProfile.id)?'Please wait…':followedUserIds.includes(viewedProfile.id)?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button>
+              <button type="button" className="profile-utility-button" onClick={toggleViewedProfileSaved}>{viewedProfileSaved ? <><BookmarkCheck size={16}/> Saved</> : <><Bookmark size={16}/> Save profile</>}</button>
+            </>}
             <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
             <button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy</button>
             <button type="button" className="profile-utility-button" onClick={()=>void openUserProfile(viewedProfile.id)} disabled={profileLoading}><RotateCcw size={15}/> Refresh</button>
           </div>
         </section>
         {viewedProfileCanSeeContent && <>
-          <div className="profile-page-stats"><div><b>{viewedProfilePosts.length}</b><span>Posts</span></div><div><b>{viewedProfileFriends.length}</b><span>Friends</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='image').length}</b><span>Photos</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='video').length}</b><span>Videos</span></div></div>
+          <div className="profile-page-stats"><div><b>{viewedProfilePosts.length}</b><span>Posts</span></div><div><b>{viewedProfileFriends.length}</b><span>Friends</span></div><div><b>{profileFollowerCount}</b><span>Followers</span></div><div><b>{profileFollowingCount}</b><span>Following</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='image').length}</b><span>Photos</span></div><div><b>{viewedProfilePosts.filter(p=>p.media_type==='video').length}</b><span>Videos</span></div></div>
           <nav className="profile-page-tabs" aria-label="Profile sections">{(['Posts','About','Photos','Videos','Friends','Documents'] as const).map(tab=><button type="button" key={tab} className={activeProfileTab===tab?'active':''} onClick={()=>setActiveProfileTab(tab)}>{tab==='Posts'?'Posts':tab==='About'?'About':tab==='Photos'?'Photos':tab==='Videos'?'Videos':tab==='Friends'?'Friends':'Documents'}</button>)}</nav>
           {activeProfileTab==='About' && <section className="profile-tab-panel profile-about-panel"><h2>About</h2><div className="profile-about-grid">
             <div><span>Bio</span><b>{viewedProfile.bio || 'No bio added yet.'}</b></div>
