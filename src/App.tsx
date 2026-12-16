@@ -1203,6 +1203,7 @@ export default function App() {
     setFollowBusyIds(current => current.filter(id => id !== userId))
     if (result.error) { setNotice('ফলো আপডেট করা যায়নি: ' + result.error.message); return }
     setFollowedUserIds(current => isFollowing ? current.filter(id => id !== userId) : [...current, userId])
+    if (viewedProfile?.id === userId) setProfileFollowerCount(current => Math.max(0, current + (isFollowing ? -1 : 1)))
     setNotice(isFollowing ? 'আপনি এই ব্যবহারকারীকে আনফলো করেছেন।' : 'ব্যবহারকারীকে ফলো করা হয়েছে।')
   }
 
