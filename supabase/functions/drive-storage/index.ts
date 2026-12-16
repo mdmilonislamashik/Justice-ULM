@@ -268,6 +268,18 @@ Deno.serve(async (req: Request) => {
   if (req.method === "POST") {
     let mediaBody: Record<string, unknown> = {};
     try { mediaBody = await req.clone().json(); } catch {}
+    if (mediaBody.action === "link_media") {
+      const fileObjectId = String(mediaBody.file_object_id || "");
+      const postId = String(mediaBody.post_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(fileObjectId) || !/^[0-9a-f-]{36}$/i.test(postId)) return json({ success: false, error: "Media or post reference is invalid." }, 400);
+      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,upload_status").eq("id", fileObjectId).maybeSingle();
+      if (fileError || !fileObject || fileObject.owner_user_id !== authData.user.id || fileObject.provider !== "google_drive" || fileObject.upload_status !== "complete") return json({ success: false, error: "Uploaded media ownership could not be verified." }, 403);
+      const { data: post, error: postError } = await admin.from("posts").select("id,user_id,is_reel").eq("id", postId).maybeSingle();
+      if (postError || !post || post.user_id !== authData.user.id || post.is_reel) return json({ success: false, error: "Post ownership could not be verified." }, 403);
+      const { error: linkError } = await admin.from("storage_file_objects").update({ related_entity_type: "post", related_entity_id: postId, content_kind: "media" }).eq("id", fileObjectId);
+      if (linkError) throw linkError;
+      return json({ success: true });
+    }
     if (mediaBody.action === "media_ticket") {
       const fileObjectId = String(mediaBody.file_object_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(fileObjectId)) return json({ success: false, error: "Media reference is invalid." }, 400);
