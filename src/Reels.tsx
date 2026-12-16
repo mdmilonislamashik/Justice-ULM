@@ -91,7 +91,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   async function chooseVideo(file?: File) {
     if (!file) return
     if (!['video/mp4','video/webm'].includes(file.type)) { onNotice('শুধু MP4 অথবা WebM ভিডিও আপলোড করা যাবে।'); return }
-    if (file.size > 25 * 1024 * 1024) { onNotice('ভিডিও সর্বোচ্চ ২৫ MB হতে পারবে।'); return }
+    if (file.size > 1024 * 1024 * 1024) { onNotice('Reels ভিডিও সর্বোচ্চ ১ GB হতে পারবে।'); return }
     const url = URL.createObjectURL(file)
     const seconds = await new Promise<number>((resolve, reject) => {
       const el = document.createElement('video'); el.preload = 'metadata'
@@ -103,34 +103,46 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     setVideo(file); setPendingUploadPath(null); setDuration(Math.ceil(seconds))
   }
 
-  function uploadWithProgress(file: File) {
-    return new Promise<{ fileObjectId: string }>(async (resolve, reject) => {
-      if (!supabase || !supabaseUrl) { reject(new Error('সার্ভার সংযোগ পাওয়া যায়নি।')); return }
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-      const token = sessionData.session?.access_token
-      if (sessionError || !token) { reject(new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')); return }
-      const endpoint = supabaseUrl + '/functions/v1/drive-storage?action=upload'
-      const xhr = new XMLHttpRequest()
-      xhr.open('POST', endpoint)
-      xhr.setRequestHeader('apikey', (supabaseAnonKey ?? ''))
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token)
-      xhr.setRequestHeader('Content-Type', file.type)
-      xhr.setRequestHeader('x-file-name', file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120))
-      xhr.setRequestHeader('x-file-size', String(file.size))
-      xhr.setRequestHeader('x-visibility', visibility)
-      xhr.upload.onprogress = event => { if (event.lengthComputable) setUploadProgress({ loaded: event.loaded, total: event.total }) }
-      xhr.onload = () => {
-        let parsed: any = {}
-        try { parsed = JSON.parse(xhr.responseText) } catch {}
-        if (xhr.status >= 200 && xhr.status < 300 && parsed.success && parsed.fileObjectId) {
-          setUploadProgress({ loaded: file.size, total: file.size })
-          resolve({ fileObjectId: parsed.fileObjectId })
-        } else reject(new Error(parsed.error || 'Google Drive upload ব্যর্থ হয়েছে। HTTP ' + xhr.status))
-      }
-      xhr.onerror = () => reject(new Error('নেটওয়ার্ক সমস্যার কারণে আপলোড বন্ধ হয়েছে।'))
-      xhr.onabort = () => reject(new Error('আপলোড বাতিল হয়েছে।'))
-      xhr.send(file)
-    })
+  async function uploadWithProgress(file: File): Promise<{ fileObjectId: string }> {
+    if (!supabase || !supabaseUrl) throw new Error('সার্ভার সংযোগ পাওয়া যায়নি।')
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+    const token = sessionData.session?.access_token
+    if (sessionError || !token) throw new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')
+    const headers = {
+      apikey: supabaseAnonKey ?? '',
+      Authorization: 'Bearer ' + token,
+      'Content-Type': file.type,
+      'x-file-name': file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120),
+      'x-file-size': String(file.size),
+      'x-visibility': visibility,
+    }
+    const initResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_init', { method: 'POST', headers })
+    const init = await initResponse.json()
+    if (!initResponse.ok || !init?.success || !init.uploadId) throw new Error(init?.error || 'Google Drive upload session তৈরি করা যায়নি।')
+    const chunkSize = Number(init.chunkSize) || (4 * 1024 * 1024)
+    setUploadProgress({ loaded: 0, total: file.size })
+    let fileObjectId = ''
+    for (let offset = 0; offset < file.size; offset += chunkSize) {
+      const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size))
+      const end = offset + chunk.size - 1
+      const response = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_chunk', {
+        method: 'POST',
+        headers: {
+          apikey: supabaseAnonKey ?? '',
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/octet-stream',
+          'x-upload-id': String(init.uploadId),
+          'Content-Range': 'bytes ' + offset + '-' + end + '/' + file.size,
+        },
+        body: chunk,
+      })
+      const result = await response.json()
+      if (!response.ok || !result?.success) throw new Error(result?.error || 'Google Drive upload chunk ব্যর্থ হয়েছে।')
+      setUploadProgress({ loaded: end + 1, total: file.size })
+      if (result.complete) fileObjectId = String(result.fileObjectId || '')
+    }
+    if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ভিডিও সংরক্ষণ নিশ্চিত করেনি।')
+    return { fileObjectId }
   }
 
   const formatMB = (bytes: number) => (bytes / (1024 * 1024)).toFixed(2)
