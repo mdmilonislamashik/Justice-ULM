@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
         .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       const reels = await Promise.all((data || []).map(async (reel: Record<string, any>) => {
-        if (!reel.reel_media_path) return reel; // Older public Reels remain playable.
+        if (!reel.reel_media_path || String(reel.reel_media_path).includes("/drive/")) return reel; // Drive media URLs are resolved with viewer-bound tickets in the client.
         const { data: signed, error: signError } = await admin.storage.from("reels-private")
           .createSignedUrl(String(reel.reel_media_path), 60 * 60);
         if (signError || !signed?.signedUrl) {
@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       }
       const mediaUrl = visibility === "public" ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(String(driveObject.external_file_id)) : "drive-file:" + driveFileObjectId;
       const { data: post, error } = await caller.from("posts").insert({
-        user_id: actorId, content: caption, media_url: mediaUrl, reel_media_path: null, media_type: "video",
+        user_id: actorId, content: caption, media_url: mediaUrl, reel_media_path: actorId + "/drive/" + driveFileObjectId, media_type: "video",
         visibility, is_reel: true, reel_duration_seconds: duration, reel_audio_title: audioTitle,
       }).select("id,user_id,content,media_url,reel_media_path,media_type,visibility,created_at,reel_duration_seconds,reel_audio_title").single();
       if (error) throw error;
