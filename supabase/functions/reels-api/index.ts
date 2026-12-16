@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
           !String(driveObject.mime_type || "").startsWith("video/") || Number(driveObject.size_bytes || 0) > 25 * 1024 * 1024) {
         return reply({ success: false, error: "আপনার Google Drive ভিডিও যাচাই করা যায়নি।" }, 400);
       }
-      const mediaUrl = visibility === "public" ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(String(driveObject.external_file_id)) : "drive-file:" + driveFileObjectId;
+      const mediaUrl = "drive-file:" + driveFileObjectId;
       const { data: post, error } = await caller.from("posts").insert({
         user_id: actorId, content: caption, media_url: mediaUrl, reel_media_path: actorId + "/drive/" + driveFileObjectId, media_type: "video",
         visibility, is_reel: true, reel_duration_seconds: duration, reel_audio_title: audioTitle,
