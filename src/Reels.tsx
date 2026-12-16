@@ -40,8 +40,9 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
 
   const load = useCallback(async () => {
     if (!supabase) { setError('সার্ভার সংযোগ পাওয়া যায়নি।'); setLoading(false); return }
+    const client = supabase
     setLoading(true); setError('')
-    const { data, error: invokeError } = await supabase.functions.invoke('reels-api', { body: { action: 'list' } })
+    const { data, error: invokeError } = await client.functions.invoke('reels-api', { body: { action: 'list' } })
     if (invokeError || !data?.success) {
       setError(data?.error || invokeError?.message || 'Reels লোড করা যায়নি।')
       setReels([])
@@ -49,7 +50,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       const resolvedReels = await Promise.all(((data.reels || []) as Reel[]).map(async reel => {
         if (!reel.media_url?.startsWith('drive-file:')) return reel
         const fileObjectId = reel.media_url.slice('drive-file:'.length)
-        const { data: ticket, error: ticketError } = await supabase.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
+        const { data: ticket, error: ticketError } = await client.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
         return { ...reel, media_url: !ticketError && ticket?.success ? ticket.mediaUrl : '' }
       }))
       setReels(resolvedReels)
@@ -154,7 +155,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
-      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setPendingDriveMediaUrl(null); setDuration(0)
+      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setDuration(0)
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
     } catch (err: any) {
