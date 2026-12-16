@@ -103,8 +103,8 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     </div>
     <div style={{ ...panel, borderColor: "#86b7fe" }}>
       <b>Automatic Upload Routing</b>
-      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.65 }}>Public পোস্টের মিডিয়া সক্রিয় Drive pool-এ পাঠানো হবে। Drive না থাকলে বা জায়গা না থাকলে স্বয়ংক্রিয়ভাবে Supabase Storage fallback হবে। Private পোস্ট, Reels, Profile photo এবং KYC/ডকুমেন্ট আগের নিরাপদ Supabase Storage-এই থাকবে।</p>
-      <div style={{ fontSize: 12, fontWeight: 800, color: accounts.some(a=>a.enabled&&a.status==="connected") ? "#15803d" : "#b45309" }}>{accounts.some(a=>a.enabled&&a.status==="connected") ? "Drive routing ready (OAuth credentials required for upload test)" : "Supabase fallback active · Drive connection pending"}</div>
+      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.65 }}>সাধারণ পোস্টের সব Visibility (Public, Followers, Private) এবং Reels ভিডিও সক্রিয় Google Drive pool-এ সংরক্ষণ করা হবে। Drive সংযোগ, অনুমতি বা জায়গার সমস্যা হলে আপলোড ব্যর্থ হবে, Supabase Storage-এ স্বয়ংক্রিয় fallback হবে না। Profile photo, KYC, chat attachment ও অন্যান্য নির্দিষ্ট নথি তাদের আলাদা নিরাপদ Storage-এ থাকবে।</p>
+      <div style={{ fontSize: 12, fontWeight: 800, color: accounts.some(a=>a.enabled&&a.status==="connected") ? "#15803d" : "#b45309" }}>{accounts.some(a=>a.enabled&&a.status==="connected") ? "Google Drive routing enabled · Posts + Reels · No Supabase fallback" : "Google Drive connection pending · Uploads are blocked until Drive is available"}</div>
     </div>
 
     {error && <div role="alert" style={{ ...panel, color: "#b42318", borderColor: "#f2b8b5" }}>{error}</div>}
