@@ -9,6 +9,9 @@ function storageLocation(post:Record<string,unknown>,base:string){
  const media=String(post.media_url||"");if(!media)return null;
  try{const u=new URL(media);if(u.host!==new URL(base).host)return null;const marker="/storage/v1/object/";const i=u.pathname.indexOf(marker);if(i<0)return null;const rest=u.pathname.slice(i+marker.length).replace(/^(public|sign|authenticated)\//,"");const j=rest.indexOf("/");if(j<1)return null;const bucket=rest.slice(0,j),path=decodeURIComponent(rest.slice(j+1));if(!["post-media","reels-private"].includes(bucket)||!path||path.includes(".."))return null;return{bucket,path};}catch{return null;}
 }
+async function failScan(admin:any,rowId:string,code:string,message:string){
+ await admin.from("copyright_audio_scans").update({status:"failed",result_type:"error",error_code:code,error_message:message.slice(0,500),completed_at:new Date().toISOString()}).eq("id",rowId);
+}
 function unb64(value:string){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
 async function decryptDriveToken(value:string){
  const raw=Deno.env.get("STORAGE_TOKEN_ENCRYPTION_KEY")||"";
@@ -69,6 +72,23 @@ Deno.serve(async(req:Request)=>{
   if(!post.media_url&&!post.reel_media_path)return reply({success:false,error:"This post has no stored media file"},400);
   const key=Deno.env.get("ACRCLOUD_ACCESS_KEY"),secret=Deno.env.get("ACRCLOUD_ACCESS_SECRET"),host=(Deno.env.get("ACRCLOUD_HOST")||"identify-ap-southeast-1.acrcloud.com").replace(/^https?:\/\//,"").replace(/\/$/,"");
   if(!key||!secret)return reply({success:false,code:"ACRCLOUD_NOT_CONFIGURED",error:"ACRCloud credentials are not configured in Supabase Edge Function Secrets.",required_secrets:["ACRCLOUD_ACCESS_KEY","ACRCLOUD_ACCESS_SECRET","ACRCLOUD_HOST"]},503);
+  const {data:activeScan,error:activeScanError}=await admin.from("copyright_audio_scans").select("id,status,created_at")
+   .eq("post_id",postId).in("status",["queued","scanning"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(activeScanError)throw activeScanError;
+  if(activeScan?.status==="scanning"&&Date.now()-new Date(activeScan.created_at).getTime()<5*60*1000)
+   return reply({success:true,status:"scanning",scan_id:activeScan.id,notice:"Copyright scan is already running."},202);
+  let row:any;
+  if(activeScan){
+   const {data:updatedScan,error:updateScanError}=await admin.from("copyright_audio_scans").update({
+    status:"scanning",result_type:"pending",requested_by:actor,error_code:null,error_message:null,completed_at:null
+   }).eq("id",activeScan.id).select("*").single();
+   if(updateScanError)throw updateScanError;row=updatedScan;
+  }else{
+   const {data:newScan,error:insertScanError}=await admin.from("copyright_audio_scans").insert({
+    post_id:postId,user_id:post.user_id,requested_by:actor,status:"scanning",result_type:"pending"
+   }).select("*").single();
+   if(insertScanError)throw insertScanError;row=newScan;
+  }
   let file:Blob|null=null,filename="justice-ulm-media.bin",mediaMime="application/octet-stream";
   const mediaUrl=String(post.media_url||""),reelPath=String(post.reel_media_path||"");
   let driveFileId=(mediaUrl.match(/^drive-file:([0-9a-f-]{36})$/i)?.[1]||reelPath.match(/\/drive\/([0-9a-f-]{36})$/i)?.[1]||"");
@@ -79,18 +99,17 @@ Deno.serve(async(req:Request)=>{
   }
   if(driveFileId){
    try{const driveMedia=await downloadDriveMedia(admin,driveFileId,post as Record<string,any>);file=driveMedia.file;filename=driveMedia.filename;mediaMime=driveMedia.mimeType;}
-   catch(error){const message=error instanceof Error?error.message:"Drive media could not be read.";const sizeMatch=message.match(/^ACRCLOUD_SAMPLE_TOO_LARGE:(\\d+)$/);if(sizeMatch)return reply({success:false,code:"ACRCLOUD_SAMPLE_TOO_LARGE",error:"ACRCloud Identify API accepts samples below 5 MB. Large video requires an audio-extraction/short-clip stage.",file_size_bytes:Number(sizeMatch[1])},413);return reply({success:false,error:message},422);}
+   catch(error){const message=error instanceof Error?error.message:"Drive media could not be read.";const sizeMatch=message.match(/^ACRCLOUD_SAMPLE_TOO_LARGE:(\\d+)$/);await failScan(admin,row.id,sizeMatch?"ACRCLOUD_SAMPLE_TOO_LARGE":"DRIVE_MEDIA_READ_FAILED",message);if(sizeMatch)return reply({success:false,code:"ACRCLOUD_SAMPLE_TOO_LARGE",error:"ACRCloud Identify API accepts samples below 5 MB. Large video requires an audio-extraction/short-clip stage.",file_size_bytes:Number(sizeMatch[1])},413);return reply({success:false,error:message},422);}
   }else{
    const loc=storageLocation(post as Record<string,unknown>,url);if(!loc)return reply({success:false,error:"Media must be stored in Justice ULM post-media, reels-private, or a linked Google Drive object"},422);
-   const {data:storedFile,error:downloadError}=await admin.storage.from(loc.bucket).download(loc.path);if(downloadError||!storedFile)return reply({success:false,error:"Stored media could not be downloaded for scanning"},422);
+   const {data:storedFile,error:downloadError}=await admin.storage.from(loc.bucket).download(loc.path);if(downloadError||!storedFile){await failScan(admin,row.id,"STORAGE_MEDIA_READ_FAILED","Stored media could not be downloaded for scanning");return reply({success:false,error:"Stored media could not be downloaded for scanning"},422);}
    file=storedFile;filename=loc.path.split("/").pop()||"justice-ulm-media.bin";mediaMime=storedFile.type||"application/octet-stream";
   }
-  if(!file||file.size<1)return reply({success:false,error:"Media file is empty"},422);
-  if(file.size>5*1024*1024)return reply({success:false,code:"ACRCLOUD_SAMPLE_TOO_LARGE",error:"ACRCloud Identify API accepts samples below 5 MB. Large video requires an audio-extraction/short-clip stage.",file_size_bytes:file.size},413);
+  if(!file||file.size<1){await failScan(admin,row.id,"EMPTY_MEDIA","Media file is empty");return reply({success:false,error:"Media file is empty"},422);}
+  if(file.size>5*1024*1024){await failScan(admin,row.id,"ACRCLOUD_SAMPLE_TOO_LARGE","Media sample exceeds ACRCloud's 5 MB Identify API limit.");return reply({success:false,code:"ACRCLOUD_SAMPLE_TOO_LARGE",error:"ACRCloud Identify API accepts samples below 5 MB. Large video requires an audio-extraction/short-clip stage.",file_size_bytes:file.size},413);}
   const timestamp=String(Math.floor(Date.now()/1000)),dataType="audio",version="1";
   const signature=await sign(secret,["POST","/v1/identify",key,dataType,version,timestamp].join("\n"));
   const form=new FormData();form.set("sample",new File([file],filename,{type:mediaMime||file.type||"application/octet-stream"}));form.set("sample_bytes",String(file.size));form.set("access_key",key);form.set("data_type",dataType);form.set("signature_version",version);form.set("timestamp",timestamp);form.set("signature",signature);
-  const {data:row,error:insertError}=await admin.from("copyright_audio_scans").insert({post_id:postId,user_id:post.user_id,requested_by:actor,status:"scanning",result_type:"pending"}).select("*").single();if(insertError)throw insertError;
   let provider:Record<string,any>;
   try{const res=await fetch("https://"+host+"/v1/identify",{method:"POST",body:form,signal:AbortSignal.timeout(25000)});const raw=await res.text();try{provider=JSON.parse(raw);}catch{provider={raw_text:raw.slice(0,2000)};}if(!res.ok)throw new Error("ACRCloud HTTP "+res.status);}
   catch(e){const msg=e instanceof Error?e.message:"ACRCloud request failed";await admin.from("copyright_audio_scans").update({status:"failed",result_type:"error",error_code:"PROVIDER_REQUEST_FAILED",error_message:msg.slice(0,500),completed_at:new Date().toISOString()}).eq("id",row.id);return reply({success:false,scan_id:row.id,error:"ACRCloud request failed",detail:msg},502);}
