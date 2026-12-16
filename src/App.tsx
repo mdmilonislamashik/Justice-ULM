@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
+import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
 const SocialHub = lazy(() => import('./SocialHub'))
 const Reels = lazy(() => import('./Reels'))
@@ -394,6 +394,9 @@ export default function App() {
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
   const [activePrimaryNav, setActivePrimaryNav] = useState(() => getRouteSection() || ('News Feed'))
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
+  const [socialNotifications, setSocialNotifications] = useState<any[]>([])
+  const [unreadSocialNotificationCount, setUnreadSocialNotificationCount] = useState(0)
+  const [showSocialNotifications, setShowSocialNotifications] = useState(false)
   const [showHelpSupport, setShowHelpSupport] = useState(false)
   const [showAddAccount, setShowAddAccount] = useState(false)
   const [showKycPanel, setShowKycPanel] = useState(false)
@@ -977,6 +980,29 @@ export default function App() {
       .subscribe()
     return () => { active = false; void supabase?.removeChannel(channel) }
   }, [session?.user?.id])
+
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId || !supabase) { setSocialNotifications([]); setUnreadSocialNotificationCount(0); return }
+    let active = true
+    const refreshSocialNotifications = async () => {
+      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(30)
+      if (error || !active) return
+      setSocialNotifications(data || [])
+      setUnreadSocialNotificationCount((data || []).filter((item:any)=>!item.is_read).length)
+    }
+    void refreshSocialNotifications()
+    const channel = supabase.channel('justice-social-notifications-'+userId).on('postgres_changes',{event:'INSERT',schema:'public',table:'social_notifications',filter:'user_id=eq.'+userId},()=>{void refreshSocialNotifications()}).subscribe()
+    return ()=>{active=false;void supabase?.removeChannel(channel)}
+  },[session?.user?.id])
+
+  async function markSocialNotificationRead(id:string) {
+    if (!supabase || !session?.user?.id) return
+    const {error}=await supabase.from('social_notifications').update({is_read:true}).eq('id',id).eq('user_id',session.user.id)
+    if(error){setNotice(error.message);return}
+    setSocialNotifications(current=>current.map(item=>item.id===id?{...item,is_read:true}:item))
+    setUnreadSocialNotificationCount(current=>Math.max(0,current-1))
+  }
 
   async function ensureActiveAccountForPosting(): Promise<boolean> {
     if (!supabase || !session) return false
@@ -1778,10 +1804,12 @@ export default function App() {
         <nav className="primary-navigation" aria-label="Primary navigation">
           <a aria-label="News Feed" title="News Feed" className={activePrimaryNav === 'News Feed' ? 'active' : ''} href="#feed" onClick={e => { e.preventDefault(); clearActiveRoute(); setActivePrimaryNav('News Feed'); setPostCollection('feed'); window.setTimeout(() => document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }}><span className="nav-icon"><Newspaper strokeWidth={2.2}/></span><span>News Feed</span></a>
           <a className={activePrimaryNav === 'Messages' ? 'active' : ''} aria-label={unreadMessageCount ? `Messages, ${unreadMessageCount} unread` : 'Messages'} title={unreadMessageCount ? `${unreadMessageCount} unread messages` : 'Messages'} href="#messages" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Messages') }}><span className="nav-icon message-nav-icon"><MessageSquare strokeWidth={2.2}/>{unreadMessageCount > 0 && <span className="message-unread-badge" aria-live="polite">{unreadMessageCount > 99 ? '99+' : unreadMessageCount}</span>}</span><span>Messages</span></a>
+          <a className={showSocialNotifications ? 'active' : ''} aria-label={unreadSocialNotificationCount ? 'Notifications, '+unreadSocialNotificationCount+' unread' : 'Notifications'} title="Notifications" href="#notifications" onClick={e=>{e.preventDefault();setShowSocialNotifications(value=>!value)}}><span className="nav-icon message-nav-icon"><Bell strokeWidth={2.2}/>{unreadSocialNotificationCount>0&&<span className="message-unread-badge">{unreadSocialNotificationCount>99?'99+':unreadSocialNotificationCount}</span>}</span><span>Notifications</span></a>
           <a className={activePrimaryNav === 'Creator Dashboard' ? 'active' : ''} aria-label="Dashboard" title="Dashboard" href="#creator-dashboard" onClick={e => { e.preventDefault(); handleSettingsMenuItem('Creator Dashboard') }}><span className="nav-icon"><LayoutDashboard strokeWidth={2.2}/></span><span>Dashboard</span></a>
           <a className={`profile-navigation-link ${activePrimaryNav === 'Profile' ? 'active' : ''}`} aria-label="Profile" title="Profile" href="#profile" onClick={e => { e.preventDefault(); setActivePrimaryNav('Profile'); setShowSettings(false); setShowProfileSettings(false); if (session?.user?.id) void openUserProfile(session.user.id); else setNotice('Please log in to view your profile.'); }}><span className="nav-icon"><UserRound strokeWidth={2.2}/></span><span>Profile</span></a>
           <a className={activePrimaryNav === 'Menu' ? 'active' : ''} aria-label="Menu" title="Menu" href="#menu" onClick={e => { e.preventDefault(); setActivePrimaryNav('Menu'); setShowMainMenu(true); }}><span className="nav-icon"><Menu strokeWidth={2.5}/></span><span>Menu</span></a>
         </nav>
+        {showSocialNotifications && <section className="social-notification-panel" aria-label="Notifications"><header><strong>Notifications</strong><button type="button" onClick={()=>setShowSocialNotifications(false)} aria-label="Close notifications"><X size={16}/></button></header>{socialNotifications.length ? socialNotifications.map((item:any)=><button type="button" key={item.id} className={'social-notification-item '+(!item.is_read?'unread':'')} onClick={()=>{void markSocialNotificationRead(item.id);setShowSocialNotifications(false);if(item.actor_id)void openUserProfile(item.actor_id)}}><span className="social-notification-dot"/><span><b>{item.message}</b><small>{new Date(item.created_at).toLocaleString()}</small></span></button>) : <p className="social-notification-empty">এখনো কোনো নতুন নোটিফিকেশন নেই।</p>}</section>}
         <div className="safety"><ShieldCheck size={18}/><div><b>নিরাপদ প্ল্যাটফর্ম</b><p>অভিযোগ মানেই প্রমাণিত অপরাধ নয়। ব্যক্তিগত তথ্য প্রকাশ করবেন না।</p></div></div>
       </aside>
       <section className="feed" id="feed">
