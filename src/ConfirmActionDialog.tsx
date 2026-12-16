@@ -19,11 +19,20 @@ export default function ConfirmActionDialog({
   const [typed, setTyped] = useState("");
   const confirmRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) { setTyped(""); return; }
     const timer = window.setTimeout(() => (requireText ? inputRef.current : confirmRef.current)?.focus(), 30);
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onCancel();
+      if (event.key === "Escape" && !busy) { onCancel(); return; }
+      if (event.key === "Tab") {
+        const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])') || []);
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => { window.clearTimeout(timer); window.removeEventListener("keydown", handleKey); };
@@ -31,7 +40,7 @@ export default function ConfirmActionDialog({
   if (!open) return null;
   const allowed = !requireText || typed.trim() === requireText;
   return <div className="julm-confirm-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
-    <section className="julm-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="julm-confirm-title" aria-describedby="julm-confirm-description">
+    <section ref={dialogRef} className="julm-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="julm-confirm-title" aria-describedby="julm-confirm-description">
       <div className="julm-confirm-icon" aria-hidden="true">!</div>
       <div className="julm-confirm-kicker">JUSTICE ULM · SECURITY CHECK</div>
       <h2 id="julm-confirm-title">{title}</h2>
