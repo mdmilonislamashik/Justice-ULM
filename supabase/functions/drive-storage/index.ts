@@ -34,6 +34,38 @@ async function decrypt(value: string) {
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12));
   return new TextDecoder().decode(plain);
 }
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+const unb64url = (value: string) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4)), x => x.charCodeAt(0));
+async function ticketKey() {
+  const bytes = unb64(Deno.env.get("STORAGE_TOKEN_ENCRYPTION_KEY") || "");
+  if (bytes.length !== 32) throw new Error("Storage signing key is unavailable.");
+  return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function makeTicket(fileObjectId: string, viewerId: string) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + 90_000 })));
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await ticketKey(), new TextEncoder().encode(payload)));
+  return payload + "." + b64url(signature);
+}
+async function readTicket(token: string) {
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature || token.split(".").length !== 2) throw new Error("Media link is invalid.");
+  if (!await crypto.subtle.verify("HMAC", await ticketKey(), unb64url(signature), new TextEncoder().encode(payload))) throw new Error("Media link signature is invalid.");
+  const data = JSON.parse(new TextDecoder().decode(unb64url(payload)));
+  if (!data.f || !data.v || !Number.isFinite(data.e) || data.e < Date.now()) throw new Error("Media link expired.");
+  return data as { f: string; v: string; e: number };
+}
+async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
+  if (!fileObject || fileObject.provider !== "google_drive" || fileObject.upload_status !== "complete") return false;
+  if (fileObject.owner_user_id === viewerId) return true;
+  if (fileObject.related_entity_type !== "post" && fileObject.related_entity_type !== "reel") return false;
+  const { data: post, error } = await admin.from("posts").select("id,user_id,visibility,moderation_hold,archived_at,trashed_at").eq("id", fileObject.related_entity_id).maybeSingle();
+  if (error || !post || post.user_id !== fileObject.owner_user_id || post.moderation_hold || post.archived_at || post.trashed_at) return false;
+  if (post.visibility === "public") return true;
+  if (post.visibility === "private") return false;
+  if (post.visibility !== "followers") return false;
+  const { data: follow, error: followError } = await admin.from("follows").select("follower_id").eq("follower_id", viewerId).eq("following_id", post.user_id).maybeSingle();
+  return !followError && !!follow;
+}
 const appUrl = () => (Deno.env.get("APP_BASE_URL") || "https://justice-ulm.vercel.app").replace(/\/$/, "");
 const redirectUri = () => Deno.env.get("GOOGLE_DRIVE_REDIRECT_URI") ||
   Deno.env.get("SUPABASE_URL") + "/functions/v1/drive-storage";
@@ -93,6 +125,31 @@ Deno.serve(async (req: Request) => {
       return Response.redirect(appUrl() + "/?storage_error=" + encodeURIComponent(message), 302);
     }
   }
+  if (req.method === "GET" && url.searchParams.get("action") === "media") {
+    try {
+      const ticket = await readTicket(url.searchParams.get("ticket") || "");
+      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,drive_account_id,provider,external_file_id,mime_type,visibility,upload_status,related_entity_type,related_entity_id").eq("id", ticket.f).maybeSingle();
+      if (fileError || !fileObject || !(await canViewMedia(admin, fileObject, ticket.v))) return new Response("Media access denied.", { status: 403, headers: { "Cache-Control": "no-store" } });
+      const { data: account, error: accountError } = await admin.from("storage_drive_accounts").select("id,encrypted_access_token,encrypted_refresh_token,token_expires_at").eq("id", fileObject.drive_account_id).eq("enabled", true).eq("status", "connected").maybeSingle();
+      if (accountError || !account) return new Response("Drive account unavailable.", { status: 503 });
+      let accessToken = account.encrypted_access_token ? await decrypt(account.encrypted_access_token) : "";
+      if (!account.token_expires_at || new Date(account.token_expires_at).getTime() < Date.now() + 60_000) {
+        const refreshToken = await decrypt(account.encrypted_refresh_token);
+        const refreshedResponse = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: Deno.env.get("GOOGLE_CLIENT_ID") || "", client_secret: Deno.env.get("GOOGLE_CLIENT_SECRET") || "", refresh_token: refreshToken, grant_type: "refresh_token" }) });
+        const refreshed = await refreshedResponse.json();
+        if (!refreshedResponse.ok || !refreshed.access_token) throw new Error("Google Drive access token refresh failed.");
+        accessToken = refreshed.access_token;
+        await admin.from("storage_drive_accounts").update({ encrypted_access_token: await encrypt(accessToken), token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString() }).eq("id", account.id);
+      }
+      const headers: Record<string, string> = { Authorization: "Bearer " + accessToken };
+      const range = req.headers.get("Range"); if (range) headers.Range = range;
+      const upstream = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileObject.external_file_id) + "?alt=media", { headers });
+      if (!upstream.ok && upstream.status !== 206) return new Response("Google Drive media fetch failed.", { status: upstream.status });
+      const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" });
+      for (const key of ["Content-Length", "Content-Range"]) { const value = upstream.headers.get(key); if (value) responseHeaders.set(key, value); }
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+    } catch (error) { return new Response(error instanceof Error ? error.message : "Media unavailable.", { status: 401, headers: { "Cache-Control": "no-store" } }); }
+  }
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return json({ success: false, error: "Login session required." }, 401);
@@ -106,7 +163,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "POST" && url.searchParams.get("action") === "upload") {
     try {
       const visibility = req.headers.get("x-visibility") || "public";
-      if (visibility !== "public") return json({ success: false, fallback: true, error: "Private uploads stay in Supabase Storage." }, 409);
+      if (!["public", "followers", "private"].includes(visibility)) return json({ success: false, error: "Visibility value is invalid." }, 400);
       const fileName = (req.headers.get("x-file-name") || "upload.bin").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
       const mimeType = req.headers.get("Content-Type") || "application/octet-stream";
       const expectedSize = Number(req.headers.get("x-file-size") || "0");
@@ -166,19 +223,21 @@ Deno.serve(async (req: Request) => {
           });
           const driveFile = await driveResponse.json();
           if (!driveResponse.ok || !driveFile.id) { const detail = String(driveFile?.error?.message || driveFile?.error?.errors?.[0]?.message || JSON.stringify(driveFile) || "Google Drive API rejected the upload."); throw new Error("Google Drive upload failed (" + driveResponse.status + "): " + detail.slice(0, 240)); }
-          const permissionResponse = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id) + "/permissions", {
-            method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "anyone", role: "reader" }),
-          });
-          if (!permissionResponse.ok) {
-            await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id), { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } });
-            throw new Error("Could not apply public media permission to the uploaded file.");
+          if (visibility === "public") {
+            const permissionResponse = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id) + "/permissions", {
+              method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+              body: JSON.stringify({ type: "anyone", role: "reader" }),
+            });
+            if (!permissionResponse.ok) {
+              await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id), { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } });
+              throw new Error("Could not apply public media permission to the uploaded file.");
+            }
           }
           const { data: stored, error: storeError } = await admin.from("storage_file_objects").insert({
             owner_user_id: authData.user.id, drive_account_id: account.id, provider: "google_drive",
-            bucket: "google_drive_public_media", object_path: fileName, external_file_id: driveFile.id,
+            bucket: visibility === "public" ? "google_drive_public_media" : "google_drive_private_media", object_path: fileName, external_file_id: driveFile.id,
             mime_type: mimeType, size_bytes: bytes.length, checksum_sha256: checksum,
-            visibility: "public", upload_status: "complete",
+            visibility, upload_status: "complete",
           }).select("id").single();
           if (storeError) {
             await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id), { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } });
@@ -193,8 +252,8 @@ Deno.serve(async (req: Request) => {
           }).eq("id", account.id);
           return json({
             success: true, provider: "google_drive", accountId: account.id, fileObjectId: stored.id,
-            fileId: driveFile.id, mediaUrl: "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(driveFile.id),
-            message: "Public media stored in " + account.drive_email,
+            fileId: driveFile.id, mediaUrl: visibility === "public" ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(driveFile.id) : null,
+            message: visibility + " media stored in " + account.drive_email,
           });
         } catch (uploadError) {
           lastFailure = uploadError instanceof Error ? uploadError.message : "Drive upload failed.";
@@ -204,6 +263,19 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, fallback: false, error: lastFailure }, 503);
     } catch (uploadError) {
       return json({ success: false, fallback: false, error: uploadError instanceof Error ? uploadError.message : "Drive upload failed." }, 503);
+    }
+  }
+  if (req.method === "POST") {
+    let mediaBody: Record<string, unknown> = {};
+    try { mediaBody = await req.clone().json(); } catch {}
+    if (mediaBody.action === "media_ticket") {
+      const fileObjectId = String(mediaBody.file_object_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(fileObjectId)) return json({ success: false, error: "Media reference is invalid." }, 400);
+      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id").eq("id", fileObjectId).maybeSingle();
+      if (fileError) return json({ success: false, error: "Media record could not be checked." }, 500);
+      if (!fileObject || !(await canViewMedia(admin, fileObject, authData.user.id))) return json({ success: false, error: "এই মিডিয়া দেখার অনুমতি নেই।" }, 403);
+      const ticket = await makeTicket(fileObjectId, authData.user.id);
+      return json({ success: true, mediaUrl: supabaseUrl + "/functions/v1/drive-storage?action=media&ticket=" + encodeURIComponent(ticket) });
     }
   }
   const { data: allowed, error: roleError } = await caller.rpc("is_ad_center_admin");
