@@ -3407,3 +3407,44 @@ html[data-theme="dark"] .profile-post-owner-tools{border-color:#34485f;color:#a9
   .app-shell button:not(:disabled),.app-shell :is(input,textarea,select),.julm-confirm-dialog{transition:none!important;animation:none!important}
   .app-shell button:not(:disabled):hover,.app-shell button:not(:disabled):active{transform:none}
 }
+
+
+/* Shared component finishing for admin, storage and media tools */
+.julm-storage-panel{perspective:1100px}
+.julm-storage-panel>header{
+  border-radius:22px!important;
+  box-shadow:0 6px 0 rgba(15,23,42,.2),0 18px 32px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.25)!important;
+}
+.julm-storage-panel>div,.julm-storage-panel>article{
+  border-radius:17px;
+  box-shadow:var(--julm-elevation-1);
+}
+.julm-storage-panel button,.julm-admin-ops button{
+  border-radius:12px;
+  box-shadow:0 3px 0 rgba(32,52,82,.13),0 7px 14px rgba(15,23,42,.09),inset 0 1px 0 rgba(255,255,255,.78);
+}
+.julm-storage-panel button:not(:disabled):hover,.julm-admin-ops button:not(:disabled):hover{
+  transform:translateY(-2px);
+  box-shadow:0 5px 0 rgba(32,52,82,.12),0 12px 20px rgba(15,23,42,.13),inset 0 1px 0 rgba(255,255,255,.9);
+}
+.julm-storage-panel button:focus-visible,.julm-admin-ops button:focus-visible{
+  outline:none;box-shadow:var(--julm-focus);
+}
+.app-shell .reels-modal{
+  border:1px solid rgba(255,255,255,.7);
+  border-radius:22px;
+  background:linear-gradient(145deg,#fff,#edf3fb 70%,#dce7f5);
+  box-shadow:0 7px 0 rgba(71,85,105,.24),0 24px 54px rgba(2,8,23,.3),inset 0 1px 0 #fff;
+}
+.app-shell .reels-action{
+  border-radius:12px;
+  box-shadow:0 3px 0 rgba(30,41,59,.16),0 7px 14px rgba(2,8,23,.13),inset 0 1px 0 rgba(255,255,255,.24);
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.app-shell .reels-action:not(:disabled):hover{transform:translateY(-2px)}
+.app-shell .reels-action:not(:disabled):active{transform:translateY(1px)}
+.app-shell .reels-field :is(input,textarea,select){border-radius:12px}
+@media(prefers-reduced-motion:reduce){
+  .julm-storage-panel button,.julm-admin-ops button,.app-shell .reels-action{transition:none!important}
+  .julm-storage-panel button:hover,.julm-admin-ops button:hover,.app-shell .reels-action:hover{transform:none}
+}
