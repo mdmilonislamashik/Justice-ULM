@@ -594,10 +594,14 @@ export default function App() {
     try {
       const { data: existing, error: lookupError } = await supabase.from('friend_requests').select('id,status,sender_id,recipient_id')
         .or('and(sender_id.eq.' + session.user.id + ',recipient_id.eq.' + viewedProfile.id + '),and(sender_id.eq.' + viewedProfile.id + ',recipient_id.eq.' + session.user.id + ')')
-        .in('status', ['pending','accepted']).limit(1).maybeSingle()
+        .order('created_at', {ascending:false}).limit(1).maybeSingle()
       if (lookupError) throw lookupError
       if (existing?.status === 'accepted') { setProfileFriendRequest({id:existing.id,status:'accepted',direction:'accepted'}); return }
       if (existing?.status === 'pending') { setProfileFriendRequest({id:existing.id,status:'pending',direction:existing.sender_id===session.user.id?'outgoing':'incoming'}); return }
+      if (existing?.status === 'declined') {
+        const { error: removeDeclinedError } = await supabase.from('friend_requests').delete().eq('id',existing.id)
+        if (removeDeclinedError) throw removeDeclinedError
+      }
       const { data, error } = await supabase.from('friend_requests').insert({sender_id:session.user.id,recipient_id:viewedProfile.id,status:'pending'}).select('id').single()
       if (error) throw error
       setProfileFriendRequest({id:data.id,status:'pending',direction:'outgoing'})
