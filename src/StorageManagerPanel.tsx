@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
 type DriveAccount = {
@@ -9,7 +10,7 @@ type DriveAccount = {
 };
 type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[] };
 
-const panel: React.CSSProperties = { border: "1px solid var(--border,#e5e7eb)", borderRadius: 16, padding: 15, background: "var(--surface,#fff)", boxShadow: "0 8px 22px rgba(15,23,42,.06)" };
+const panel: CSSProperties = { border: "1px solid var(--border,#e5e7eb)", borderRadius: 16, padding: 15, background: "var(--surface,#fff)", boxShadow: "0 8px 22px rgba(15,23,42,.06)" };
 const button: React.CSSProperties = { border: "1px solid var(--border,#d0d5dd)", borderRadius: 10, padding: "9px 12px", background: "var(--surface,#fff)", color: "inherit", cursor: "pointer", fontWeight: 700 };
 const formatBytes = (value: number | null) => value === null ? "তথ্য পাওয়া যায়নি" : value >= 1024 ** 3 ? (value / 1024 ** 3).toFixed(2) + " GB" : (value / 1024 ** 2).toFixed(1) + " MB";
 
