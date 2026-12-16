@@ -1458,6 +1458,7 @@ export default function App() {
       }
       if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ফাইল সংরক্ষণ নিশ্চিত করেনি।')
       localStorage.removeItem(resumeKey)
+      driveFileObjectId = fileObjectId
       mediaUrl = 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: uploadVisibility }).select('id').single()
