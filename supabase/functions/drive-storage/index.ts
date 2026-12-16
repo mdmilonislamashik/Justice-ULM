@@ -180,6 +180,7 @@ Deno.serve(async (req: Request) => {
   // Resumable uploads keep each request below the Edge Function body limit.
   if (req.method === "POST" && url.searchParams.get("action") === "upload_init") {
     try {
+      await admin.from("storage_drive_upload_sessions").delete().lt("expires_at", new Date().toISOString());
       const visibility = req.headers.get("x-visibility") || "public";
       const fileName = (req.headers.get("x-file-name") || "upload.bin").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
       const mimeType = req.headers.get("Content-Type") || "application/octet-stream";
@@ -228,6 +229,29 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, error: error instanceof Error ? error.message : "Could not start resumable upload." }, 503);
     }
   }
+  if (req.method === "POST" && url.searchParams.get("action") === "upload_status") {
+    try {
+      const statusBody = await req.json();
+      const uploadId = String(statusBody.upload_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(uploadId)) return json({ success: false, error: "Upload session ID is invalid." }, 400);
+      const { data: sessionRow, error: statusError } = await admin.from("storage_drive_upload_sessions")
+        .select("id,owner_user_id,size_bytes,next_offset,expires_at,completed_file_object_id")
+        .eq("id", uploadId).maybeSingle();
+      if (statusError) throw statusError;
+      if (!sessionRow || sessionRow.owner_user_id !== authData.user.id) return json({ success: false, error: "Upload session not found." }, 404);
+      if (sessionRow.completed_file_object_id) return json({ success: true, complete: true, fileObjectId: sessionRow.completed_file_object_id, nextOffset: Number(sessionRow.size_bytes) });
+      if (new Date(sessionRow.expires_at).getTime() < Date.now()) return json({ success: false, error: "Upload session expired." }, 410);
+      return json({
+        success: true,
+        complete: !!sessionRow.completed_file_object_id,
+        fileObjectId: sessionRow.completed_file_object_id || null,
+        nextOffset: Number(sessionRow.next_offset || 0),
+        sizeBytes: Number(sessionRow.size_bytes),
+      });
+    } catch (error) {
+      return json({ success: false, error: error instanceof Error ? error.message : "Could not read upload status." }, 400);
+    }
+  }
   if (req.method === "POST" && url.searchParams.get("action") === "upload_chunk") {
     try {
       const uploadId = req.headers.get("x-upload-id") || "";
@@ -238,7 +262,7 @@ Deno.serve(async (req: Request) => {
       const bytes = new Uint8Array(await req.arrayBuffer());
       if (!bytes.length || bytes.length > 4 * 1024 * 1024 || end < start || end - start + 1 !== bytes.length || end >= total) return json({ success: false, error: "Upload chunk size or byte range is invalid." }, 400);
       const { data: sessionRow, error: sessionError } = await admin.from("storage_drive_upload_sessions")
-        .select("id,owner_user_id,drive_account_id,encrypted_session_url,file_name,mime_type,size_bytes,checksum_sha256,visibility,next_offset,expires_at")
+        .select("id,owner_user_id,drive_account_id,encrypted_session_url,file_name,mime_type,size_bytes,checksum_sha256,visibility,next_offset,expires_at,completed_file_object_id")
         .eq("id", uploadId).maybeSingle();
       if (sessionError) throw sessionError;
       if (!sessionRow || sessionRow.owner_user_id !== authData.user.id) return json({ success: false, error: "Upload session not found." }, 404);
@@ -285,8 +309,11 @@ Deno.serve(async (req: Request) => {
         storage_usage_bytes: about.storageQuota?.usage ? Number(about.storageQuota.usage) : Number(account.storage_usage_bytes || 0) + total,
         last_checked_at: new Date().toISOString(), last_error: null,
       }).eq("id", account.id);
-      await admin.from("storage_drive_upload_sessions").delete().eq("id", uploadId).eq("owner_user_id", authData.user.id);
-      return json({ success: true, complete: true, fileObjectId: stored.id, fileId: driveFile.id, provider: "google_drive" });
+      const { error: completionError } = await admin.from("storage_drive_upload_sessions")
+        .update({ completed_file_object_id: stored.id, next_offset: total })
+        .eq("id", uploadId).eq("owner_user_id", authData.user.id);
+      if (completionError) throw completionError;
+      return json({ success: true, complete: true, fileObjectId: stored.id, fileId: driveFile.id, provider: "google_drive", nextOffset: total });
     } catch (error) {
       return json({ success: false, error: error instanceof Error ? error.message : "Upload chunk failed." }, 503);
     }
