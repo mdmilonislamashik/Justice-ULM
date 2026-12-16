@@ -500,6 +500,7 @@ export default function App() {
     if (!supabase || !userId) return
     setProfileLoading(true)
     setActiveProfileTab('Posts')
+    setProfilePostSearch('')
     setViewedProfile(null)
     setViewedProfilePosts([])
     setViewedProfileCanSeeContent(true)
