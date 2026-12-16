@@ -1387,7 +1387,7 @@ export default function App() {
       const routeResult = await routeResponse.json()
       if (!routeResponse.ok || !routeResult?.success || !routeResult.fileObjectId) throw new Error(routeResult?.error || 'Google Drive-এ ফাইল সংরক্ষণ করা যায়নি।')
       driveFileObjectId = String(routeResult.fileObjectId)
-      mediaUrl = routeResult.mediaUrl || 'drive-file:' + driveFileObjectId
+      mediaUrl = 'drive-file:' + driveFileObjectId
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility }).select('id').single()
       if (error) throw error
