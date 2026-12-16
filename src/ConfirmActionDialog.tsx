@@ -18,15 +18,16 @@ export default function ConfirmActionDialog({
 }: Props) {
   const [typed, setTyped] = useState("");
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) { setTyped(""); return; }
-    const timer = window.setTimeout(() => confirmRef.current?.focus(), 30);
+    const timer = window.setTimeout(() => (requireText ? inputRef.current : confirmRef.current)?.focus(), 30);
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) onCancel();
     };
     window.addEventListener("keydown", handleKey);
     return () => { window.clearTimeout(timer); window.removeEventListener("keydown", handleKey); };
-  }, [open, busy, onCancel]);
+  }, [open, busy, onCancel, requireText]);
   if (!open) return null;
   const allowed = !requireText || typed.trim() === requireText;
   return <div className="julm-confirm-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
@@ -37,7 +38,7 @@ export default function ConfirmActionDialog({
       <p id="julm-confirm-description">{description}</p>
       {requireText && <label className="julm-confirm-phrase">
         <span>নিশ্চিত করতে <b>{requireText}</b> লিখুন</span>
-        <input autoComplete="off" value={typed} onChange={event => setTyped(event.target.value)} disabled={busy} />
+        <input ref={inputRef} autoComplete="off" aria-label={"নিশ্চিতকরণ শব্দ " + requireText} value={typed} onChange={event => setTyped(event.target.value)} disabled={busy} />
       </label>}
       <div className="julm-confirm-actions">
         <button type="button" className="julm-confirm-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
