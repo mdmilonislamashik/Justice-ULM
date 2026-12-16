@@ -1465,6 +1465,10 @@ export default function App() {
       if (error) throw error
       const { data: linkResult, error: linkError } = await supabase.functions.invoke('drive-storage', { body: { action: 'link_media', file_object_id: driveFileObjectId, post_id: insertedPost.id } })
       if (linkError || !linkResult?.success) throw new Error(linkResult?.error || linkError?.message || 'মিডিয়া পোস্টের সঙ্গে সংযুক্ত করা যায়নি।')
+      if (mediaType === 'video' || mediaType === 'audio') {
+        void supabase.functions.invoke('acrcloud-scan', { body: { action: 'scan_post', post_id: insertedPost.id } })
+          .then(({ error: scanError }) => { if (scanError) console.warn('Copyright scan remains queued:', scanError.message) })
+      }
       uploadedPath = null
       setContent(''); setSelectedAttachment(null); setNotice('ফাইলসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts()
     } catch (error) { if (uploadedPath) await supabase.storage.from('post-media').remove([uploadedPath]); const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
