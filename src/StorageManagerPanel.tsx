@@ -95,8 +95,16 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
 
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 9 }}>
       <div style={panel}><small style={{ color: "var(--muted,#667085)" }}>সংযুক্ত Drive</small><div style={{ fontSize: 25, fontWeight: 850 }}>{accounts.length}</div></div>
+      <div style={panel}><small style={{ color: "var(--muted,#667085)" }}>মোট Storage</small><div style={{ fontSize: 20, fontWeight: 850 }}>{formatBytes(accounts.reduce((n,a)=>n+(a.storage_limit_bytes||0),0))}</div></div>
+      <div style={panel}><small style={{ color: "var(--muted,#667085)" }}>ব্যবহৃত Storage</small><div style={{ fontSize: 20, fontWeight: 850 }}>{formatBytes(accounts.reduce((n,a)=>n+(a.storage_usage_bytes||0),0))}</div></div>
+      <div style={panel}><small style={{ color: "var(--muted,#667085)" }}>Free Space</small><div style={{ fontSize: 20, fontWeight: 850 }}>{formatBytes(accounts.reduce((n,a)=>n+Math.max(0,(a.storage_limit_bytes||0)-(a.storage_usage_bytes||0)),0))}</div></div>
       <div style={panel}><small style={{ color: "var(--muted,#667085)" }}>সক্রিয় Drive</small><div style={{ fontSize: 25, fontWeight: 850 }}>{accounts.filter(a => a.enabled && a.status === "connected").length}</div></div>
       <div style={panel}><small style={{ color: "var(--muted,#667085)" }}>পুনরায় অনুমতি প্রয়োজন</small><div style={{ fontSize: 25, fontWeight: 850 }}>{accounts.filter(a => a.status === "needs_reauth" || a.status === "error").length}</div></div>
+    </div>
+    <div style={{ ...panel, borderColor: "#86b7fe" }}>
+      <b>Automatic Upload Routing</b>
+      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.65 }}>Public পোস্টের মিডিয়া সক্রিয় Drive pool-এ পাঠানো হবে। Drive না থাকলে বা জায়গা না থাকলে স্বয়ংক্রিয়ভাবে Supabase Storage fallback হবে। Private পোস্ট, Reels, Profile photo এবং KYC/ডকুমেন্ট আগের নিরাপদ Supabase Storage-এই থাকবে।</p>
+      <div style={{ fontSize: 12, fontWeight: 800, color: accounts.some(a=>a.enabled&&a.status==="connected") ? "#15803d" : "#b45309" }}>{accounts.some(a=>a.enabled&&a.status==="connected") ? "Drive routing ready (OAuth credentials required for upload test)" : "Supabase fallback active · Drive connection pending"}</div>
     </div>
 
     {error && <div role="alert" style={{ ...panel, color: "#b42318", borderColor: "#f2b8b5" }}>{error}</div>}
@@ -111,7 +119,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
           <div><b>{account.display_name || account.drive_email}</b><div style={{ fontSize: 13, color: "var(--muted,#667085)", overflowWrap: "anywhere" }}>{account.drive_email}</div></div>
           <span style={{ fontSize: 11, fontWeight: 800, padding: "5px 9px", borderRadius: 99, background: account.status === "connected" && account.enabled ? "#dcfce7" : "#fff1d6", color: account.status === "connected" && account.enabled ? "#166534" : "#92400e" }}>{account.status === "connected" ? (account.enabled ? "সক্রিয়" : "বন্ধ") : account.status === "needs_reauth" ? "আবার অনুমতি প্রয়োজন" : account.status}</span>
         </div>
-        <div style={{ fontSize: 12, color: "var(--muted,#667085)" }}>ব্যবহৃত: {formatBytes(account.storage_usage_bytes)} · মোট: {formatBytes(account.storage_limit_bytes)}</div>
+        <div style={{ fontSize: 12, color: "var(--muted,#667085)" }}>ব্যবহৃত: {formatBytes(account.storage_usage_bytes)} · মোট: {formatBytes(account.storage_limit_bytes)} · ফাঁকা: {formatBytes(account.storage_limit_bytes === null || account.storage_usage_bytes === null ? null : Math.max(0, account.storage_limit_bytes-account.storage_usage_bytes))}</div>
         <div style={{ height: 8, background: "var(--border,#e5e7eb)", borderRadius: 99, overflow: "hidden" }}><div style={{ height: "100%", width: percent + "%", background: percent > 90 ? "#dc6b36" : "#2563eb", borderRadius: 99 }} /></div>
         {account.last_error && <small style={{ color: "#b42318" }}>{account.last_error}</small>}
         <small style={{ color: "var(--muted,#667085)" }}>সর্বশেষ যাচাই: {account.last_checked_at ? new Date(account.last_checked_at).toLocaleString() : "এখনো হয়নি"}</small>
@@ -125,7 +133,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
 
     <div style={{ ...panel, fontSize: 12, lineHeight: 1.7, color: "var(--muted,#667085)" }}>
       <b style={{ color: "var(--text,#172033)" }}>গুরুত্বপূর্ণ অবস্থা</b>
-      <p style={{ margin: "6px 0" }}>এই অংশে Drive account সংযোগ, OAuth token সুরক্ষা, quota monitor এবং account control তৈরি করা হয়েছে। বিদ্যমান পোস্ট/Reels upload-কে Drive pool-এ স্বয়ংক্রিয়ভাবে রুট করার কাজ এখনো আলাদা ধাপ। সেটি শেষ না হওয়া পর্যন্ত বর্তমান Supabase Storage upload অপরিবর্তিত থাকবে, ফলে ব্যবহারকারীর আপলোড বন্ধ হবে না।</p>
+      <p style={{ margin: "6px 0" }}>Public পোস্টের মিডিয়ার জন্য Drive pool upload routing যুক্ত হয়েছে। কোনো Drive সংযুক্ত না থাকলে বা পর্যাপ্ত জায়গা না থাকলে Supabase Storage-এ fallback হবে। Reels ও private media এখনো Supabase Storage ব্যবহার করে।</p>
       <p style={{ margin: 0 }}>Drive account বিচ্ছিন্ন করলেও সেখানে থাকা ফাইল মুছে ফেলা হয় না। ব্যবহারকারীর ব্যক্তিগত ও KYC নথি আলাদা access policy ছাড়া consumer Drive-এ সরানো হবে না।</p>
     </div>
   </section>;
