@@ -77,7 +77,7 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
   if (friendBError) return false;
   const acceptedFriend = !!friendA || !!friendB;
 
-  if (post.visibility === "public") return !profile.profile_locked || acceptedFriend;
+  if (post.visibility === "public") return true;
   if (post.visibility === "private") return false;
   if (post.visibility !== "followers") return false;
   if (acceptedFriend) return true;
