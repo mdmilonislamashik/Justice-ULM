@@ -24,7 +24,6 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [video, setVideo] = useState<File | null>(null)
   const [pendingUploadPath, setPendingUploadPath] = useState<string | null>(null)
-  const [pendingDriveMediaUrl, setPendingDriveMediaUrl] = useState<string | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
   const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0 })
@@ -94,11 +93,11 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       el.src = url
     }).catch(() => 0)
     if (!seconds || seconds < 1 || seconds > 180) { onNotice('Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।'); return }
-    setVideo(file); setPendingUploadPath(null); setPendingDriveMediaUrl(null); setDuration(Math.ceil(seconds))
+    setVideo(file); setPendingUploadPath(null); setDuration(Math.ceil(seconds))
   }
 
   function uploadWithProgress(file: File) {
-    return new Promise<{ fileObjectId: string; mediaUrl: string }>(async (resolve, reject) => {
+    return new Promise<{ fileObjectId: string }>(async (resolve, reject) => {
       if (!supabase || !supabaseUrl) { reject(new Error('সার্ভার সংযোগ পাওয়া যায়নি।')); return }
       if (visibility !== 'public') { reject(new Error('Followers ও Private Reels-এর নিরাপদ Google Drive playback এখনো চালু হয়নি। শুধু Public Reel আপাতত প্রকাশ করা যাবে।')); return }
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
@@ -117,9 +116,9 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       xhr.onload = () => {
         let parsed: any = {}
         try { parsed = JSON.parse(xhr.responseText) } catch {}
-        if (xhr.status >= 200 && xhr.status < 300 && parsed.success && parsed.fileObjectId && parsed.mediaUrl) {
+        if (xhr.status >= 200 && xhr.status < 300 && parsed.success && parsed.fileObjectId) {
           setUploadProgress({ loaded: file.size, total: file.size })
-          resolve({ fileObjectId: parsed.fileObjectId, mediaUrl: parsed.mediaUrl })
+          resolve({ fileObjectId: parsed.fileObjectId })
         } else reject(new Error(parsed.error || 'Google Drive upload ব্যর্থ হয়েছে। HTTP ' + xhr.status))
       }
       xhr.onerror = () => reject(new Error('নেটওয়ার্ক সমস্যার কারণে আপলোড বন্ধ হয়েছে।'))
@@ -137,14 +136,15 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     setUploadProgress({ loaded: pendingUploadPath ? video.size : 0, total: video.size })
     setUploadStage(pendingUploadPath ? 'publishing' : 'uploading')
     try {
-      if (!pendingUploadPath) {
+      let driveFileObjectId = pendingUploadPath
+      if (!driveFileObjectId) {
         const uploaded = await uploadWithProgress(video)
-        setPendingUploadPath(uploaded.fileObjectId)
-        setPendingDriveMediaUrl(uploaded.mediaUrl)
+        driveFileObjectId = uploaded.fileObjectId
+        setPendingUploadPath(driveFileObjectId)
       }
       setUploadStage('publishing')
       const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
-        body: { action: 'publish', drive_file_object_id: pendingUploadPath, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
+        body: { action: 'publish', drive_file_object_id: driveFileObjectId, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
       })
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
