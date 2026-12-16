@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
       const checksum = req.headers.get("x-file-sha256") || null;
       const bytes = new Uint8Array(await req.arrayBuffer());
       if (!bytes.length || bytes.length > 25 * 1024 * 1024 || (expectedSize && expectedSize !== bytes.length)) {
-        return json({ success: false, fallback: true, error: "File size is invalid or exceeds 25 MB." }, 413);
+        return json({ success: false, fallback: false, error: "File size is invalid or exceeds 25 MB." }, 413);
       }
       const { data: pool, error: poolError } = await admin.from("storage_drive_accounts")
         .select("id,drive_email,encrypted_refresh_token,encrypted_access_token,token_expires_at,storage_limit_bytes,storage_usage_bytes,priority")
@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
         (Number(b.storage_limit_bytes) - Number(b.storage_usage_bytes)) -
         (Number(a.storage_limit_bytes) - Number(a.storage_usage_bytes))
       );
-      if (!candidates.length) return json({ success: false, fallback: true, error: "No connected Drive has enough available space. Using Supabase Storage fallback." }, 503);
+      if (!candidates.length) return json({ success: false, fallback: false, error: "No connected Drive has enough available space. No fallback storage was used." }, 503);
 
       let lastFailure = "No eligible Google Drive account.";
       for (const account of candidates as any[]) {
@@ -223,19 +223,10 @@ Deno.serve(async (req: Request) => {
           });
           const driveFile = await driveResponse.json();
           if (!driveResponse.ok || !driveFile.id) { const detail = String(driveFile?.error?.message || driveFile?.error?.errors?.[0]?.message || JSON.stringify(driveFile) || "Google Drive API rejected the upload."); throw new Error("Google Drive upload failed (" + driveResponse.status + "): " + detail.slice(0, 240)); }
-          if (visibility === "public") {
-            const permissionResponse = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id) + "/permissions", {
-              method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-              body: JSON.stringify({ type: "anyone", role: "reader" }),
-            });
-            if (!permissionResponse.ok) {
-              await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFile.id), { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } });
-              throw new Error("Could not apply public media permission to the uploaded file.");
-            }
-          }
+          // All Drive media stays private. Visibility is enforced by signed tickets and live access checks.
           const { data: stored, error: storeError } = await admin.from("storage_file_objects").insert({
             owner_user_id: authData.user.id, drive_account_id: account.id, provider: "google_drive",
-            bucket: visibility === "public" ? "google_drive_public_media" : "google_drive_private_media", object_path: fileName, external_file_id: driveFile.id,
+            bucket: "google_drive_private_media", object_path: fileName, external_file_id: driveFile.id,
             mime_type: mimeType, size_bytes: bytes.length, checksum_sha256: checksum,
             visibility, upload_status: "complete",
           }).select("id").single();
@@ -252,7 +243,7 @@ Deno.serve(async (req: Request) => {
           }).eq("id", account.id);
           return json({
             success: true, provider: "google_drive", accountId: account.id, fileObjectId: stored.id,
-            fileId: driveFile.id, mediaUrl: visibility === "public" ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(driveFile.id) : null,
+            fileId: driveFile.id, mediaUrl: null,
             message: visibility + " media stored in " + account.drive_email,
           });
         } catch (uploadError) {
