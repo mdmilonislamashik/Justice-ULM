@@ -9,7 +9,7 @@ type Scan = {
   created_at:string; completed_at?:string|null;
 };
 const panel:CSSProperties={border:"1px solid rgba(59,130,246,.25)",borderRadius:17,padding:15,background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 91%,#93c5fd 9%))",boxShadow:"0 9px 24px rgba(30,41,59,.08)",marginBottom:12};
-const button:React.CSSProperties={border:"1px solid rgba(59,130,246,.35)",borderRadius:10,padding:"10px 14px",fontWeight:750,cursor:"pointer",background:"linear-gradient(145deg,#eff6ff,#dbeafe)",color:"#1e40af"};
+const button:CSSProperties={border:"1px solid rgba(59,130,246,.35)",borderRadius:10,padding:"10px 14px",fontWeight:750,cursor:"pointer",background:"linear-gradient(145deg,#eff6ff,#dbeafe)",color:"#1e40af"};
 export default function CopyrightScannerPanel(){
  const [postId,setPostId]=useState("");
  const [scans,setScans]=useState<Scan[]>([]);
