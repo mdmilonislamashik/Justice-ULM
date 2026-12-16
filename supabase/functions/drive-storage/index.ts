@@ -432,11 +432,33 @@ Deno.serve(async (req: Request) => {
       return json({ success: true });
     }
     if (mediaBody.action === "media_ticket") {
-      const fileObjectId = String(mediaBody.file_object_id || "");
+      let fileObjectId = String(mediaBody.file_object_id || "");
+      const driveFileId = String(mediaBody.drive_file_id || "");
+      const postId = String(mediaBody.post_id || "");
+      if (driveFileId && !fileObjectId) {
+        if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) return json({ success: false, error: "Drive media reference is invalid." }, 400);
+        const { data: matched, error: matchError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id,external_file_id").eq("external_file_id", driveFileId).eq("provider", "google_drive").eq("upload_status", "complete").maybeSingle();
+        if (matchError) return json({ success: false, error: "Drive media record could not be checked." }, 500);
+        fileObjectId = matched?.id || "";
+      }
       if (!/^[0-9a-f-]{36}$/i.test(fileObjectId)) return json({ success: false, error: "Media reference is invalid." }, 400);
-      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id").eq("id", fileObjectId).maybeSingle();
+      const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id,external_file_id").eq("id", fileObjectId).maybeSingle();
       if (fileError) return json({ success: false, error: "Media record could not be checked." }, 500);
-      if (!fileObject || !(await canViewMedia(admin, fileObject, authData.user.id))) return json({ success: false, error: "এই মিডিয়া দেখার অনুমতি নেই।" }, 403);
+      if (!fileObject) return json({ success: false, error: "Media record was not found." }, 404);
+      // Backfill the post relationship for older Drive uploads, but only when the signed-in
+      // owner proves that the post itself references this exact Drive file.
+      if (postId && fileObject.owner_user_id === authData.user.id && !fileObject.related_entity_id) {
+        const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url,is_reel").eq("id", postId).maybeSingle();
+        const urlMatches = post?.media_url === "drive-file:" + fileObject.id ||
+          (!!fileObject.external_file_id && (() => { try { return new URL(post?.media_url || "").searchParams.get("id") === fileObject.external_file_id; } catch { return false; } })());
+        if (!postError && post && post.user_id === authData.user.id && !post.is_reel && urlMatches) {
+          const { error: linkError } = await admin.from("storage_file_objects").update({ related_entity_type: "post", related_entity_id: postId, content_kind: "media" }).eq("id", fileObject.id).is("related_entity_id", null);
+          if (linkError) return json({ success: false, error: "Post media could not be linked securely." }, 500);
+          fileObject.related_entity_type = "post";
+          fileObject.related_entity_id = postId;
+        }
+      }
+      if (!(await canViewMedia(admin, fileObject, authData.user.id))) return json({ success: false, error: "এই মিডিয়া দেখার অনুমতি নেই।" }, 403);
       const ticket = await makeTicket(fileObjectId, authData.user.id);
       return json({ success: true, mediaUrl: supabaseUrl + "/functions/v1/drive-storage?action=media&ticket=" + encodeURIComponent(ticket) });
     }
