@@ -3448,3 +3448,28 @@ html[data-theme="dark"] .profile-post-owner-tools{border-color:#34485f;color:#a9
   .julm-storage-panel button,.julm-admin-ops button,.app-shell .reels-action{transition:none!important}
   .julm-storage-panel button:hover,.julm-admin-ops button:hover,.app-shell .reels-action:hover{transform:none}
 }
+
+
+/* Home and navigation: subtle depth without heavy motion */
+.app-shell .hero{
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 5px 0 rgba(15,23,42,.2),0 17px 32px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.app-shell .brand-mark{
+  box-shadow:0 3px 0 rgba(120,78,19,.55),0 8px 15px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.45);
+}
+.app-shell nav a{
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.app-shell nav a:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(15,23,42,.08)}
+.app-shell nav a.active{box-shadow:0 3px 0 rgba(49,75,112,.14),0 7px 14px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.8)}
+.app-shell button:not(:disabled):not(.post-actions button):not(.reel-side-actions button):not(.icon-btn):not(.close-btn){
+  box-shadow:var(--julm-elevation-1);
+}
+.app-shell .post-collection-tabs button{
+  border-radius:12px;
+  box-shadow:0 2px 0 rgba(32,52,82,.12),0 5px 10px rgba(15,23,42,.08);
+}
+.app-shell .post-collection-tabs button.active{
+  box-shadow:0 3px 0 rgba(30,64,175,.24),0 8px 14px rgba(30,64,175,.16),inset 0 1px 0 rgba(255,255,255,.22);
+}
