@@ -534,7 +534,8 @@ export default function App() {
       let query = supabase.from('posts').select('id,user_id,content,media_url,media_type,visibility,created_at').eq('user_id', userId).is('archived_at', null).is('trashed_at', null).order('created_at', { ascending: false }).limit(1000)
       const { data: profilePosts, error: postsError } = await query
       if (postsError) throw postsError
-      setViewedProfilePosts((profilePosts || []) as Post[])
+      const resolvedProfilePosts = await resolveDrivePostMedia((profilePosts || []) as Post[])
+      setViewedProfilePosts(resolvedProfilePosts)
       const { data: docs, error: docsError } = await supabase.from('profile_documents').select('id,owner_id,file_name,storage_path,mime_type,size_bytes,audience,created_at').eq('owner_id', userId).order('created_at', { ascending: false })
       if (docsError) throw docsError
       const docsWithLinks = await Promise.all((docs || []).map(async (doc: any) => {
@@ -839,6 +840,29 @@ export default function App() {
     return false
   }
 
+  async function resolveDrivePostMedia<T extends { id: string; media_url?: string | null }>(items: T[]): Promise<T[]> {
+    if (!supabase || !items.length) return items;
+    const client = supabase;
+    return Promise.all(items.map(async item => {
+      const source = item.media_url || "";
+      if (!source) return item;
+      let fileObjectId = "";
+      let driveFileId = "";
+      if (source.startsWith("drive-file:")) fileObjectId = source.slice("drive-file:".length);
+      else if (/drive\\.google\\.com\\/(?:uc|file\\/d)/i.test(source)) {
+        try {
+          const parsed = new URL(source);
+          driveFileId = parsed.searchParams.get("id") || parsed.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1] || "";
+        } catch { /* Keep malformed URLs unresolved. */ }
+      } else return item;
+      const body: Record<string, string> = { action: "media_ticket", post_id: item.id };
+      if (fileObjectId) body.file_object_id = fileObjectId;
+      if (driveFileId) body.drive_file_id = driveFileId;
+      const { data, error } = await client.functions.invoke("drive-storage", { body });
+      return { ...item, media_url: !error && data?.success && data?.mediaUrl ? data.mediaUrl : null };
+    }));
+  }
+
   async function loadPosts() {
     if (!supabase) return
     const client = supabase
@@ -852,12 +876,7 @@ export default function App() {
     else {
       let rows = (data || []) as unknown as Post[]
       // Resolve short-lived, authorization-checked Google Drive URLs for restricted media.
-      rows = await Promise.all(rows.map(async post => {
-        if (!post.media_url?.startsWith('drive-file:')) return post
-        const fileObjectId = post.media_url.slice('drive-file:'.length)
-        const { data: ticket, error: ticketError } = await client.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
-        return { ...post, media_url: !ticketError && ticket?.success ? ticket.mediaUrl : null }
-      }))
+      rows = await resolveDrivePostMedia(rows)
       // Fetch shared originals separately to avoid PostgREST self-join schema-cache failures.
       const sharedOriginalIds = [...new Set(rows.map(post => post.shared_post_id).filter((id): id is string => !!id))]
       if (sharedOriginalIds.length) {
