@@ -82,18 +82,17 @@ Deno.serve(async (req: Request) => {
       const audioTitle = String(body.audio_title || "").trim().slice(0, 120) || null;
       if (!/^[0-9a-f-]{36}$/i.test(driveFileObjectId)) return reply({ success: false, error: "Google Drive media reference is invalid." }, 400);
       if (!Number.isInteger(duration) || duration < 1 || duration > 180) return reply({ success: false, error: "Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।" }, 400);
-      // Until private Drive streaming is deployed, publish only public Reels. Never expose restricted files.
-      if (visibility !== "public") return reply({ success: false, error: "Followers ও Private Reels-এর নিরাপদ Google Drive playback এখনো চালু হয়নি। এই Reel প্রকাশ করা হয়নি।" }, 409);
+      if (!["public", "followers", "private"].includes(visibility)) return reply({ success: false, error: "Reel visibility value is invalid." }, 400);
       const { data: driveObject, error: driveObjectError } = await admin.from("storage_file_objects")
         .select("id,owner_user_id,provider,external_file_id,mime_type,size_bytes,visibility,upload_status")
         .eq("id", driveFileObjectId).maybeSingle();
       if (driveObjectError) throw driveObjectError;
       if (!driveObject || driveObject.owner_user_id !== actorId || driveObject.provider !== "google_drive" ||
-          driveObject.visibility !== "public" || driveObject.upload_status !== "complete" ||
+          driveObject.visibility !== visibility || driveObject.upload_status !== "complete" ||
           !String(driveObject.mime_type || "").startsWith("video/") || Number(driveObject.size_bytes || 0) > 25 * 1024 * 1024) {
         return reply({ success: false, error: "আপনার Google Drive ভিডিও যাচাই করা যায়নি।" }, 400);
       }
-      const mediaUrl = "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(String(driveObject.external_file_id));
+      const mediaUrl = visibility === "public" ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(String(driveObject.external_file_id)) : "drive-file:" + driveFileObjectId;
       const { data: post, error } = await caller.from("posts").insert({
         user_id: actorId, content: caption, media_url: mediaUrl, reel_media_path: null, media_type: "video",
         visibility, is_reel: true, reel_duration_seconds: duration, reel_audio_title: audioTitle,
