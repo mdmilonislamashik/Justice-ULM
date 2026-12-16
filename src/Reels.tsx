@@ -105,7 +105,6 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   function uploadWithProgress(file: File) {
     return new Promise<{ fileObjectId: string }>(async (resolve, reject) => {
       if (!supabase || !supabaseUrl) { reject(new Error('সার্ভার সংযোগ পাওয়া যায়নি।')); return }
-      if (visibility !== 'public') { reject(new Error('Followers ও Private Reels-এর নিরাপদ Google Drive playback এখনো চালু হয়নি। শুধু Public Reel আপাতত প্রকাশ করা যাবে।')); return }
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (sessionError || !token) { reject(new Error('লগইন সেশন পাওয়া যায়নি। আবার লগইন করুন।')); return }
