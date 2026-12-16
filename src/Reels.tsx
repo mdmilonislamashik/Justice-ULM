@@ -24,6 +24,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [video, setVideo] = useState<File | null>(null)
   const [pendingUploadPath, setPendingUploadPath] = useState<string | null>(null)
+  const [pendingUploadVisibility, setPendingUploadVisibility] = useState<'public' | 'followers' | 'private' | null>(null)
   const [duration, setDuration] = useState(0)
   const [busy, setBusy] = useState(false)
   const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0 })
@@ -103,7 +104,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     setVideo(file); setPendingUploadPath(null); setDuration(Math.ceil(seconds))
   }
 
-  async function uploadWithProgress(file: File): Promise<{ fileObjectId: string }> {
+  async function uploadWithProgress(file: File): Promise<{ fileObjectId: string; visibility: 'public' | 'followers' | 'private' }> {
     if (!supabase || !supabaseUrl) throw new Error('সার্ভার সংযোগ পাওয়া যায়নি।')
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
     const token = sessionData.session?.access_token
@@ -120,6 +121,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     let uploadId = localStorage.getItem(resumeKey) || ''
     let offset = 0
     let fileObjectId = ''
+    let uploadVisibility: 'public' | 'followers' | 'private' = visibility
     if (uploadId) {
       const statusResponse = await fetch(supabaseUrl + '/functions/v1/drive-storage?action=upload_status', {
         method: 'POST', headers: { apikey: headers.apikey, Authorization: headers.Authorization, 'Content-Type': 'application/json' },
@@ -127,6 +129,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       })
       const status = await statusResponse.json()
       if (statusResponse.ok && status?.success) {
+        uploadVisibility = status.visibility || visibility
         if (status.complete && status.fileObjectId) fileObjectId = String(status.fileObjectId)
         else offset = Number(status.nextOffset) || 0
       } else { localStorage.removeItem(resumeKey); uploadId = '' }
@@ -182,7 +185,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     }
     if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ভিডিও সংরক্ষণ নিশ্চিত করেনি।')
     localStorage.removeItem(resumeKey)
-    return { fileObjectId }
+    return { fileObjectId, visibility: uploadVisibility }
   }
 
   const formatMB = (bytes: number) => (bytes / (1024 * 1024)).toFixed(2)
@@ -195,19 +198,22 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     setUploadStage(pendingUploadPath ? 'publishing' : 'uploading')
     try {
       let driveFileObjectId = pendingUploadPath
+      let uploadVisibility = pendingUploadPath ? (pendingUploadVisibility || visibility) : visibility
       if (!driveFileObjectId) {
         const uploaded = await uploadWithProgress(video)
         driveFileObjectId = uploaded.fileObjectId
+        uploadVisibility = uploaded.visibility
         setPendingUploadPath(driveFileObjectId)
+        setPendingUploadVisibility(uploadVisibility)
       }
       setUploadStage('publishing')
       const { data, error: publishError } = await supabase.functions.invoke('reels-api', {
-        body: { action: 'publish', drive_file_object_id: driveFileObjectId, caption, audio_title: audioTitle, duration_seconds: duration, visibility }
+        body: { action: 'publish', drive_file_object_id: driveFileObjectId, caption, audio_title: audioTitle, duration_seconds: duration, visibility: uploadVisibility }
       })
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
-      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setDuration(0)
+      setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(0)
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
     } catch (err: any) {
