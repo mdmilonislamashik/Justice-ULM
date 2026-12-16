@@ -101,7 +101,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       el.src = url
     }).catch(() => 0)
     if (!seconds || seconds < 1 || seconds > 180) { onNotice('Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।'); return }
-    setVideo(file); setPendingUploadPath(null); setDuration(Math.ceil(seconds))
+    setVideo(file); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(Math.ceil(seconds))
   }
 
   async function uploadWithProgress(file: File): Promise<{ fileObjectId: string; visibility: 'public' | 'followers' | 'private' }> {
