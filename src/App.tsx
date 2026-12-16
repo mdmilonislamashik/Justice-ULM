@@ -849,10 +849,12 @@ export default function App() {
       let fileObjectId = "";
       let driveFileId = "";
       if (source.startsWith("drive-file:")) fileObjectId = source.slice("drive-file:".length);
-      else if (/drive\.google\.com\/(?:uc|file\/d)/i.test(source)) {
+      else if (source.toLowerCase().includes("drive.google.com/")) {
         try {
           const parsed = new URL(source);
-          driveFileId = parsed.searchParams.get("id") || parsed.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || "";
+          const pathParts = parsed.pathname.split("/").filter(Boolean);
+          const fileIndex = pathParts.indexOf("d");
+          driveFileId = parsed.searchParams.get("id") || (fileIndex >= 0 ? pathParts[fileIndex + 1] || "" : "");
         } catch { /* Keep malformed URLs unresolved. */ }
       } else return item;
       const body: Record<string, string> = { action: "media_ticket", post_id: item.id };
