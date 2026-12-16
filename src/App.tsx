@@ -1391,8 +1391,8 @@ export default function App() {
       const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file'
       const { data: insertedPost, error } = await supabase.from('posts').insert({ user_id: session.user.id, content: content.trim() || file.name, media_url: mediaUrl, media_type: mediaType, content_hash: contentHash, file_scan: fileScan, declared_source: declaredSource, detection_status: 'technical_checked', visibility: defaultVisibility }).select('id').single()
       if (error) throw error
-      const { error: linkError } = await supabase.from('storage_file_objects').update({ related_entity_type: 'post', related_entity_id: insertedPost.id, content_kind: mediaType }).eq('id', driveFileObjectId)
-      if (linkError) throw linkError
+      const { data: linkResult, error: linkError } = await supabase.functions.invoke('drive-storage', { body: { action: 'link_media', file_object_id: driveFileObjectId, post_id: insertedPost.id } })
+      if (linkError || !linkResult?.success) throw new Error(linkResult?.error || linkError?.message || 'মিডিয়া পোস্টের সঙ্গে সংযুক্ত করা যায়নি।')
       uploadedPath = null
       setContent(''); setSelectedAttachment(null); setNotice('ফাইলসহ পোস্ট প্রকাশিত হয়েছে।'); loadPosts()
     } catch (error) { if (uploadedPath) await supabase.storage.from('post-media').remove([uploadedPath]); const failure = error as { code?: string; message?: string }; setNotice(failure?.code === '23505' ? 'এই একই ফাইল বা ভিডিও আগে প্রকাশিত হয়েছে।' : (failure?.message || 'ফাইল পরীক্ষা বা আপলোড করা যায়নি।')) }
