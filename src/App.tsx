@@ -1392,6 +1392,8 @@ export default function App() {
         } else {
           throw new Error('Google Drive আপলোডের জন্য লগইন সেশন পাওয়া যায়নি।')
         }
+      } else if (defaultVisibility !== 'public') {
+        throw new Error('Followers ও Private ফাইলের নিরাপদ Google Drive playback এখনো চালু হয়নি। আপনার ফাইল অন্য স্টোরেজে নীরবে পাঠানো হয়নি; এই পোস্ট আপাতত প্রকাশ করা যাচ্ছে না।')
       } else {
         throw new Error('Google Drive আপলোড কনফিগার করা নেই। নিরাপত্তার কারণে Supabase-এ নীরব fallback বন্ধ রাখা হয়েছে।')
       }
