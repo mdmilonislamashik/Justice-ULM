@@ -235,7 +235,7 @@ Deno.serve(async (req: Request) => {
       const uploadId = String(statusBody.upload_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(uploadId)) return json({ success: false, error: "Upload session ID is invalid." }, 400);
       const { data: sessionRow, error: statusError } = await admin.from("storage_drive_upload_sessions")
-        .select("id,owner_user_id,size_bytes,next_offset,expires_at,completed_file_object_id")
+        .select("id,owner_user_id,size_bytes,next_offset,expires_at,completed_file_object_id,visibility")
         .eq("id", uploadId).maybeSingle();
       if (statusError) throw statusError;
       if (!sessionRow || sessionRow.owner_user_id !== authData.user.id) return json({ success: false, error: "Upload session not found." }, 404);
@@ -247,6 +247,7 @@ Deno.serve(async (req: Request) => {
         fileObjectId: sessionRow.completed_file_object_id || null,
         nextOffset: Number(sessionRow.next_offset || 0),
         sizeBytes: Number(sessionRow.size_bytes),
+        visibility: sessionRow.visibility,
       });
     } catch (error) {
       return json({ success: false, error: error instanceof Error ? error.message : "Could not read upload status." }, 400);
