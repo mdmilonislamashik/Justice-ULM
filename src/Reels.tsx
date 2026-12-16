@@ -46,10 +46,16 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       setError(data?.error || invokeError?.message || 'Reels লোড করা যায়নি।')
       setReels([])
     } else {
-      setReels((data.reels || []) as Reel[])
-      setLiked(Object.fromEntries((data.reels || []).map((reel: Reel) => [reel.id, (reel.likes || []).some(item => item.user_id === userId)])))
+      const resolvedReels = await Promise.all(((data.reels || []) as Reel[]).map(async reel => {
+        if (!reel.media_url?.startsWith('drive-file:')) return reel
+        const fileObjectId = reel.media_url.slice('drive-file:'.length)
+        const { data: ticket, error: ticketError } = await supabase.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
+        return { ...reel, media_url: !ticketError && ticket?.success ? ticket.mediaUrl : '' }
+      }))
+      setReels(resolvedReels)
+      setLiked(Object.fromEntries(resolvedReels.map((reel: Reel) => [reel.id, (reel.likes || []).some(item => item.user_id === userId)])))
       const targetId = new URLSearchParams(window.location.hash.split('?')[1] || '').get('reel');
-      const targetIndex = targetId ? (data.reels || []).findIndex((item: Reel) => item.id === targetId) : -1;
+      const targetIndex = targetId ? resolvedReels.findIndex((item: Reel) => item.id === targetId) : -1;
       setActive(targetIndex >= 0 ? targetIndex : 0);
       if (targetIndex >= 0) requestAnimationFrame(() => document.getElementById('reel-' + targetId)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     }
@@ -111,7 +117,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       xhr.setRequestHeader('Content-Type', file.type)
       xhr.setRequestHeader('x-file-name', file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120))
       xhr.setRequestHeader('x-file-size', String(file.size))
-      xhr.setRequestHeader('x-visibility', 'public')
+      xhr.setRequestHeader('x-visibility', visibility)
       xhr.upload.onprogress = event => { if (event.lengthComputable) setUploadProgress({ loaded: event.loaded, total: event.total }) }
       xhr.onload = () => {
         let parsed: any = {}
@@ -277,7 +283,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
         <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's · ' + formatMB(video.size) + ' MB' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
         <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
         <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
-        <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>এই পর্যায়ে Public Reel Google Drive-এ সংরক্ষণ করা হবে। Followers ও Private Reel নিরাপদ playback চালু না হওয়া পর্যন্ত বন্ধ।</small></label>
+        <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>Public, Followers ও Private Reel Google Drive-এ সংরক্ষণ হবে। Followers ও Private ভিডিও শুধু অনুমোদিত দর্শক দেখতে পারবেন।</small></label>
         <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video}>{'Publish Reel'}</button></div>
       </form>}
     </div>}
