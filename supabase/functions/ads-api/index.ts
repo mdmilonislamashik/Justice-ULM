@@ -77,13 +77,26 @@ Deno.serve(async (req: Request) => {
       return reply(data || { success: false, error: "পেমেন্ট জমা দেওয়া যায়নি।" });
     }
 
-    if (action === "admin_payment_queue" || action === "admin_review_payment") {
+    if (action === "admin_payment_queue" || action === "admin_review_payment" || action === "admin_review_campaign") {
       const { data: allowed, error: roleError } = await caller.rpc("is_ad_center_admin");
       if (roleError || allowed !== true) return reply({ success: false, error: "এই কাজের জন্য Admin অনুমতি প্রয়োজন।" }, 403);
       if (action === "admin_payment_queue") {
         const { data, error } = await admin.rpc("service_get_ad_payment_queue", { p_actor: userId });
         if (error) throw error;
         return reply(data || { success: true, payments: [] });
+      }
+      if (action === "admin_review_campaign") {
+        const campaignId = String(body.campaign_id || "");
+        const decision = String(body.decision || "");
+        if (!uuid(campaignId) || !["approved", "rejected", "active", "paused"].includes(decision)) {
+          return reply({ success: false, error: "ক্যাম্পেইন বা সিদ্ধান্ত সঠিক নয়।" }, 400);
+        }
+        const { data, error } = await admin.rpc("service_review_ad_campaign", {
+          p_actor: userId, p_campaign_id: campaignId, p_decision: decision,
+          p_note: String(body.note || "").trim().slice(0, 500),
+        });
+        if (error) throw error;
+        return reply(data || { success: false, error: "ক্যাম্পেইনের অবস্থা পরিবর্তন করা যায়নি।" });
       }
       const submissionId = String(body.submission_id || "");
       const decision = String(body.decision || "");
