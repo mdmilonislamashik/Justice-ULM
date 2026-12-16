@@ -998,16 +998,16 @@ export default function App() {
     setNotice('')
     const path = `${session.user.id}/avatar-${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
     try {
-      const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { contentType: file.type, upsert: false })
+      const { error: uploadError } = await supabase.storage.from('profile-avatars').upload(path, file, { contentType: file.type, upsert: false })
       if (uploadError) throw uploadError
-      const publicUrl = supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl
+      const publicUrl = supabase.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl
       const { data: savedProfile, error: profileError } = await supabase.from('profiles').upsert({
         id: session.user.id,
         avatar_url: publicUrl,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'id' }).select('id,avatar_url').single()
       if (profileError || !savedProfile?.avatar_url) {
-        await supabase.storage.from('post-media').remove([path])
+        await supabase.storage.from('profile-avatars').remove([path])
         throw profileError || new Error('Profile photo could not be confirmed as saved.')
       }
       setAvatarUrl(savedProfile.avatar_url)
