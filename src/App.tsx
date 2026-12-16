@@ -841,7 +841,8 @@ export default function App() {
 
   async function loadPosts() {
     if (!supabase) return
-    let query = supabase.from('posts')
+    const client = supabase
+    let query = client.from('posts')
       .select('id,user_id,content,media_url,visibility,media_type,content_hash,declared_source,detection_status,file_scan,is_ai_content,tagged_user_ids,archived_at,trashed_at,created_at,shared_post_id,profiles!posts_user_id_fkey(id,display_name,username,avatar_url,profile_locked,is_active,admin_deleted_at,admin_banned_until),likes(user_id,reaction_type,profiles!likes_user_id_fkey(display_name,username,avatar_url)),comments(id,body,user_id,created_at,parent_comment_id,profiles!comments_user_id_fkey(id,display_name,username,avatar_url))')
     if (postCollection === 'archive') query = query.eq('user_id', session?.user?.id || '').not('archived_at', 'is', null).is('trashed_at', null)
     else if (postCollection === 'trash') query = query.eq('user_id', session?.user?.id || '').not('trashed_at', 'is', null)
@@ -854,7 +855,7 @@ export default function App() {
       rows = await Promise.all(rows.map(async post => {
         if (!post.media_url?.startsWith('drive-file:')) return post
         const fileObjectId = post.media_url.slice('drive-file:'.length)
-        const { data: ticket, error: ticketError } = await supabase.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
+        const { data: ticket, error: ticketError } = await client.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
         return { ...post, media_url: !ticketError && ticket?.success ? ticket.mediaUrl : null }
       }))
       // Fetch shared originals separately to avoid PostgREST self-join schema-cache failures.
