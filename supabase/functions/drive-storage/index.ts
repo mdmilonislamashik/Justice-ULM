@@ -58,31 +58,35 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
   if (!fileObject || fileObject.provider !== "google_drive" || fileObject.upload_status !== "complete") return false;
   if (fileObject.owner_user_id === viewerId) return true;
   if (fileObject.related_entity_type !== "post" && fileObject.related_entity_type !== "reel") return false;
-  const { data: post, error } = await admin.from("posts").select("id,user_id,visibility,moderation_hold,archived_at,trashed_at").eq("id", fileObject.related_entity_id).maybeSingle();
+  const { data: post, error } = await admin.from("posts")
+    .select("id,user_id,visibility,is_reel,moderation_hold,archived_at,trashed_at")
+    .eq("id", fileObject.related_entity_id).maybeSingle();
   if (error || !post || post.user_id !== fileObject.owner_user_id || post.moderation_hold || post.archived_at || post.trashed_at) return false;
-  if (post.visibility === "public") return true;
+
+  const { data: profile, error: profileError } = await admin.from("profiles")
+    .select("profile_locked,is_active,admin_deleted_at,admin_banned_until")
+    .eq("id", post.user_id).maybeSingle();
+  if (profileError || !profile || !profile.is_active || profile.admin_deleted_at ||
+      (profile.admin_banned_until && new Date(profile.admin_banned_until).getTime() > Date.now())) return false;
+
+  const { data: friendA, error: friendAError } = await admin.from("friend_requests").select("sender_id")
+    .eq("status", "accepted").eq("sender_id", viewerId).eq("recipient_id", post.user_id).maybeSingle();
+  if (friendAError) return false;
+  const { data: friendB, error: friendBError } = friendA ? { data: null, error: null } : await admin.from("friend_requests").select("sender_id")
+    .eq("status", "accepted").eq("sender_id", post.user_id).eq("recipient_id", viewerId).maybeSingle();
+  if (friendBError) return false;
+  const acceptedFriend = !!friendA || !!friendB;
+
+  if (post.visibility === "public") return !profile.profile_locked || acceptedFriend;
   if (post.visibility === "private") return false;
   if (post.visibility !== "followers") return false;
-  const { data: follow, error: followError } = await admin.from("follows").select("follower_id").eq("follower_id", viewerId).eq("following_id", post.user_id).maybeSingle();
-  return !followError && !!follow;
-}
-async function driveAccessToken(admin: any, account: any) {
-  let accessToken = account.encrypted_access_token ? await decrypt(account.encrypted_access_token) : "";
-  if (!account.token_expires_at || new Date(account.token_expires_at).getTime() < Date.now() + 60_000) {
-    const refreshToken = await decrypt(account.encrypted_refresh_token);
-    const response = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: Deno.env.get("GOOGLE_CLIENT_ID") || "", client_secret: Deno.env.get("GOOGLE_CLIENT_SECRET") || "", refresh_token: refreshToken, grant_type: "refresh_token" }),
-    });
-    const tokens = await response.json();
-    if (!response.ok || !tokens.access_token) throw new Error("Google Drive access token refresh failed.");
-    accessToken = tokens.access_token;
-    await admin.from("storage_drive_accounts").update({
-      encrypted_access_token: await encrypt(accessToken),
-      token_expires_at: new Date(Date.now() + Number(tokens.expires_in || 3600) * 1000).toISOString(),
-    }).eq("id", account.id);
+  if (acceptedFriend) return true;
+  if (post.is_reel || !profile.profile_locked) {
+    const { data: follow, error: followError } = await admin.from("follows").select("follower_id")
+      .eq("follower_id", viewerId).eq("following_id", post.user_id).maybeSingle();
+    return !followError && !!follow;
   }
-  return accessToken;
+  return false;
 }
 const appUrl = () => (Deno.env.get("APP_BASE_URL") || "https://justice-ulm.vercel.app").replace(/\/$/, "");
 const redirectUri = () => Deno.env.get("GOOGLE_DRIVE_REDIRECT_URI") ||
