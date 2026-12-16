@@ -42,7 +42,7 @@ async function ticketKey() {
   return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 async function makeTicket(fileObjectId: string, viewerId: string) {
-  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + 90_000 })));
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + 15 * 60_000 })));
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await ticketKey(), new TextEncoder().encode(payload)));
   return payload + "." + b64url(signature);
 }
@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
       const range = req.headers.get("Range"); if (range) headers.Range = range;
       const upstream = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileObject.external_file_id) + "?alt=media", { headers });
       if (!upstream.ok && upstream.status !== 206) return new Response("Google Drive media fetch failed.", { status: upstream.status });
-      const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" });
+      const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" });
       for (const key of ["Content-Length", "Content-Range"]) { const value = upstream.headers.get(key); if (value) responseHeaders.set(key, value); }
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch (error) { return new Response(error instanceof Error ? error.message : "Media unavailable.", { status: 401, headers: { "Cache-Control": "no-store" } }); }
