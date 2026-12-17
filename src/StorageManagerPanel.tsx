@@ -108,6 +108,11 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
       </div>
     </div>}
 
+    <div style={{...panel,borderColor:"#f0c36d",background:"rgba(245,158,11,.06)"}}>
+      <b>Google OAuth stability check</b>
+      <p style={{fontSize:12,lineHeight:1.6,margin:"6px 0 0"}}>Google Cloud OAuth Consent Screen যদি External / Testing অবস্থায় থাকে, Drive scope-সহ refresh token ৭ দিনে মেয়াদ শেষ হতে পারে। দীর্ঘমেয়াদি ব্যবহারের আগে Google Auth Platform-এ Publishing Status এবং প্রয়োজনীয় verification সম্পন্ন করুন; প্রয়োজনে Drive account পুনরায় Connect করতে হবে।</p>
+    </div>
+
     {!configured && <div style={{ ...panel, borderColor: "#f0c36d", background: "rgba(245,158,11,.08)" }}>
       <b>Google OAuth এখনো কনফিগার করা হয়নি</b>
       <p style={{ margin: "7px 0", fontSize: 13, lineHeight: 1.65 }}>Google Cloud Console-এ Drive API ও OAuth Web Client তৈরি করে Supabase Edge Function Secrets-এ নিচের মানগুলো যোগ করতে হবে:</p>
