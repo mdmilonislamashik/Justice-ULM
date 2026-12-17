@@ -3,10 +3,11 @@
 This checklist is the release gate for PR #2. Do not merge or deploy the new frontend until every required external setup item and browser test is complete.
 
 ## 1. Copyright scanning
-- In Supabase Edge Function Secrets, set `ACRCLOUD_ACCESS_KEY` and `ACRCLOUD_ACCESS_SECRET`.
+- In Supabase Edge Function Secrets, set `ACRCLOUD_ACCESS_KEY` and `ACRCLOUD_ACCESS_SECRET` for small Identify samples.
+- For media at or above 5 MB, create an ACRCloud File Scanning container and set `ACRCLOUD_API_TOKEN`, `ACRCLOUD_FS_CONTAINER_ID`, and `ACRCLOUD_FS_REGION`.
 - Keep the regional Host optional unless the ACRCloud account requires a custom endpoint.
-- Open Admin > Copyright Scanner and confirm the credential status is ready.
-- Identify API samples are limited to 5,000,000 bytes. Large-media File Scanning API/container support is a separate integration and is not enabled by the current Identify workflow.
+- Open Admin > Copyright Scanner and confirm both Identify and File Scanning status are ready. Small files use Identify; larger files use the File Scanning queue.
+- Identify API samples are limited to 5,000,000 bytes. The app now queues larger media through the File Scanning API using a short-lived secure media URL, with a maximum file size below 500 MB. The large-file route remains unavailable until its API token and container ID are configured.
 - Do not describe an audio fingerprint match as proof of copyright ownership. Admin review and rights evidence are still required.
 
 ## 2. Google Drive storage
