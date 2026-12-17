@@ -399,6 +399,8 @@ export default function App() {
   const [activePrimaryNav, setActivePrimaryNav] = useState(() => getRouteSection() || ('News Feed'))
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [socialNotifications, setSocialNotifications] = useState<any[]>([])
+  const [socialNotificationActors, setSocialNotificationActors] = useState<Record<string, any>>({})
+  const [notificationFilter, setNotificationFilter] = useState<'all'|'unread'>('all')
   const [unreadSocialNotificationCount, setUnreadSocialNotificationCount] = useState(0)
   const [showSocialNotifications, setShowSocialNotifications] = useState(false)
   const [showHelpSupport, setShowHelpSupport] = useState(false)
@@ -1004,10 +1006,15 @@ export default function App() {
     if (!userId || !supabase) { setSocialNotifications([]); setUnreadSocialNotificationCount(0); return }
     let active = true
     const refreshSocialNotifications = async () => {
-      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(30)
+      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(50)
       if (error || !active) return
       setSocialNotifications(data || [])
       setUnreadSocialNotificationCount((data || []).filter((item:any)=>!item.is_read).length)
+      const actorIds = [...new Set((data || []).map((item:any)=>item.actor_id).filter(Boolean))]
+      if (actorIds.length) {
+        const { data: actors } = await supabase!.from('profiles').select('id,display_name,username,avatar_url').in('id', actorIds)
+        if (active) setSocialNotificationActors(Object.fromEntries((actors || []).map((actor:any)=>[actor.id,actor])))
+      } else if (active) setSocialNotificationActors({})
     }
     void refreshSocialNotifications()
     const channel = supabase.channel('justice-social-notifications-'+userId).on('postgres_changes',{event:'INSERT',schema:'public',table:'social_notifications',filter:'user_id=eq.'+userId},()=>{void refreshSocialNotifications()}).subscribe()
@@ -1020,8 +1027,48 @@ export default function App() {
     if (!supabase || !session?.user?.id) return
     const {error}=await supabase.from('social_notifications').update({is_read:true}).eq('id',id).eq('user_id',session.user.id)
     if(error){setNotice(error.message);return}
+    const wasUnread = socialNotifications.some(item => item.id === id && !item.is_read)
     setSocialNotifications(current=>current.map(item=>item.id===id?{...item,is_read:true}:item))
-    setUnreadSocialNotificationCount(current=>Math.max(0,current-1))
+    if (wasUnread) setUnreadSocialNotificationCount(current=>Math.max(0,current-1))
+  }
+
+  async function markAllSocialNotificationsRead() {
+    if (!supabase || !session?.user?.id || unreadSocialNotificationCount === 0) return
+    const { error } = await supabase.from('social_notifications').update({ is_read: true }).eq('user_id', session.user.id).eq('is_read', false)
+    if (error) { setNotice(error.message); return }
+    setSocialNotifications(current => current.map(item => ({ ...item, is_read: true })))
+    setUnreadSocialNotificationCount(0)
+  }
+
+  async function openSocialNotification(item:any) {
+    await markSocialNotificationRead(item.id)
+    setShowSocialNotifications(false)
+    const type = String(item.notification_type || '')
+    if (['follow','friend_request','friend_request_accepted'].includes(type) && item.actor_id) {
+      await openUserProfile(item.actor_id)
+      return
+    }
+    let postId = item.entity_id as string | null
+    if (type === 'comment' || type === 'comment_reply') {
+      if (!supabase || !postId) return
+      const { data, error } = await supabase.from('comments').select('post_id').eq('id', postId).maybeSingle()
+      if (error) { setNotice(error.message); return }
+      postId = data?.post_id || null
+    }
+    if (!postId) {
+      if (item.actor_id) await openUserProfile(item.actor_id)
+      return
+    }
+    setPostCollection('feed')
+    clearActiveRoute()
+    setActiveSocialSection(null)
+    setActivePrimaryNav('News Feed')
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#feed')
+    window.setTimeout(() => {
+      const target = document.getElementById('post-' + postId)
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      else setNotice('This post is not available in your current feed. It may have been deleted or its audience is restricted.')
+    }, 450)
   }
 
   async function ensureActiveAccountForPosting(): Promise<boolean> {
@@ -1845,7 +1892,7 @@ export default function App() {
         <button type="button" className="brand-mark brand-library-button" onClick={() => { setLawLibraryOpen(true); setLawSearch(''); window.history.pushState({ justicePage: 'legal-library' }, '', '#legal-library'); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }} aria-label="Open Justice ULM Legal Library" title="Justice Library"><Scale size={23}/></button>
         <button type="button" className="brand-home-button" onClick={() => { setRouteLoading(true); setLawLibraryOpen(false); clearActiveRoute(); setPostCollection('feed'); setActivePrimaryNav('News Feed'); window.history.replaceState(null, '', window.location.pathname + window.location.search); window.setTimeout(() => { document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setRouteLoading(false); }, 520); }} aria-label="Go to Justice ULM home page" title="Home"><span>Justice <b>ULM</b></span><small>Your Voice. Your Rights. Your Justice.</small></button>
       </div>
-      <div className="top-actions">{session && <><button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button><div className="top-notification-wrap"><button type="button" className={"icon-btn notification-trigger "+(showSocialNotifications?"active":"")} aria-label={unreadSocialNotificationCount ? "Notifications, "+unreadSocialNotificationCount+" unread" : "Notifications"} title="Notifications" aria-expanded={showSocialNotifications} onClick={()=>setShowSocialNotifications(value=>!value)}><Bell size={19}/>{unreadSocialNotificationCount>0&&<span className="top-notification-badge">{unreadSocialNotificationCount>99?"99+":unreadSocialNotificationCount}</span>}</button>{showSocialNotifications && <section className="social-notification-panel" aria-label="Notifications"><header><strong>Notifications</strong><button type="button" onClick={()=>setShowSocialNotifications(false)} aria-label="Close notifications"><X size={16}/></button></header>{socialNotifications.length ? socialNotifications.map((item:any)=><button type="button" key={item.id} className={"social-notification-item "+(!item.is_read?"unread":"")} onClick={()=>{void markSocialNotificationRead(item.id);setShowSocialNotifications(false);if(item.actor_id)void openUserProfile(item.actor_id)}}><span className="social-notification-dot"/><span><b>{item.message}</b><small>{new Date(item.created_at).toLocaleString()}</small></span></button>) : <p className="social-notification-empty">এখনো কোনো নতুন নোটিফিকেশন নেই।</p>}</section>}</div></>}<label className="language-switcher" style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid var(--border,#d0d5dd)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text,#172033)",fontSize:12,fontWeight:750}}><span aria-hidden="true">🌐</span><select aria-label="Website language" value={preferredLanguage} onChange={e=>{const next=e.target.value as "bn"|"en";setPreferredLanguage(next);localStorage.setItem("justice-ulm-site-language",next)}} style={{maxWidth:86,border:0,outline:0,background:"transparent",color:"inherit",font:"inherit"}}><option value="bn">বাংলা</option><option value="en">English</option></select></label><button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
+      <div className="top-actions">{session && <><button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button><div className="top-notification-wrap"><button type="button" className={"icon-btn notification-trigger "+(showSocialNotifications?"active":"")} aria-label={unreadSocialNotificationCount ? "Notifications, "+unreadSocialNotificationCount+" unread" : "Notifications"} title="Notifications" aria-expanded={showSocialNotifications} onClick={()=>setShowSocialNotifications(value=>!value)}><Bell size={19}/>{unreadSocialNotificationCount>0&&<span className="top-notification-badge">{unreadSocialNotificationCount>99?"99+":unreadSocialNotificationCount}</span>}</button>{showSocialNotifications && <section className="social-notification-panel" aria-label="Notifications"><header className="social-notification-heading"><div><strong>Notifications</strong><small>{unreadSocialNotificationCount ? unreadSocialNotificationCount+' unread' : 'You are all caught up'}</small></div><div className="social-notification-header-actions"><button type="button" onClick={()=>void markAllSocialNotificationsRead()} disabled={!unreadSocialNotificationCount}>Mark all as read</button><button type="button" onClick={()=>setShowSocialNotifications(false)} aria-label="Close notifications"><X size={16}/></button></div></header><nav className="social-notification-filters" aria-label="Notification filters"><button type="button" className={notificationFilter==='all'?'active':''} onClick={()=>setNotificationFilter('all')}>All</button><button type="button" className={notificationFilter==='unread'?'active':''} onClick={()=>setNotificationFilter('unread')}>Unread{unreadSocialNotificationCount>0?' ('+unreadSocialNotificationCount+')':''}</button></nav>{(notificationFilter==='unread'?socialNotifications.filter((item:any)=>!item.is_read):socialNotifications).length ? (notificationFilter==='unread'?socialNotifications.filter((item:any)=>!item.is_read):socialNotifications).map((item:any)=>{const actor=socialNotificationActors[item.actor_id]||{};const type=String(item.notification_type||'');const symbol=type==='like'?'♥':type==='comment'||type==='comment_reply'?'▤':type==='follow'?'＋':type==='share'?'↗':'•';return <button type="button" key={item.id} className={"social-notification-item "+(!item.is_read?"unread":"")} onClick={()=>void openSocialNotification(item)}><span className="social-notification-avatar">{actor.avatar_url?<img src={actor.avatar_url} alt=""/>:<span>{(actor.display_name||actor.username||'U').slice(0,1).toUpperCase()}</span>}<i>{symbol}</i></span><span className="social-notification-copy"><b>{actor.display_name||actor.username||'A Justice ULM member'} <span>{item.message}</span></b><small>{new Date(item.created_at).toLocaleString()}</small></span>{!item.is_read&&<span className="social-notification-unread-dot"/>}</button>}) : <div className="social-notification-empty"><Bell size={25}/><b>{notificationFilter==='unread'?'No unread notifications':'No notifications yet'}</b><span>Likes, comments, follows and shares will appear here.</span></div>}</section>}</div></>}<label className="language-switcher" style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid var(--border,#d0d5dd)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text,#172033)",fontSize:12,fontWeight:750}}><span aria-hidden="true">🌐</span><select aria-label="Website language" value={preferredLanguage} onChange={e=>{const next=e.target.value as "bn"|"en";setPreferredLanguage(next);localStorage.setItem("justice-ulm-site-language",next)}} style={{maxWidth:86,border:0,outline:0,background:"transparent",color:"inherit",font:"inherit"}}><option value="bn">বাংলা</option><option value="en">English</option></select></label><button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
     </header>
     {session ? (!activeSocialSection ? <main className="layout">
       <aside className="left-panel">
