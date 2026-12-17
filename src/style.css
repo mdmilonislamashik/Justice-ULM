@@ -3567,3 +3567,33 @@ html[data-theme="dark"] .profile-post-owner-tools{border-color:#34485f;color:#a9
   background:none!important;
   box-shadow:none!important;
 }
+
+
+/* Mobile app navigation: one predictable, fixed five-item dock. */
+.mobile-bottom-navigation{display:none}
+.justice-menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:4px 1px 10px}
+@media(max-width:650px){
+  .app-shell{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .mobile-bottom-navigation{
+    position:fixed;left:0;right:0;bottom:0;z-index:9990;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:3px;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid rgba(148,163,184,.28);
+    background:rgba(255,255,255,.96);
+    box-shadow:0 -8px 28px rgba(15,23,42,.12);
+    backdrop-filter:blur(18px);
+  }
+  .mobile-bottom-navigation button{
+    min-width:0;min-height:54px;padding:5px 2px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    border:0;border-radius:12px;background:transparent;color:#64748b;
+    font:inherit;font-size:10px;font-weight:750;line-height:1.1;
+    box-shadow:none!important;cursor:pointer;
+  }
+  .mobile-bottom-navigation button svg{width:20px;height:20px;stroke-width:2}
+  .mobile-bottom-navigation button.active{background:#e9f4f2;color:#08786e}
+  .mobile-bottom-navigation button:focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+  .justice-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .justice-main-menu-modal{width:min(100%,560px);max-height:88vh;padding:18px;overflow-y:auto}
+}
+@media(prefers-reduced-motion:reduce){.mobile-bottom-navigation button{transition:none!important}}
