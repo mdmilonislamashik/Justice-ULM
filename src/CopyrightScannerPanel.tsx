@@ -4,7 +4,7 @@ import { supabase } from "./lib/supabase";
 
 type ConfigStatus = { configured:boolean; credentials:{access_key:boolean;access_secret:boolean;host:boolean;host_uses_default:boolean}; file_scanning?:{configured:boolean;api_token:boolean;container_id:boolean;region:string}; sample_limit_bytes:number; file_scan_max_bytes?:number; supported_formats:string[] };
 type Scan = {
-  id:string; post_id:string; status:string; result_type:string; recording_title?:string|null;
+  id:string; post_id:string; provider?:string|null; status:string; result_type:string; recording_title?:string|null;
   artists?:string[]|null; album?:string|null; label?:string|null; release_date?:string|null;
   confidence_score?:number|null; provider_message?:string|null; error_message?:string|null;
   created_at:string; completed_at?:string|null;
@@ -66,7 +66,7 @@ export default function CopyrightScannerPanel(){
   <div style={{marginTop:14,fontWeight:800,fontSize:13}}>সাম্প্রতিক Audio Scan History ({scans.length})</div>
   <div style={{display:"grid",gap:7,marginTop:8}}>
    {scans.slice(0,10).map(s=><article key={s.id} style={{padding:10,borderRadius:10,border:"1px solid var(--border,#e5e7eb)",background:"var(--surface,#fff)",fontSize:12}}>
-    <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>{s.recording_title||statusLabel(s.result_type)}</b><span>{s.status}</span></div>
+    <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>{s.recording_title||statusLabel(s.result_type)}</b><span>{s.provider==="acrcloud_fs"?"File Scanning":"Identify"} · {s.status}</span></div>
     <div style={{color:"var(--muted,#667085)",marginTop:3,overflowWrap:"anywhere"}}>Post: {s.post_id} · {new Date(s.created_at).toLocaleString()}</div>
     {s.artists?.length? <div>Artist: {s.artists.join(", ")}</div>:null}
     {s.error_message&&<div style={{color:"#b42318",marginTop:3}}>{s.error_message}</div>}
