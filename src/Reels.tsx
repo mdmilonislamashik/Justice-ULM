@@ -70,7 +70,17 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   useEffect(() => {
     localStorage.setItem('justice-ulm-video-muted', String(muted))
     Object.values(videoRefs.current).forEach(video => { if (video) video.muted = muted })
+    window.dispatchEvent(new CustomEvent('justice-ulm-audio-preference', { detail: muted }))
   }, [muted, reels])
+
+  useEffect(() => {
+    const syncPreference = (event: Event) => {
+      const nextMuted = (event as CustomEvent<boolean>).detail
+      if (typeof nextMuted === 'boolean') setMuted(nextMuted)
+    }
+    window.addEventListener('justice-ulm-audio-preference', syncPreference)
+    return () => window.removeEventListener('justice-ulm-audio-preference', syncPreference)
+  }, [])
 
   useEffect(() => {
     if (!reels.length || typeof IntersectionObserver === 'undefined') return;
