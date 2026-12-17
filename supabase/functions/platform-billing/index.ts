@@ -84,6 +84,14 @@ Deno.serve(async(req:Request)=>{
   if(pRes.error)throw pRes.error;
   const paid=(pRes.data||[]).reduce((s:number,p:any)=>s+Number(p.amount||0),0),amount=Math.round((Number(expense.amount)-paid)*100)/100;
   if(amount<=0||expense.status==="paid")return json({success:false,error:"This bill has no outstanding balance."},409);
+  const expiry=new Date(Date.now()-20*60*1000).toISOString();
+  await admin.from("platform_payment_transactions").update({status:"failed",error_message:"Checkout session expired.",updated_at:new Date().toISOString()}).eq("expense_id",expenseId).in("status",["pending","processing"]).lt("created_at",expiry);
+  const active=await admin.from("platform_payment_transactions").select("id,provider,checkout_url").eq("expense_id",expenseId).in("status",["pending","processing"]).maybeSingle();
+  if(active.error)throw active.error;
+  if(active.data){
+   if(active.data.checkout_url)return json({success:true,checkoutUrl:active.data.checkout_url,transactionId:active.data.id,reused:true});
+   return json({success:false,error:"A payment session is already being created. Please wait a moment and retry."},409);
+  }
   const merchantRef="JULM"+Date.now()+crypto.randomUUID().replaceAll("-","").slice(0,8);
   const ins=await admin.from("platform_payment_transactions").insert({expense_id:expenseId,provider,merchant_reference:merchantRef,amount,currency:"BDT",status:"pending",created_by:userRes.data.user.id}).select("*").single();
   if(ins.error)throw ins.error;
