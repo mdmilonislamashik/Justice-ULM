@@ -8,6 +8,8 @@ import CopyrightScannerPanel from "./CopyrightScannerPanel";
 import StorageManagerPanel from "./StorageManagerPanel";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 
+// Static Admin Control interface copy is English-only; member-generated content remains unchanged.
+
 type Row = Record<string, any>;
 type Snapshot = { users:Row[]; posts:Row[]; comments:Row[]; verifications:Row[]; audit:Row[]; moderation:Row[]; reports:Row[] };
 const empty:Snapshot={users:[],posts:[],comments:[],verifications:[],audit:[],moderation:[],reports:[]};
