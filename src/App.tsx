@@ -1684,10 +1684,10 @@ export default function App() {
         : destination === 'trash'
           ? { trashed_at: new Date().toISOString(), archived_at: null }
           : { trashed_at: null, archived_at: null }
-      await updatePostFields(post, patch, destination === 'archive' ? 'পোস্ট Archive-এ সরানো হয়েছে।' : destination === 'trash' ? 'পোস্ট Trash-এ পাঠানো হয়েছে। ৩০ দিন পর মুছে যাবে।' : 'পোস্ট পুনরুদ্ধার করা হয়েছে।')
+      return await updatePostFields(post, patch, destination === 'archive' ? 'পোস্ট Archive-এ সরানো হয়েছে।' : destination === 'trash' ? 'পোস্ট Trash-এ পাঠানো হয়েছে। ৩০ দিন পর মুছে যাবে।' : 'পোস্ট পুনরুদ্ধার করা হয়েছে।')
     }
     if (destination === 'trash') {
-      setConfirmDialog({title:'পোস্ট Trash-এ পাঠাবেন?',description:'পোস্টটি এখন ফিড থেকে সরানো হবে। Trash-এ ৩০ দিন থাকবে, এরপর স্থায়ীভাবে মুছে যাবে।',confirmLabel:'Trash-এ পাঠান',onConfirm:async()=>{setConfirmDialog(null);await applyMove()}})
+      setConfirmDialog({title:'পোস্ট Trash-এ পাঠাবেন?',description:'পোস্টটি এখন ফিড থেকে সরানো হবে। Trash-এ ৩০ দিন থাকবে, এরপর স্থায়ীভাবে মুছে যাবে।',confirmLabel:'Trash-এ পাঠান',onConfirm:async()=>{if(await applyMove()) setConfirmDialog(null)}})
       return
     }
     await applyMove()
@@ -1695,13 +1695,22 @@ export default function App() {
 
   async function permanentlyDeletePost(post: Post) {
     const client = supabase
-    if (!client || !session) return
+    if (!client || !session || busy) return
     const ownerId = session.user.id
     setConfirmDialog({title:'পোস্ট স্থায়ীভাবে মুছে ফেলবেন?',description:'এই পোস্টটি স্থায়ীভাবে মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। নিশ্চিত করতে DELETE লিখুন।',confirmLabel:'স্থায়ীভাবে মুছুন',requireText:'DELETE',onConfirm:async()=>{
-      setConfirmDialog(null)
-      const { error } = await client.from('posts').delete().eq('id', post.id).eq('user_id', ownerId).not('trashed_at', 'is', null)
-      if (error) setNotice('পোস্ট মুছতে সমস্যা হয়েছে: ' + error.message)
-      else { closePostActionMenus(); setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); await loadPosts() }
+      setBusy(true)
+      try {
+        const { error } = await client.from('posts').delete().eq('id', post.id).eq('user_id', ownerId).not('trashed_at', 'is', null)
+        if (error) throw error
+        setConfirmDialog(null)
+        closePostActionMenus()
+        setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।')
+        await loadPosts()
+      } catch (error: any) {
+        setNotice('পোস্ট মুছতে সমস্যা হয়েছে: ' + (error?.message || 'আবার চেষ্টা করুন।'))
+      } finally {
+        setBusy(false)
+      }
     }})
   }
 
