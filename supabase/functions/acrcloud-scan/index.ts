@@ -170,7 +170,7 @@ Deno.serve(async(req:Request)=>{
    }
    let fsPayload:any={};
    try{
-    const fsResponse=await fetch("https://api-"+fsRegion+".acrcloud.com/api/fs-containers/"+fsContainer+"/files",{method:"POST",headers:{Authorization:"Bearer "+fsToken,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({data_type:"audio_url",url:String(ticketData.mediaUrl),name:"justice-ulm-"+postId}),signal:AbortSignal.timeout(25000)});
+    const fsResponse=await fetch("https://api-"+fsRegion+".acrcloud.com/api/fs-containers/"+fsContainer+"/files",{method:"POST",headers:{Authorization:"Bearer "+fsToken,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({data_type:"audio_url",url:String(ticketData.mediaUrl),name:String(mediaObject.object_path||("justice-ulm-"+postId+".mp4")).split("/").pop()||("justice-ulm-"+postId+".mp4")}),signal:AbortSignal.timeout(25000)});
     const fsText=await fsResponse.text();try{fsPayload=JSON.parse(fsText);}catch{fsPayload={raw_text:fsText.slice(0,1500)};}
     if(!fsResponse.ok)throw new Error("ACRCloud File Scanning HTTP "+fsResponse.status);
    }catch(error){
