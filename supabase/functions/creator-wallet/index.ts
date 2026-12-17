@@ -49,6 +49,10 @@ Deno.serve(async (req: Request) => {
         return reply({ success: false, error: "পেমেন্ট পদ্ধতি, অ্যাকাউন্টধারীর নাম ও সঠিক অ্যাকাউন্ট/মোবাইল নম্বর দিন।" }, 400);
       }
       if (methodType === "bank" && (!bankName || !branchName)) return reply({ success: false, error: "ব্যাংকের নাম ও শাখা লিখুন।" }, 400);
+      const { data: kyc, error: kycError } = await admin.from("kyc_submissions")
+        .select("id").eq("user_id", userId).eq("status", "approved").maybeSingle();
+      if (kycError) throw kycError;
+      if (!kyc) return reply({ success: false, error: "পেমেন্ট পদ্ধতি যোগ করার আগে KYC অনুমোদন প্রয়োজন।" }, 403);
       const { data, error } = await admin.rpc("service_save_creator_payment_method", {
         p_user_id: userId, p_method_type: methodType, p_account_holder: holder,
         p_account_number: account, p_bank_name: bankName || null,
