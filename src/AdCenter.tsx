@@ -13,6 +13,7 @@ type Campaign = {
   audience_location: string
   daily_budget: number
   total_budget: number
+  total_spent: number
   start_date: string
   end_date: string
   status: string
@@ -45,6 +46,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
   const [destinationUrl, setDestinationUrl] = useState('')
   const [placement, setPlacement] = useState<'feed' | 'sidebar' | 'stories'>('feed')
   const [audienceLocation, setAudienceLocation] = useState('Bangladesh')
+  const [dailyBudget, setDailyBudget] = useState('200')
   const [totalBudget, setTotalBudget] = useState('1000')
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(today)
@@ -77,7 +79,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
     e.preventDefault()
     if (!supabase) return
     const total = Number(totalBudget)
-    const daily = total
+    const daily = Number(dailyBudget)
     try {
       const destination = new URL(destinationUrl)
       if (!['http:', 'https:'].includes(destination.protocol)) throw new Error('invalid')
@@ -90,6 +92,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
       return
     }
     if (total < 50) { onNotice('ক্যাম্পেইনের মোট নির্ধারিত বাজেট কমপক্ষে ৳৫০ হতে হবে।'); return }
+    if (!Number.isFinite(daily) || daily < 1 || daily > total) { onNotice('দৈনিক বাজেট কমপক্ষে ৳১ এবং মোট বাজেটের সমান বা কম হতে হবে।'); return }
     if (endDate < startDate) { onNotice('শেষের তারিখ শুরুর তারিখের আগে হতে পারবে না।'); return }
     setSaving(true)
     const { error } = await supabase.from('ad_campaigns').insert({
@@ -109,7 +112,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
     setSaving(false)
     if (error) { onNotice('বিজ্ঞাপন জমা দেওয়া যায়নি: ' + error.message); return }
     setTitle(''); setDescription(''); setCreativeUrl(''); setDestinationUrl('')
-    setTotalBudget('1000'); setStartDate(today); setEndDate(today)
+    setDailyBudget('200'); setTotalBudget('1000'); setStartDate(today); setEndDate(today)
     setShowForm(false)
     onNotice('বিজ্ঞাপন পর্যালোচনার জন্য জমা হয়েছে।')
     await loadCampaigns()
@@ -135,13 +138,14 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
         <label>ছবির URL (ঐচ্ছিক)<input type="url" value={creativeUrl} onChange={e => setCreativeUrl(e.target.value)} placeholder="https://example.com/ad-image.jpg"/></label>
         <label>গন্তব্য লিংক<input type="url" required value={destinationUrl} onChange={e => setDestinationUrl(e.target.value)} placeholder="https://example.com"/></label>
         <div className="adcenter-form-grid"><label>বিজ্ঞাপনের স্থান<select value={placement} onChange={e => setPlacement(e.target.value as typeof placement)}><option value="feed">News Feed</option><option value="stories">Stories</option><option value="sidebar">Sidebar</option></select></label><label>টার্গেট লোকেশন<select value={audienceLocation} onChange={e => setAudienceLocation(e.target.value)}><option>Bangladesh</option><option>Dhaka</option><option>Chattogram</option><option>Khulna</option><option>Rajshahi</option><option>Sylhet</option><option>Global</option></select></label></div>
-        <label>ক্যাম্পেইনের মোট অগ্রিম বাজেট (BDT)<input type="number" min="50" step="1" required value={totalBudget} onChange={e => setTotalBudget(e.target.value)}/></label>
+        <div className="adcenter-form-grid"><label>প্রতিদিনের নির্ধারিত বাজেট (BDT)<input type="number" min="1" step="0.01" required value={dailyBudget} onChange={e => setDailyBudget(e.target.value)}/></label><label>ক্যাম্পেইনের মোট অগ্রিম বাজেট (BDT)<input type="number" min="50" step="0.01" required value={totalBudget} onChange={e => setTotalBudget(e.target.value)}/></label></div>
+        <p className="adcenter-budget-note">Fixed Daily Charge: প্রতিদিন একবার দৈনিক বাজেট সংরক্ষিত হবে। শেষ দিনে অবশিষ্ট মোট বাজেট কম থাকলে শুধু অবশিষ্ট অংশ চার্জ হবে।</p>
         <div className="adcenter-form-grid"><label>শুরুর তারিখ<input type="date" min={today} required value={startDate} onChange={e => setStartDate(e.target.value)}/></label><label>শেষের তারিখ<input type="date" min={startDate} required value={endDate} onChange={e => setEndDate(e.target.value)}/></label></div>
         <div className="adcenter-form-actions"><button type="button" className="adcenter-cancel" onClick={() => setShowForm(false)}>বাতিল</button><button type="submit" disabled={saving}>{saving ? 'জমা হচ্ছে…' : 'পর্যালোচনার জন্য জমা দিন'}</button></div>
       </form>}
       {loading ? <p className="adcenter-empty">বিজ্ঞাপনের তথ্য লোড হচ্ছে…</p> : campaigns.length === 0 ? <div className="adcenter-empty"><Megaphone size={30}/><b>এখনো কোনো বিজ্ঞাপন নেই</b><span>প্রথম বিজ্ঞাপন ক্যাম্পেইন তৈরি করতে উপরের বাটনে চাপ দিন।</span></div> : <div className="adcenter-campaigns">{campaigns.map(c => <article className="adcenter-campaign" key={c.id}>
         {c.creative_url && <img src={c.creative_url} alt={c.title} onError={e => { e.currentTarget.style.display = 'none' }}/>}
-        <div className="adcenter-campaign-main"><div className="adcenter-campaign-title"><h4>{c.title}</h4><span className={'adcenter-status '+c.status}>{statusLabels[c.status] || c.status}</span></div><p>{c.description}</p><a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> গন্তব্য লিংক</a><div className="adcenter-campaign-meta"><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')}</span><span>{c.audience_location}</span><span>{c.start_date} থেকে {c.end_date}</span></div><div className="adcenter-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div><div className="adcenter-campaign-meta"><span>পেমেন্ট: {paymentStatusLabels[c.payment_status] || c.payment_status}</span>{c.paid_amount ? <span>পরিশোধিত: ৳{Number(c.paid_amount).toLocaleString('en-BD')}</span> : null}</div>{c.status === 'approved' && ['unpaid','rejected'].includes(c.payment_status) && <AdPaymentSubmission campaignId={c.id} amount={Number(c.total_budget)} onSubmitted={()=>void loadCampaigns()} onNotice={onNotice}/>}</div>
+        <div className="adcenter-campaign-main"><div className="adcenter-campaign-title"><h4>{c.title}</h4><span className={'adcenter-status '+c.status}>{statusLabels[c.status] || c.status}</span></div><p>{c.description}</p><a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> গন্তব্য লিংক</a><div className="adcenter-campaign-meta"><span>মোট বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')}</span><span>দৈনিক: ৳{Number(c.daily_budget).toLocaleString('en-BD')}</span><span>খরচ: ৳{Number(c.total_spent || 0).toLocaleString('en-BD')}</span><span>অবশিষ্ট: ৳{Math.max(0, Number(c.total_budget) - Number(c.total_spent || 0)).toLocaleString('en-BD')}</span><span>{c.audience_location}</span><span>{c.start_date} থেকে {c.end_date}</span></div><div className="adcenter-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div><div className="adcenter-campaign-meta"><span>পেমেন্ট: {paymentStatusLabels[c.payment_status] || c.payment_status}</span>{c.paid_amount ? <span>পরিশোধিত: ৳{Number(c.paid_amount).toLocaleString('en-BD')}</span> : null}</div>{c.status === 'approved' && ['unpaid','rejected'].includes(c.payment_status) && <AdPaymentSubmission campaignId={c.id} amount={Number(c.total_budget)} onSubmitted={()=>void loadCampaigns()} onNotice={onNotice}/>}</div>
         {['pending_review','rejected'].includes(c.status) && <button className="adcenter-delete" type="button" onClick={() => removeCampaign(c)} aria-label="বিজ্ঞাপন মুছুন"><Trash2 size={16}/></button>}
       </article>)}</div>}
     </div>
