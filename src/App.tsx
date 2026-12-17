@@ -1006,7 +1006,7 @@ export default function App() {
     if (!userId || !supabase) { setSocialNotifications([]); setUnreadSocialNotificationCount(0); return }
     let active = true
     const refreshSocialNotifications = async () => {
-      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(30)
+      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(50)
       if (error || !active) return
       setSocialNotifications(data || [])
       setUnreadSocialNotificationCount((data || []).filter((item:any)=>!item.is_read).length)
@@ -1027,8 +1027,9 @@ export default function App() {
     if (!supabase || !session?.user?.id) return
     const {error}=await supabase.from('social_notifications').update({is_read:true}).eq('id',id).eq('user_id',session.user.id)
     if(error){setNotice(error.message);return}
+    const wasUnread = socialNotifications.some(item => item.id === id && !item.is_read)
     setSocialNotifications(current=>current.map(item=>item.id===id?{...item,is_read:true}:item))
-    setUnreadSocialNotificationCount(current=>Math.max(0,current-1))
+    if (wasUnread) setUnreadSocialNotificationCount(current=>Math.max(0,current-1))
   }
 
   async function markAllSocialNotificationsRead() {
