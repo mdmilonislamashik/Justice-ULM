@@ -551,7 +551,17 @@ Deno.serve(async (req: Request) => {
         .select("id,drive_email,display_name,storage_limit_bytes,storage_usage_bytes,enabled,status,priority,last_checked_at,last_error,created_at")
         .order("priority", { ascending: true }).order("created_at", { ascending: true });
       if (error) throw error;
-      return json({ success: true, configured, redirectUri: redirectUri(), accounts: data || [] });
+      const [driveFiles, legacyFiles, unlinkedDriveFiles, unlinkedLegacyFiles, activeUploads] = await Promise.all([
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "google_drive").eq("upload_status", "complete"),
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "supabase").eq("upload_status", "complete"),
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "google_drive").eq("upload_status", "complete").is("related_entity_id", null),
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "supabase").eq("upload_status", "complete").is("related_entity_id", null),
+        admin.from("storage_drive_upload_sessions").select("id", { count: "exact", head: true }).is("completed_file_object_id", null).gt("expires_at", new Date().toISOString()),
+      ]);
+      const statsErrors = [driveFiles.error, legacyFiles.error, unlinkedDriveFiles.error, unlinkedLegacyFiles.error, activeUploads.error].filter(Boolean);
+      if (statsErrors.length) throw statsErrors[0];
+      const stats = { drive_objects: driveFiles.count || 0, legacy_supabase_objects: legacyFiles.count || 0, unlinked_drive_objects: unlinkedDriveFiles.count || 0, unlinked_legacy_objects: unlinkedLegacyFiles.count || 0, active_upload_sessions: activeUploads.count || 0 };
+      return json({ success: true, configured, redirectUri: redirectUri(), accounts: data || [], stats });
     }
     if (action === "oauth_start") {
       if (!Deno.env.get("GOOGLE_CLIENT_ID") || !Deno.env.get("GOOGLE_CLIENT_SECRET") || !Deno.env.get("STORAGE_TOKEN_ENCRYPTION_KEY")) {
