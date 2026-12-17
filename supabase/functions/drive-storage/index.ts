@@ -571,6 +571,9 @@ Deno.serve(async (req: Request) => {
   const action = String(body.action || "");
   try {
     if (action === "secure_legacy_post_media") {
+      if (req.headers.get("origin") !== "https://justice-ulm.vercel.app") {
+        return json({ success: false, error: "Run this one-time storage migration from the live Production site after the final frontend release. Preview environments are blocked." }, 403);
+      }
       const { data: avatarBucket, error: avatarBucketError } = await admin.storage.getBucket("profile-avatars");
       if (avatarBucketError || !avatarBucket?.public) throw new Error("The public profile-avatars bucket is not ready; no post-media changes were made.");
       const { data: legacyProfiles, error: profileQueryError } = await admin.from("profiles")
