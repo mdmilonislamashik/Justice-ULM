@@ -5,7 +5,7 @@ import { supabase } from './lib/supabase'
 type Campaign = {
   id: string; advertiser_id: string; title: string; description: string
   creative_url: string | null; destination_url: string; placement: string
-  audience_location: string; daily_budget: number; total_budget: number
+  audience_location: string; daily_budget: number; total_budget: number; total_spent: number
   start_date: string; end_date: string; status: string; payment_status: string; paid_amount: number | null; payment_reference: string | null; impressions: number
   clicks: number; review_note: string | null; reviewed_by: string | null
   reviewed_at: string | null; created_at: string
@@ -135,7 +135,7 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
       <div className="adapproval-list">{visible.map(c=><article className="adapproval-card" key={c.id}>
         {c.creative_url&&<img src={c.creative_url} alt={c.title} onError={e=>{e.currentTarget.style.display='none'}}/>}
         <div className="adapproval-card-content"><div className="adapproval-card-title"><h4>{c.title}</h4><span className={'adapproval-status '+c.status}>{labels[c.status]||c.status}</span></div>
-          <p>{c.description}</p><div className="adapproval-detail"><span>Advertiser: {c.advertiser_id}</span><span>Placement: {c.placement}</span><span>লোকেশন: {c.audience_location}</span><span>বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')}</span><span>পেমেন্ট: {c.payment_status==='paid'?'যাচাইকৃত':c.payment_status==='pending_review'?'যাচাই চলছে':c.payment_status==='rejected'?'প্রত্যাখ্যাত':'বাকি'}</span>{c.payment_reference&&<span>Transaction ID: {c.payment_reference}</span>}<span>সময়: {c.start_date} → {c.end_date}</span><span>জমা: {new Date(c.created_at).toLocaleString('en-US')}</span></div>
+          <p>{c.description}</p><div className="adapproval-detail"><span>Advertiser: {c.advertiser_id}</span><span>Placement: {c.placement}</span><span>লোকেশন: {c.audience_location}</span><span>মোট বাজেট: ৳{Number(c.total_budget).toLocaleString('en-BD')}</span><span>দৈনিক বাজেট: ৳{Number(c.daily_budget).toLocaleString('en-BD')}</span><span>মোট খরচ: ৳{Number(c.total_spent||0).toLocaleString('en-BD')}</span><span>অবশিষ্ট: ৳{Math.max(0,Number(c.total_budget)-Number(c.total_spent||0)).toLocaleString('en-BD')}</span><span>পেমেন্ট: {c.payment_status==='paid'?'যাচাইকৃত':c.payment_status==='pending_review'?'যাচাই চলছে':c.payment_status==='rejected'?'প্রত্যাখ্যাত':'বাকি'}</span>{c.payment_reference&&<span>Transaction ID: {c.payment_reference}</span>}<span>সময়: {c.start_date} → {c.end_date}</span><span>জমা: {new Date(c.created_at).toLocaleString('en-US')}</span></div>
           <a href={c.destination_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> বিজ্ঞাপনের গন্তব্য দেখুন</a>
           <div className="adapproval-metrics"><span><BarChart3 size={14}/> ভিউ {Number(c.impressions).toLocaleString('en-BD')}</span><span>ক্লিক {Number(c.clicks).toLocaleString('en-BD')}</span></div>
           {c.review_note&&<div className="adapproval-note"><b>রিভিউ নোট:</b> {c.review_note}</div>}
@@ -149,7 +149,7 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
           </div>
         </div>
       </article>)}</div>}
-      <div className="adapproval-footnote">নোট: বিজ্ঞাপন চালু করতে ক্যাম্পেইন অনুমোদন এবং সম্পূর্ণ পেমেন্ট যাচাই দুটোই প্রয়োজন। Feed, Stories ও Sidebar impression ও click server-side ট্র্যাক হয়।</div>
+      <div className="adapproval-footnote">Fixed Daily Charge: প্রতিটি ক্যাম্পেইনের প্রথম যোগ্য ad serve-এ Asia/Dhaka তারিখ অনুযায়ী একবার দৈনিক চার্জ সংরক্ষিত হয়। একই দিনে অতিরিক্ত serve-এ পুনরায় চার্জ হয় না। শেষ দিনের চার্জ অবশিষ্ট মোট বাজেটের বেশি হতে পারে না। পরবর্তী দিনে অবশিষ্ট বাজেট না থাকলে ক্যাম্পেইন স্বয়ংক্রিয়ভাবে সম্পন্ন হয়।<br/>নোট: বিজ্ঞাপন চালু করতে ক্যাম্পেইন অনুমোদন এবং সম্পূর্ণ পেমেন্ট যাচাই দুটোই প্রয়োজন। Feed, Stories ও Sidebar impression ও click server-side ট্র্যাক হয়।</div>
     </div>}
   </section></div>
 }
