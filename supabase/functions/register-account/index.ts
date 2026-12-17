@@ -50,9 +50,26 @@ Deno.serve(async (req: Request) => {
     return Array.from(new Uint8Array(sum), b => b.toString(16).padStart(2, "0")).join("");
   };
 
+  const ipHash = await digest(ip);
+  const deviceHash = await digest(deviceId);
+
+  // Clear abandoned, unclaimed registration attempts after a short safety window.
+  // Claims attached to real Auth users are never removed here.
+  const staleBefore = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { error: staleCleanupError } = await admin
+    .from("registration_claims")
+    .delete()
+    .is("user_id", null)
+    .lt("created_at", staleBefore)
+    .or(`ip_hash.eq.${ipHash},device_hash.eq.${deviceHash}`);
+  if (staleCleanupError) {
+    console.error("stale registration claim cleanup failed", staleCleanupError.message);
+    return reply({ success: false, error: "পুরোনো রেজিস্ট্রেশন যাচাই পরিষ্কার করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।" }, 503);
+  }
+
   const { data: claim, error: claimError } = await admin
     .from("registration_claims")
-    .insert({ ip_hash: await digest(ip), device_hash: await digest(deviceId) })
+    .insert({ ip_hash: ipHash, device_hash: deviceHash })
     .select("id")
     .single();
 
