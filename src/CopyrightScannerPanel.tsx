@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
+type ConfigStatus = { configured:boolean; credentials:{access_key:boolean;access_secret:boolean;host:boolean;host_uses_default:boolean}; sample_limit_bytes:number; supported_formats:string[] };
 type Scan = {
   id:string; post_id:string; status:string; result_type:string; recording_title?:string|null;
   artists?:string[]|null; album?:string|null; label?:string|null; release_date?:string|null;
@@ -16,8 +17,12 @@ export default function CopyrightScannerPanel(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [latest,setLatest]=useState<Scan|null>(null);
+ const [config,setConfig]=useState<ConfigStatus|null>(null);
  const load=useCallback(async()=>{
   if(!supabase)return;
+  const {data:configData,error:configError}=await supabase.functions.invoke("acrcloud-scan",{body:{action:"configuration_status"}});
+  if(!configError&&configData?.success)setConfig(configData as ConfigStatus);
+  else setConfig(null);
   const {data,error}=await supabase.functions.invoke("acrcloud-scan",{body:{action:"list_scans"}});
   if(error||!data?.success){setMessage(data?.error||error?.message||"Scan history could not be loaded.");return;}
   setScans(data.scans||[]);
@@ -37,14 +42,15 @@ export default function CopyrightScannerPanel(){
  return <section style={panel}>
   <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",flexWrap:"wrap"}}>
    <div><b style={{fontSize:16}}>🎧 ACRCloud Audio Fingerprinting</b><div style={{fontSize:12,color:"var(--muted,#667085)",marginTop:3}}>Post/Reel ID দিয়ে অডিও শনাক্তকরণ পরীক্ষা করুন</div></div>
-   <span style={{fontSize:11,fontWeight:800,padding:"5px 9px",borderRadius:99,background:"#dcfce7",color:"#166534"}}>Backend Active</span>
+   <span style={{fontSize:11,fontWeight:800,padding:"5px 9px",borderRadius:99,background:config?.configured?"#dcfce7":"#fff1f0",color:config?.configured?"#166534":"#b42318"}}>{config===null?"Config status unavailable":config.configured?"ACRCloud credentials set":"ACRCloud credentials missing"}</span>
   </div>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
    <input value={postId} onChange={e=>setPostId(e.target.value)} placeholder="Post ID (UUID)" style={{flex:"1 1 250px",minWidth:0,padding:11,borderRadius:10,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
    <button type="button" onClick={()=>void scan()} disabled={busy} style={{...button,opacity:busy ? .65 : 1}}>{busy?"স্ক্যান হচ্ছে…":"অডিও স্ক্যান করুন"}</button>
    <button type="button" onClick={()=>void load()} disabled={busy} style={{...button,background:"var(--surface,#fff)",color:"inherit"}}>Refresh</button>
   </div>
-  <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>নোট: ACRCloud Identify API-তে নমুনা ফাইল ৫ MB-এর কম হতে হবে। বড় ভিডিওর জন্য আলাদা audio extraction ধাপ প্রয়োজন। শনাক্ত অডিও নিজে থেকেই কপিরাইট লঙ্ঘনের প্রমাণ নয়; Admin Review আবশ্যক।</div>
+  <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>নোট: ACRCloud Identify API-তে নমুনা ফাইল ৫,০০০,০০০ বাইটের কম হতে হবে। MP4-সহ সমর্থিত মিডিয়া ফরম্যাট স্ক্যান করা যায়। বড় ফাইলের জন্য আলাদা audio clipping বা ACRCloud File Scanning service দরকার। শনাক্ত অডিও নিজে থেকেই কপিরাইট লঙ্ঘনের প্রমাণ নয়; Admin Review আবশ্যক।</div>
+  {config&&<div style={{fontSize:12,marginTop:7,color:"var(--muted,#667085)"}}>Access Key: {config.credentials.access_key?"Set":"Missing"} · Access Secret: {config.credentials.access_secret?"Set":"Missing"} · Host: {config.credentials.host?"Custom":"Default region"} · Limit: {config.sample_limit_bytes.toLocaleString()} bytes</div>}
   {message&&<div role="status" style={{marginTop:10,padding:10,borderRadius:10,background:"rgba(59,130,246,.08)",fontSize:13,overflowWrap:"anywhere"}}>{message}</div>}
   {latest&&<div style={{marginTop:10,padding:11,borderRadius:11,background:"rgba(34,197,94,.08)",fontSize:13}}>
    <b>{statusLabel(latest.result_type)}</b>
