@@ -51,7 +51,7 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
       supabase.from("platform_expense_payments").select("*").order("payment_date",{ascending:false})
     ]);
     const err=e.error||m.error||p.error;
-    if(err) onNotice("Expense Center লোড করা যায়নি: "+err.message);
+    if(err) onNotice("Unable to load Expense Center: "+err.message);
     setExpenses((e.data||[]) as Expense[]);setMethods((m.data||[]) as Method[]);setPayments((p.data||[]) as Payment[]);
     setLoading(false);
   },[onNotice]);
@@ -65,20 +65,20 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
 
   async function addExpense(ev:React.FormEvent){
     ev.preventDefault();if(!supabase||busy)return;
-    const n=Number(amount);if(!Number.isFinite(n)||n<=0){onNotice("সঠিক বিলের পরিমাণ দিন।");return;}
-    if(billingUrl.trim()){try{const u=new URL(billingUrl);if(!["http:","https:"].includes(u.protocol))throw new Error();}catch{onNotice("Billing URL সঠিক নয়।");return;}}
+    const n=Number(amount);if(!Number.isFinite(n)||n<=0){onNotice("Enter a valid bill amount.");return;}
+    if(billingUrl.trim()){try{const u=new URL(billingUrl);if(!["http:","https:"].includes(u.protocol))throw new Error();}catch{onNotice("Invalid billing URL.");return;}}
     setBusy(true);
     const {error}=await supabase.from("platform_expenses").insert({vendor:vendor.trim(),category,title:title.trim(),amount:n,currency,due_date:dueDate||null,billing_url:billingUrl.trim()||null,recurring,notes:notes.trim()||null,created_by:userId,status:"due"});
-    setBusy(false);if(error){onNotice("বিল সংরক্ষণ হয়নি: "+error.message);return;}
-    setShowExpense(false);setAmount("");setDueDate("");setNotes("");onNotice("খরচের বিল Expense Center-এ যোগ হয়েছে।");await load();
+    setBusy(false);if(error){onNotice("Bill could not be saved: "+error.message);return;}
+    setShowExpense(false);setAmount("");setDueDate("");setNotes("");onNotice("Expense bill added to Expense Center.");await load();
   }
   async function addMethod(ev:React.FormEvent){
     ev.preventDefault();if(!supabase||busy)return;
-    if(!methodLabel.trim()){onNotice("Payment Method-এর নাম দিন।");return;}
+    if(!methodLabel.trim()){onNotice("Enter a name for the payment method.");return;}
     setBusy(true);
     const {error}=await supabase.from("platform_payment_methods").insert({provider,label:methodLabel.trim(),account_holder:accountHolder.trim()||null,account_hint:accountHint.trim()||null,instructions:instructions.trim()||null,created_by:userId});
-    setBusy(false);if(error){onNotice("Payment Method যোগ হয়নি: "+error.message);return;}
-    setShowMethod(false);setMethodLabel("");setAccountHolder("");setAccountHint("");setInstructions("");onNotice("Payment Method যোগ হয়েছে।");await load();
+    setBusy(false);if(error){onNotice("Payment method could not be added: "+error.message);return;}
+    setShowMethod(false);setMethodLabel("");setAccountHolder("");setAccountHint("");setInstructions("");onNotice("Payment method added.");await load();
   }
   function beginPayment(expense:Expense){
     setPaying(expense);setPayAmount(String(Math.max(0,Number(expense.amount)-Number(paidByExpense[expense.id]||0)).toFixed(2)));
@@ -87,70 +87,70 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
   async function recordPayment(ev:React.FormEvent){
     ev.preventDefault();if(!supabase||!paying||busy)return;
     const n=Number(payAmount);const outstanding=Math.max(0,Number(paying.amount)-Number(paidByExpense[paying.id]||0));
-    if(!Number.isFinite(n)||n<=0||n>outstanding+0.001){onNotice("পেমেন্টের পরিমাণ বকেয়া বিলের বেশি হতে পারবে না।");return;}
-    if(!selectedMethod){onNotice("একটি Payment Method নির্বাচন করুন।");return;}
-    if(receiptUrl.trim()){try{const u=new URL(receiptUrl);if(!["http:","https:"].includes(u.protocol))throw new Error();}catch{onNotice("Receipt URL সঠিক নয়।");return;}}
+    if(!Number.isFinite(n)||n<=0||n>outstanding+0.001){onNotice("Payment amount cannot exceed the outstanding balance.");return;}
+    if(!selectedMethod){onNotice("Select a payment method.");return;}
+    if(receiptUrl.trim()){try{const u=new URL(receiptUrl);if(!["http:","https:"].includes(u.protocol))throw new Error();}catch{onNotice("Invalid receipt URL.");return;}}
     setBusy(true);
     const {error}=await supabase.from("platform_expense_payments").insert({expense_id:paying.id,payment_method_id:selectedMethod,amount:n,currency:paying.currency,transaction_reference:reference.trim()||null,receipt_url:receiptUrl.trim()||null,recorded_by:userId,notes:"Admin-entered payment record. Actual settlement is not verified by this app."});
-    if(error){setBusy(false);onNotice("পেমেন্ট রেকর্ড সংরক্ষণ হয়নি: "+error.message);return;}
+    if(error){setBusy(false);onNotice("Payment record could not be saved: "+error.message);return;}
     const newPaid=Number(paidByExpense[paying.id]||0)+n;
     if(newPaid>=Number(paying.amount)-0.001){
       const upd=await supabase.from("platform_expenses").update({status:"paid",updated_at:new Date().toISOString()}).eq("id",paying.id);
-      if(upd.error){setBusy(false);onNotice("পেমেন্ট রেকর্ড হয়েছে, কিন্তু বিলের স্ট্যাটাস আপডেট হয়নি: "+upd.error.message);await load();return;}
+      if(upd.error){setBusy(false);onNotice("Payment was recorded, but the bill status could not be updated: "+upd.error.message);await load();return;}
     }
-    setBusy(false);setPaying(null);onNotice("পেমেন্ট রেকর্ড সংরক্ষিত হয়েছে। ব্যাংক/ওয়ালেট থেকে টাকা কাটা হয়েছে কি না আলাদাভাবে নিশ্চিত করুন।");await load();
+    setBusy(false);setPaying(null);onNotice("Payment record saved. Separately verify whether the money was deducted from the bank or wallet.");await load();
   }
   async function toggleMethod(method:Method){
     if(!supabase||busy)return;setBusy(true);
     const {error}=await supabase.from("platform_payment_methods").update({is_active:!method.is_active,updated_at:new Date().toISOString()}).eq("id",method.id);
-    setBusy(false);if(error)onNotice("Payment Method পরিবর্তন হয়নি: "+error.message);else await load();
+    setBusy(false);if(error)onNotice("Payment method could not be updated: "+error.message);else await load();
   }
   async function cancelExpense(expense:Expense){
-    if(!supabase||busy||!window.confirm("এই বিলটি Cancel করবেন?"))return;setBusy(true);
+    if(!supabase||busy||!window.confirm("Cancel this bill?"))return;setBusy(true);
     const {error}=await supabase.from("platform_expenses").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",expense.id);
-    setBusy(false);if(error)onNotice("বিল Cancel হয়নি: "+error.message);else await load();
+    setBusy(false);if(error)onNotice("Bill could not be cancelled: "+error.message);else await load();
   }
 
   return <section style={{display:"grid",gap:14,color:"var(--text,#172033)"}}>
     <header style={{...panel,background:"linear-gradient(125deg,#0f172a,#1e3a8a 60%,#312e81)",color:"#fff",border:0}}>
       <div style={{fontSize:11,fontWeight:800,letterSpacing:1.1,opacity:.85}}>JUSTICE ULM · FINANCE OPERATIONS</div>
       <h2 style={{fontSize:24,margin:"8px 0 5px",color:"#fff"}}>Expense & Payment Center</h2>
-      <p style={{fontSize:13,lineHeight:1.6,margin:0,color:"#dbeafe"}}>সার্ভার, ডেটাবেস, স্টোরেজ, ডোমেইন, API ও অন্যান্য পরিচালন খরচ এক জায়গায় পরিচালনা করুন।</p>
+      <p style={{fontSize:13,lineHeight:1.6,margin:0,color:"#dbeafe"}}>Manage server, database, storage, domain, API, and other operating expenses in one place.</p>
     </header>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10}}>
-      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>বকেয়া বিল · BDT</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(dueBDT,"BDT")}</div></div>
-      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>বকেয়া বিল · USD</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(dueUSD,"USD")}</div></div>
-      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>মোট বিল</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{expenses.length}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>Outstanding bills · BDT</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(dueBDT,"BDT")}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>Outstanding bills · USD</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(dueUSD,"USD")}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>Total bills</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{expenses.length}</div></div>
       <div style={panel}><small style={{color:"var(--muted,#667085)"}}>Payment Methods</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{activeMethods.length} active</div></div>
     </div>
     <div style={{...panel,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between"}}>
-      <div><b>Payment Methods · Bangladesh</b><p style={{fontSize:12,color:"var(--muted,#667085)",margin:"4px 0 0"}}>bKash, Nagad, Rocket, Bank, Visa/Mastercard, PayPal ও Custom method যোগ করুন। শুধু masked account info রাখুন। PIN, OTP, CVV বা password কখনো সংরক্ষণ করবেন না।</p></div>
+      <div><b>Payment Methods · Bangladesh</b><p style={{fontSize:12,color:"var(--muted,#667085)",margin:"4px 0 0"}}>Add bKash, Nagad, Rocket, Bank, Visa/Mastercard, PayPal, and custom methods. Store masked account information only. Never store a PIN, OTP, CVV, or password.</p></div>
       <button style={primary} onClick={()=>setShowMethod(v=>!v)}>＋ Add Payment Method</button>
     </div>
     {showMethod&&<form onSubmit={addMethod} style={{...panel,display:"grid",gap:10}}>
-      <b>নতুন Payment Method</b>
+      <b>New Payment Method</b>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:9}}>
         <label style={label}>Provider<select style={field} value={provider} onChange={e=>setProvider(e.target.value)}>{providers.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
         <label style={label}>Display Name<input style={field} required value={methodLabel} onChange={e=>setMethodLabel(e.target.value)} placeholder="My bKash / Company card"/></label>
-        <label style={label}>Account Holder<input style={field} value={accountHolder} onChange={e=>setAccountHolder(e.target.value)} placeholder="নাম"/></label>
+        <label style={label}>Account Holder<input style={field} value={accountHolder} onChange={e=>setAccountHolder(e.target.value)} placeholder="Name"/></label>
         <label style={label}>Masked Account / Number<input style={field} value={accountHint} onChange={e=>setAccountHint(e.target.value)} placeholder="01******123 / **** 1234"/></label>
       </div>
-      <label style={label}>নির্দেশনা / Notes<textarea style={field} rows={2} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="যেমন: Personal wallet / bank branch / payment notes"/></label>
+      <label style={label}>Instructions / Notes<textarea style={field} rows={2} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="e.g. Personal wallet / bank branch / payment notes"/></label>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={primary} disabled={busy}>Save Method</button><button type="button" style={button} onClick={()=>setShowMethod(false)}>Cancel</button></div>
     </form>}
     {activeMethods.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:9}}>{activeMethods.map(m=><article key={m.id} style={panel}><b>{providers.find(p=>p[0]===m.provider)?.[1]||m.provider}</b><div style={{fontSize:13,marginTop:5}}>{m.label}</div><small style={{color:"var(--muted,#667085)"}}>{m.account_holder||"—"} · {m.account_hint||"Account details not added"}</small>{m.instructions&&<p style={{fontSize:12,whiteSpace:"pre-wrap"}}>{m.instructions}</p>}<button style={button} disabled={busy} onClick={()=>void toggleMethod(m)}>{m.is_active?"Deactivate":"Activate"}</button></article>)}</div>}
     <div style={{...panel,display:"flex",justifyContent:"space-between",gap:9,alignItems:"center",flexWrap:"wrap"}}>
-      <div><b>Platform Expenses</b><p style={{fontSize:12,color:"var(--muted,#667085)",margin:"4px 0 0"}}>Vendor invoice/billing page খুলুন, তারপর বাস্তবে পেমেন্ট করে এখানে Transaction Reference দিয়ে রেকর্ড করুন।</p></div>
+      <div><b>Platform Expenses</b><p style={{fontSize:12,color:"var(--muted,#667085)",margin:"4px 0 0"}}>Open the vendor invoice or billing page, complete the payment, then record it here with the transaction reference.</p></div>
       <button style={primary} onClick={()=>setShowExpense(v=>!v)}>＋ Add Expense / Bill</button>
     </div>
     {showExpense&&<form onSubmit={addExpense} style={{...panel,display:"grid",gap:10}}>
-      <b>নতুন খরচ / বিল</b>
+      <b>New Expense / Bill</b>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:9}}>
         <label style={label}>Vendor<input style={field} required value={vendor} onChange={e=>setVendor(e.target.value)} placeholder="Vercel / Supabase / Google"/></label>
         <label style={label}>Category<select style={field} value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
         <label style={label}>Bill Title<input style={field} required value={title} onChange={e=>setTitle(e.target.value)} placeholder="Monthly server bill"/></label>
         <label style={label}>Amount<input style={field} required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-        <label style={label}>Currency<select style={field} value={currency} onChange={e=>setCurrency(e.target.value as "BDT"|"USD")}><option value="BDT">BDT · টাকা</option><option value="USD">USD · Dollar</option></select></label>
+        <label style={label}>Currency<select style={field} value={currency} onChange={e=>setCurrency(e.target.value as "BDT"|"USD")}><option value="BDT">BDT · Taka</option><option value="USD">USD · Dollar</option></select></label>
         <label style={label}>Due Date<input style={field} type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>
         <label style={label}>Recurring<select style={field} value={recurring} onChange={e=>setRecurring(e.target.value)}><option value="one_time">One-time</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
         <label style={label}>Vendor Billing URL<input style={field} type="url" value={billingUrl} onChange={e=>setBillingUrl(e.target.value)} placeholder="https://..."/></label>
@@ -158,11 +158,11 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
       <label style={label}>Notes<textarea style={field} rows={2} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={primary} disabled={busy}>Save Expense</button><button type="button" style={button} onClick={()=>setShowExpense(false)}>Cancel</button></div>
     </form>}
-    <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{[["all","সব বিল"],["due","বকেয়া"],["paid","পরিশোধিত"]].map(([v,l])=><button key={v} style={{...button,background:filter===v?"#1d4ed8":"var(--surface,#fff)",color:filter===v?"#fff":"inherit"}} onClick={()=>setFilter(v)}>{l}</button>)}</div>
-    {loading?<div style={panel}>খরচ ও পেমেন্ট লোড হচ্ছে…</div>:shown.length===0?<div style={panel}>এখনো কোনো খরচের বিল যোগ করা হয়নি। Add Expense / Bill থেকে শুরু করুন।</div>:<div style={{display:"grid",gap:10}}>{shown.map(e=>{
+    <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{[["all","All Bills"],["due","Outstanding"],["paid","Paid"]].map(([v,l])=><button key={v} style={{...button,background:filter===v?"#1d4ed8":"var(--surface,#fff)",color:filter===v?"#fff":"inherit"}} onClick={()=>setFilter(v)}>{l}</button>)}</div>
+    {loading?<div style={panel}>Loading expenses and payments…</div>:shown.length===0?<div style={panel}>No expense bills have been added yet. Start with Add Expense / Bill.</div>:<div style={{display:"grid",gap:10}}>{shown.map(e=>{
       const paid=Number(paidByExpense[e.id]||0);const outstanding=Math.max(0,Number(e.amount)-paid);const method=payments.filter(p=>p.expense_id===e.id);
       return <article key={e.id} style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><div><small style={{color:"var(--muted,#667085)"}}>{e.vendor} · {categories.find(c=>c[0]===e.category)?.[1]||e.category}</small><h3 style={{fontSize:17,margin:"4px 0"}}>{e.title}</h3><small style={{color:"var(--muted,#667085)"}}>Due: {e.due_date||"Not set"} · {e.recurring}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:19}}>{money(Number(e.amount),e.currency)}</b><div style={{fontSize:12,color:outstanding>0?"#b45309":"#15803d",fontWeight:800}}>{outstanding>0?"বকেয়া "+money(outstanding,e.currency):"পরিশোধিত"}</div></div></div>
+        <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><div><small style={{color:"var(--muted,#667085)"}}>{e.vendor} · {categories.find(c=>c[0]===e.category)?.[1]||e.category}</small><h3 style={{fontSize:17,margin:"4px 0"}}>{e.title}</h3><small style={{color:"var(--muted,#667085)"}}>Due: {e.due_date||"Not set"} · {e.recurring}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:19}}>{money(Number(e.amount),e.currency)}</b><div style={{fontSize:12,color:outstanding>0?"#b45309":"#15803d",fontWeight:800}}>{outstanding>0?"Outstanding "+money(outstanding,e.currency):"Paid"}</div></div></div>
         {e.notes&&<p style={{fontSize:12,whiteSpace:"pre-wrap"}}>{e.notes}</p>}
         <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:10}}>
           {e.billing_url&&<button style={button} onClick={()=>window.open(e.billing_url!,"_blank","noopener,noreferrer")}>Open Vendor Billing ↗</button>}
@@ -173,12 +173,12 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
       </article>
     })}</div>}
     {paying&&<div style={{position:"fixed",inset:0,zIndex:99999,background:"rgba(15,23,42,.65)",display:"grid",placeItems:"center",padding:16}}><form onSubmit={recordPayment} style={{...panel,width:"min(520px,100%)",display:"grid",gap:11,maxHeight:"90vh",overflow:"auto"}}>
-      <h3 style={{margin:0}}>পেমেন্ট রেকর্ড করুন</h3><p style={{fontSize:13,margin:0}}>{paying.vendor} · {paying.title}<br/>বকেয়া: <b>{money(Math.max(0,Number(paying.amount)-Number(paidByExpense[paying.id]||0)),paying.currency)}</b></p>
-      <label style={label}>Payment Method<select style={field} required value={selectedMethod} onChange={e=>setSelectedMethod(e.target.value)}><option value="">নির্বাচন করুন</option>{activeMethods.map(m=><option key={m.id} value={m.id}>{providers.find(p=>p[0]===m.provider)?.[1]||m.provider} · {m.label}</option>)}</select></label>
+      <h3 style={{margin:0}}>Record Payment</h3><p style={{fontSize:13,margin:0}}>{paying.vendor} · {paying.title}<br/>Outstanding: <b>{money(Math.max(0,Number(paying.amount)-Number(paidByExpense[paying.id]||0)),paying.currency)}</b></p>
+      <label style={label}>Payment Method<select style={field} required value={selectedMethod} onChange={e=>setSelectedMethod(e.target.value)}><option value="">Select</option>{activeMethods.map(m=><option key={m.id} value={m.id}>{providers.find(p=>p[0]===m.provider)?.[1]||m.provider} · {m.label}</option>)}</select></label>
       <label style={label}>Amount ({paying.currency})<input style={field} required type="number" min="0.01" max={Math.max(0,Number(paying.amount)-Number(paidByExpense[paying.id]||0))} step="0.01" value={payAmount} onChange={e=>setPayAmount(e.target.value)}/></label>
       <label style={label}>Transaction ID / Reference<input style={field} value={reference} onChange={e=>setReference(e.target.value)} placeholder="bKash TxnID / bank reference / receipt ID"/></label>
       <label style={label}>Receipt URL (optional)<input style={field} type="url" value={receiptUrl} onChange={e=>setReceiptUrl(e.target.value)} placeholder="https://..."/></label>
-      <div style={{padding:10,borderRadius:9,background:"#fff7ed",color:"#9a3412",fontSize:12,lineHeight:1.5}}>এটি শুধু পেমেন্টের রেকর্ড। এই অ্যাপ থেকে সরাসরি টাকা পাঠানো বা Vendor-এর বিল পরিশোধ হয় না। Vendor-এর পেমেন্ট সফল হয়েছে নিশ্চিত হওয়ার পরই রেকর্ড করুন।</div>
+      <div style={{padding:10,borderRadius:9,background:"#fff7ed",color:"#9a3412",fontSize:12,lineHeight:1.5}}>This only records a payment. This app does not transfer money or pay vendor bills directly. Record the payment only after confirming that the vendor payment succeeded.</div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={primary} disabled={busy||!activeMethods.length}>Save Payment Record</button><button type="button" style={button} onClick={()=>setPaying(null)}>Close</button></div>
     </form></div>}
   </section>;
