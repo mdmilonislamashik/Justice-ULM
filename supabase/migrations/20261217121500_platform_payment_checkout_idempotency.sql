@@ -1,0 +1,1 @@
+create unique index if not exists platform_payment_one_open_checkout_per_expense on public.platform_payment_transactions(expense_id) where status in ('pending','processing');
