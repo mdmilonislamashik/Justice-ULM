@@ -373,6 +373,7 @@ export default function App() {
   const [homeNavigating, setHomeNavigating] = useState(false)
   const reactionPressTimer = useRef<number | null>(null)
   const reactionLongPressTriggered = useRef(false)
+  const reactionInFlightPostIds = useRef<Set<string>>(new Set())
   const [authInitialized, setAuthInitialized] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
   useEffect(() => { if (!homeNavigating) return; const timer = window.setTimeout(() => setHomeNavigating(false), 380); return () => window.clearTimeout(timer) }, [homeNavigating])
@@ -1520,11 +1521,33 @@ export default function App() {
     void selectPostReaction(post, 'like')
   }
 
+  function playReactionSound() {
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+      if (!AudioContextClass) return
+      const context = new AudioContextClass()
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(660, context.currentTime)
+      oscillator.frequency.exponentialRampToValueAtTime(880, context.currentTime + 0.055)
+      gain.gain.setValueAtTime(0.0001, context.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.11)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start()
+      oscillator.stop(context.currentTime + 0.12)
+      oscillator.onended = () => { void context.close() }
+    } catch { /* Audio is optional; reactions must still work when sound is unavailable. */ }
+  }
+
   async function selectPostReaction(post: Post, reactionType: string) {
     reactionLongPressTriggered.current = false
-    if (!supabase || !session || busy) return
+    if (!supabase || !session || reactionInFlightPostIds.current.has(post.id)) return
+    reactionInFlightPostIds.current.add(post.id)
+    playReactionSound()
     const existing = (post.likes || []).find(x => x.user_id === session.user.id)
-    setBusy(true)
     try {
       let result
       if (existing?.reaction_type === reactionType) {
@@ -1540,7 +1563,7 @@ export default function App() {
     } catch (error: any) {
       setNotice(error?.message || 'রিঅ্যাকশন সংরক্ষণ করা যায়নি।')
     } finally {
-      setBusy(false)
+      reactionInFlightPostIds.current.delete(post.id)
     }
   }
 
