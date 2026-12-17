@@ -1132,7 +1132,8 @@ export default function App() {
           .select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_id_fkey(id,display_name,username,avatar_url)')
           .in('id', sharedOriginalIds)
         if (originalsError) setNotice('শেয়ার করা মূল পোস্ট লোড করা যায়নি: ' + originalsError.message)
-        const originalMap = new Map<string, any>((originals || []).map((original: any) => [original.id, original]))
+        const resolvedOriginals = await resolveDrivePostMedia((originals || []) as Post[])
+        const originalMap = new Map<string, any>(resolvedOriginals.map((original: any) => [original.id, original]))
         rows = rows.map(post => ({ ...post, shared_post: post.shared_post_id ? originalMap.get(post.shared_post_id) || null : null }))
       }
       if (postCollection === 'feed') {
