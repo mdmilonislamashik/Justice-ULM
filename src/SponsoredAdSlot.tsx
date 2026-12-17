@@ -63,6 +63,11 @@ export default function SponsoredAdSlot({ userId, placement = "feed" }: { userId
     if (!ad) return;
     let destination = ad.destination_url;
     if (supabase) {
+      // A click implies the creative was viewed; the database deduplicates this
+      // against the visibility-based impression event.
+      await supabase.functions.invoke("ads-api", {
+        body: { action: "track_impression", campaign_id: ad.id },
+      });
       const { data } = await supabase.functions.invoke("ads-api", {
         body: { action: "track_click", campaign_id: ad.id },
       });
