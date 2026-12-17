@@ -162,6 +162,20 @@ Deno.serve(async (req: Request) => {
       const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
       if (deleteError) throw deleteError;
 
+      // Registration claims are intentionally not FK-cascaded from auth.users.
+      // Remove the deleted account's claim so its unique IP/device hashes are released.
+      const { error: claimCleanupError } = await admin
+        .from("registration_claims")
+        .delete()
+        .eq("user_id", targetId);
+      if (claimCleanupError) {
+        console.error("registration claim cleanup failed", claimCleanupError.message);
+        return reply({
+          success: false,
+          error: "Auth অ্যাকাউন্ট মুছে গেছে, কিন্তু IP/ডিভাইস রেজিস্ট্রেশন লক পরিষ্কার করা যায়নি। Admin-এর সহায়তা প্রয়োজন।",
+        }, 500);
+      }
+
       const buckets = ["post-media", "marketplace-images", "kyc-documents", "chat-attachments"];
       for (const bucket of buckets) {
         const paths: string[] = [];
