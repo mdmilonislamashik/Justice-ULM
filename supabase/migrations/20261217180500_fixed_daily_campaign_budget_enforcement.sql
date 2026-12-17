@@ -56,6 +56,16 @@ begin
     raise exception 'Unsupported ad placement';
   end if;
 
+  update public.ad_campaigns c
+  set status = 'completed'
+  where c.status = 'active'
+    and c.payment_status = 'paid'
+    and c.total_spent >= c.total_budget
+    and not exists (
+      select 1 from private.ad_campaign_daily_charges d
+      where d.campaign_id = c.id and d.charge_day = v_day
+    );
+
   select c.* into v_campaign
   from public.ad_campaigns c
   left join public.profiles p on p.id = p_viewer_id
