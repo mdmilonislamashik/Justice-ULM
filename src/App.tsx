@@ -1011,7 +1011,9 @@ export default function App() {
     }
     void refreshSocialNotifications()
     const channel = supabase.channel('justice-social-notifications-'+userId).on('postgres_changes',{event:'INSERT',schema:'public',table:'social_notifications',filter:'user_id=eq.'+userId},()=>{void refreshSocialNotifications()}).subscribe()
-    return ()=>{active=false;void supabase?.removeChannel(channel)}
+    // Keep the in-app notification list fresh if a Realtime connection is interrupted.
+    const refreshTimer = window.setInterval(() => { void refreshSocialNotifications() }, 30000)
+    return ()=>{active=false;window.clearInterval(refreshTimer);void supabase?.removeChannel(channel)}
   },[session?.user?.id])
 
   async function markSocialNotificationRead(id:string) {
