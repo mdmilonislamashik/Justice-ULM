@@ -172,8 +172,8 @@ begin
     return jsonb_build_object('success', false, 'counted', false, 'error', 'Click requires a valid impression');
   end if;
 
-  insert into private.ad_campaign_events(campaign_id,viewer_id,event_type)
-  values(p_campaign_id,p_viewer_id,p_event_type)
+  insert into private.ad_campaign_events(campaign_id,viewer_id,event_type,event_day)
+  values(p_campaign_id,p_viewer_id,p_event_type,v_day)
   on conflict (campaign_id,viewer_id,event_type,event_day) do nothing
   returning id into v_inserted;
 
