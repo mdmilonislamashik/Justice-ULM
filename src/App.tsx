@@ -368,7 +368,6 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [authInitialized, setAuthInitialized] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
-  const [routeLoading, setRouteLoading] = useState(false)
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -871,6 +870,33 @@ export default function App() {
     if (item.post) setPosts(old => [item.post as Post, ...old.filter(p=>p.id!==item.post.id)])
     setPostCollection('feed'); clearActiveRoute()
     window.setTimeout(()=>{ const el=document.getElementById('post-'+postId); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); else document.getElementById('feed')?.scrollIntoView({behavior:'smooth',block:'start'}) },180)
+  }
+
+  function goHome() {
+    setActiveSocialSection(null)
+    setActivePrimaryNav('News Feed')
+    setPostCollection('feed')
+    setViewedProfile(null)
+    setShowMainMenu(false)
+    setShowSettings(false)
+    setShowProfileSettings(false)
+    setShowProfileManagementCenter(false)
+    setShowSecuritySettings(false)
+    setShowHelpSupport(false)
+    setShowAddAccount(false)
+    setShowKycPanel(false)
+    setShowGlobalSearch(false)
+    setShowSocialNotifications(false)
+    setLawLibraryOpen(false)
+    setConfirmDialog(null)
+    setEditDialog(null)
+    setReportPostTarget(null)
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function closePostActionMenus() {
+    document.querySelectorAll<HTMLDetailsElement>('.post-options[open]').forEach(menu => menu.removeAttribute('open'))
   }
 
   function closeSocialSection() {
@@ -1543,18 +1569,27 @@ export default function App() {
   }
 
 
-  async function updatePostFields(post: Post, patch: Record<string, unknown>, success: string) {
-    if (!supabase || !session || post.user_id !== session.user.id) return
+  async function updatePostFields(post: Post, patch: Record<string, unknown>, success: string): Promise<boolean> {
+    if (!supabase || !session || post.user_id !== session.user.id) return false
     setBusy(true)
-    const { data, error } = await supabase.from('posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', post.id).eq('user_id', session.user.id).select('id').maybeSingle()
-    setBusy(false)
-    if (error || !data) { setNotice(error?.message || 'পোস্ট আপডেট করা যায়নি।'); return }
-    setNotice(success)
-    setViewedProfilePosts(current => current.map(item => item.id === post.id ? ({ ...item, ...patch } as Post) : item))
-    await loadPosts()
+    try {
+      const { data, error } = await supabase.from('posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', post.id).eq('user_id', session.user.id).select('id').maybeSingle()
+      if (error || !data) { setNotice(error?.message || 'পোস্ট আপডেট করা যায়নি।'); return false }
+      setNotice(success)
+      setViewedProfilePosts(current => current.map(item => item.id === post.id ? ({ ...item, ...patch } as Post) : item))
+      closePostActionMenus()
+      await loadPosts()
+      return true
+    } catch (error: any) {
+      setNotice(error?.message || 'পোস্ট আপডেট করা যায়নি।')
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function editPost(post: Post) {
+    closePostActionMenus()
     const codeProject = decodeCodePost(post.content)
     setEditDialog({ post, value: codeProject?.code ?? post.content, codeMode: !!codeProject })
   }
@@ -1564,9 +1599,9 @@ export default function App() {
     if (!value.trim()) { setNotice('Post text cannot be empty.'); return }
     const codeProject = decodeCodePost(post.content)
     const nextContent = codeMode && codeProject ? encodeCodePost({ ...codeProject, code: value }, codeProject.caption || '') : value.trim()
-    if (nextContent === post.content) { setEditDialog(null); return }
-    await updatePostFields(post, { content: nextContent }, codeMode ? 'Code project updated.' : 'Post updated.')
-    setEditDialog(null)
+    if (nextContent === post.content) { setEditDialog(null); closePostActionMenus(); return }
+    const saved = await updatePostFields(post, { content: nextContent }, codeMode ? 'Code project updated.' : 'Post updated.')
+    if (saved) setEditDialog(null)
   }
 
   async function toggleAiContent(post: Post) {
@@ -1611,7 +1646,7 @@ export default function App() {
       setConfirmDialog(null)
       const { error } = await client.from('posts').delete().eq('id', post.id).eq('user_id', ownerId).not('trashed_at', 'is', null)
       if (error) setNotice('পোস্ট মুছতে সমস্যা হয়েছে: ' + error.message)
-      else { setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); await loadPosts() }
+      else { closePostActionMenus(); setNotice('পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); await loadPosts() }
     }})
   }
 
@@ -1892,7 +1927,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand" aria-label="Justice ULM home and library">
         <button type="button" className="brand-mark brand-library-button" onClick={() => { setLawLibraryOpen(true); setLawSearch(''); window.history.pushState({ justicePage: 'legal-library' }, '', '#legal-library'); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }} aria-label="Open Justice ULM Legal Library" title="Justice Library"><Scale size={23}/></button>
-        <button type="button" className="brand-home-button" onClick={() => { setRouteLoading(true); setLawLibraryOpen(false); clearActiveRoute(); setPostCollection('feed'); setActivePrimaryNav('News Feed'); window.history.replaceState(null, '', window.location.pathname + window.location.search); window.setTimeout(() => { document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setRouteLoading(false); }, 520); }} aria-label="Go to Justice ULM home page" title="Home"><span>Justice <b>ULM</b></span><small>Your Voice. Your Rights. Your Justice.</small></button>
+        <button type="button" className="brand-home-button" onClick={goHome} aria-label="Go to Justice ULM home page" title="Home"><span>Justice <b>ULM</b></span><small>Your Voice. Your Rights. Your Justice.</small></button>
       </div>
       <div className="top-actions">{session && <><button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button><div className="top-notification-wrap"><button type="button" className={"icon-btn notification-trigger "+(showSocialNotifications?"active":"")} aria-label={unreadSocialNotificationCount ? "Notifications, "+unreadSocialNotificationCount+" unread" : "Notifications"} title="Notifications" aria-expanded={showSocialNotifications} onClick={()=>setShowSocialNotifications(value=>!value)}><Bell size={19}/>{unreadSocialNotificationCount>0&&<span className="top-notification-badge">{unreadSocialNotificationCount>99?"99+":unreadSocialNotificationCount}</span>}</button>{showSocialNotifications && <section className="social-notification-panel" aria-label="Notifications"><header className="social-notification-heading"><div><strong>Notifications</strong><small>{unreadSocialNotificationCount ? unreadSocialNotificationCount+' unread' : 'You are all caught up'}</small></div><div className="social-notification-header-actions"><button type="button" onClick={()=>void markAllSocialNotificationsRead()} disabled={!unreadSocialNotificationCount}>Mark all as read</button><button type="button" onClick={()=>setShowSocialNotifications(false)} aria-label="Close notifications"><X size={16}/></button></div></header><nav className="social-notification-filters" aria-label="Notification filters"><button type="button" className={notificationFilter==='all'?'active':''} onClick={()=>setNotificationFilter('all')}>All</button><button type="button" className={notificationFilter==='unread'?'active':''} onClick={()=>setNotificationFilter('unread')}>Unread{unreadSocialNotificationCount>0?' ('+unreadSocialNotificationCount+')':''}</button></nav>{(notificationFilter==='unread'?socialNotifications.filter((item:any)=>!item.is_read):socialNotifications).length ? (notificationFilter==='unread'?socialNotifications.filter((item:any)=>!item.is_read):socialNotifications).map((item:any)=>{const actor=socialNotificationActors[item.actor_id]||{};const type=String(item.notification_type||'');const symbol=type==='like'?'♥':type==='comment'||type==='comment_reply'?'▤':type==='follow'?'＋':type==='share'?'↗':'•';return <button type="button" key={item.id} className={"social-notification-item "+(!item.is_read?"unread":"")} onClick={()=>void openSocialNotification(item)}><span className="social-notification-avatar">{actor.avatar_url?<img src={actor.avatar_url} alt=""/>:<span>{(actor.display_name||actor.username||'U').slice(0,1).toUpperCase()}</span>}<i>{symbol}</i></span><span className="social-notification-copy"><b>{actor.display_name||actor.username||'A Justice ULM member'} <span>{item.message}</span></b><small>{new Date(item.created_at).toLocaleString()}</small></span>{!item.is_read&&<span className="social-notification-unread-dot"/>}</button>}) : <div className="social-notification-empty"><Bell size={25}/><b>{notificationFilter==='unread'?'No unread notifications':'No notifications yet'}</b><span>Likes, comments, follows and shares will appear here.</span></div>}</section>}</div></>}<label className="language-switcher" style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid var(--border,#d0d5dd)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text,#172033)",fontSize:12,fontWeight:750}}><span aria-hidden="true">🌐</span><select aria-label="Website language" value={preferredLanguage} onChange={e=>{const next=e.target.value as "bn"|"en";setPreferredLanguage(next);localStorage.setItem("justice-ulm-site-language",next)}} style={{maxWidth:86,border:0,outline:0,background:"transparent",color:"inherit",font:"inherit"}}><option value="bn">বাংলা</option><option value="en">English</option></select></label><button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
     </header>
@@ -1910,7 +1945,7 @@ export default function App() {
         
       </aside>
       <section className="feed" id="feed">
-        <div className="hero"><div><button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={() => { setRouteLoading(true); window.location.hash = ""; window.scrollTo({ top: 0, behavior: "smooth" }); window.setTimeout(() => setRouteLoading(false), 650); }}>JUSTICE ULM</button><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
+        <div className="hero"><div><button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={goHome}>JUSTICE ULM</button><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
         {!isSupabaseConfigured && <div className="notice warning">Supabase সংযোগের তথ্য সেট করা হয়নি। `.env.example` কপি করে `.env.local` তৈরি করুন এবং আপনার Publishable Key বসান।</div>}
         {notice && <div className="notice">{notice}</div>}
 
