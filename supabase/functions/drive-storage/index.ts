@@ -251,7 +251,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", fileObjectId).maybeSingle();
     if (fileError) return json({ success: false, error: "Media record could not be checked." }, 500);
     if (!fileObject) return json({ success: false, error: "Media record was not found." }, 404);
-    if (!(await canViewMedia(admin, fileObject, "__public__"))) return json({ success: false, error: "এই মিডিয়া Public নয় অথবা দেখার অনুমতি নেই।" }, 403);
+    if (!(await canViewMedia(admin, fileObject, "__public__"))) return json({ success: false, error: "This media is not public or you do not have permission to view it." }, 403);
     const ticket = await makeTicket(fileObjectId, "__public__");
     return json({ success: true, mediaUrl: supabaseUrl + "/functions/v1/drive-storage?action=media&ticket=" + encodeURIComponent(ticket) });
   }
@@ -559,7 +559,7 @@ Deno.serve(async (req: Request) => {
       }
       const { data: adminFlag } = await caller.rpc("is_ad_center_admin");
       const allowAdmin = adminFlag === true;
-      if (!(await canViewMedia(admin, fileObject, authData.user.id, allowAdmin))) return json({ success: false, error: "এই মিডিয়া দেখার অনুমতি নেই।" }, 403);
+      if (!(await canViewMedia(admin, fileObject, authData.user.id, allowAdmin))) return json({ success: false, error: "You do not have permission to view this media." }, 403);
       const ticket = await makeTicket(fileObjectId, authData.user.id, allowAdmin);
       return json({ success: true, mediaUrl: supabaseUrl + "/functions/v1/drive-storage?action=media&ticket=" + encodeURIComponent(ticket) });
     }
