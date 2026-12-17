@@ -69,7 +69,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
   }
   async function openAdminMedia(postId:string){
     if(!supabase)return;
-    const popup=window.open("about:blank","_blank");
+    const popup=window.open("about:blank","_blank");if(popup)popup.opener=null;
     try{
       const {data,error}=await supabase.functions.invoke("drive-storage",{body:{action:"media_ticket",post_id:postId}});
       if(error||!data?.success||!data?.mediaUrl)throw new Error(data?.error||error?.message||"মিডিয়া লিংক তৈরি করা যায়নি।");
