@@ -22,7 +22,7 @@ export default function CreatorDashboard({userId,onClose,onNotice}:{userId:strin
 
  async function openCreatorMedia(postId:string){
   if(!supabase)return
-  const popup=window.open('about:blank','_blank')
+  const popup=window.open('about:blank','_blank');if(popup)popup.opener=null
   try{
    const {data,error}=await supabase.functions.invoke('drive-storage',{body:{action:'media_ticket',post_id:postId}})
    if(error||!data?.success||!data?.mediaUrl)throw new Error(data?.error||error?.message||'মিডিয়া লিংক তৈরি করা যায়নি।')
