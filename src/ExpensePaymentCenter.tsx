@@ -72,7 +72,7 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
   const paidUSD=expenses.filter(e=>e.currency==="USD").reduce((s,e)=>s+Number(paidByExpense[e.id]||0),0);
   async function startGatewayCheckout(){
     if(!supabase||!gatewayPaying||gatewayBusy)return;
-    if(!/^01[3-9]\\d{8}$/.test(billingPhone.trim())){onNotice("সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)।");return;}
+    if(!/^01[3-9]\d{8}$/.test(billingPhone.trim())){onNotice("সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)।");return;}
     setGatewayBusy(true);
     const {data,error}=await supabase.functions.invoke("platform-billing",{body:{action:"create_checkout",expenseId:gatewayPaying.id,provider:gatewayProvider,phone:billingPhone.trim()}});
     setGatewayBusy(false);
