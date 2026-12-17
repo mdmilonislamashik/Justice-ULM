@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Clapperboard, Heart, MessageCircle, Plus, UploadCloud, X, Volume2, VolumeX, RefreshCw, Share2 } from 'lucide-react'
 import { supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
+import SponsoredAdSlot from './SponsoredAdSlot'
 
 type Reel = {
   id: string; user_id: string; content: string; media_url: string; media_type: string
@@ -295,7 +296,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       .reels-brand h1{font-size:21px;margin:0}.reels-brand p{margin:3px 0 0;color:#a8b6d2;font-size:12px}
       .reels-action{border:1px solid #64748b88;background:linear-gradient(145deg,#273a60,#15233e);color:white;border-radius:14px;padding:11px 15px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;box-shadow:5px 6px 14px #02061788}
       .reels-layout{max-width:1120px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
-      .reels-stream{display:grid;gap:18px;max-height:calc(100vh - 110px);overflow:auto;scroll-snap-type:y mandatory;padding:2px 4px 16px}
+      .reels-stream{display:grid;gap:18px;max-height:calc(100vh - 110px);overflow:auto;scroll-snap-type:y mandatory;padding:2px 4px 16px}.reel-sequence{display:grid;gap:18px}
       .reel-card{min-height:min(76vh,760px);scroll-snap-align:start;position:relative;border:1px solid #ffffff20;border-radius:26px;overflow:hidden;background:linear-gradient(145deg,#1b2944,#0b1222);box-shadow:12px 14px 32px #02061799;display:flex;align-items:center;justify-content:center}
       .reel-video{width:100%;height:min(76vh,760px);object-fit:contain;background:#050812}
       .reel-overlay{position:absolute;inset:auto 0 0;padding:60px 22px 20px;background:linear-gradient(transparent,#030712e8);pointer-events:none}
@@ -316,11 +317,11 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       error ? <div className="reels-error"><b>Reels এখন খোলা যাচ্ছে না</b><p>{error}</p><button className="reels-action" onClick={() => void load()}>আবার চেষ্টা করুন</button></div> :
       <div className="reels-layout">
         <section className="reels-stream" aria-label="Reels feed">
-          {reels.length ? reels.map((reel,index) => <article className="reel-card" id={'reel-' + reel.id} data-reel-id={reel.id} key={reel.id} onMouseEnter={() => setActive(index)}>
+          {reels.length ? reels.map((reel,index) => <div className="reel-sequence" key={reel.id}><article className="reel-card" id={'reel-' + reel.id} data-reel-id={reel.id} key={reel.id} onMouseEnter={() => setActive(index)}>
             <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url || undefined} poster={reel.reel_cover_url || undefined} controls playsInline loop muted={muted} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
             <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
             <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>{reel.likes?.length || 0}</small><button onClick={() => void openComments(reel)} aria-label="Comments"><MessageCircle/></button><small>{reel.comments?.length || 0}</small><button onClick={() => setMuted(v => !v)} aria-label="Toggle sound">{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={async () => { const url = window.location.origin + '/#/reels?reel=' + reel.id; try { if (navigator.share) await navigator.share({ title: 'JUSTICE ULM Reel', url }); else { await navigator.clipboard.writeText(url); onNotice('Reel লিংক কপি হয়েছে।'); } } catch (err) { if (!(err instanceof Error && err.name === 'AbortError')) onNotice('Reel শেয়ার করা যায়নি।'); } }} aria-label="Share"><Share2/></button><small>Share</small></div>
-          </article>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
+          </article>{(index + 1) % 3 === 0 && <SponsoredAdSlot userId={userId} placement="stories"/>}</div>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
         </section>
         <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ২৫ MB</li><li>Public, Followers ও Private privacy</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
       </div>}
