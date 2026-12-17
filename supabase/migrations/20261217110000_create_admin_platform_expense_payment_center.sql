@@ -48,8 +48,9 @@ revoke all on public.platform_expenses, public.platform_payment_methods, public.
 revoke all on public.platform_expenses, public.platform_payment_methods, public.platform_expense_payments from authenticated;
 grant select, insert, update, delete on public.platform_expenses, public.platform_payment_methods, public.platform_expense_payments to authenticated;
 drop policy if exists platform_expenses_admin_all on public.platform_expenses;
-create policy platform_expenses_admin_all on public.platform_expenses for all to authenticated using (public.admin_control_is_admin((select auth.uid())) or public.is_ad_center_admin()) with check (public.admin_control_is_admin((select auth.uid())) or public.is_ad_center_admin());
+create policy platform_expenses_admin_all on public.platform_expenses for all to authenticated using (public.is_ad_center_admin()) with check (public.is_ad_center_admin());
 drop policy if exists platform_payment_methods_admin_all on public.platform_payment_methods;
-create policy platform_payment_methods_admin_all on public.platform_payment_methods for all to authenticated using (public.admin_control_is_admin((select auth.uid())) or public.is_ad_center_admin()) with check (public.admin_control_is_admin((select auth.uid())) or public.is_ad_center_admin());
+create policy platform_payment_methods_admin_all on public.platform_payment_methods for all to authenticated using (public.is_ad_center_admin()) with check (public.is_ad_center_admin());
 drop policy if exists platform_expense_payments_admin_all on public.platform_expense_payments;
-create policy platform_expense_payments_admin_all on public.platform_expense_payments for all to authenticated using (public.admin_control_is_admin((select auth.uid())) or public.is_ad_center_admin()) with check (public.admin_control_is_admin((select auth.uid())) or public.is_ad_center_admin());
+create policy platform_expense_payments_admin_all on public.platform_expense_payments for all to authenticated using (public.is_ad_center_admin()) with check (public.is_ad_center_admin());
+grant execute on function public.is_ad_center_admin() to authenticated;
