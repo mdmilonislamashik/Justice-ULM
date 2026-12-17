@@ -32,6 +32,7 @@ const PROFILE_DISTRICTS:Record<string,string[]>={Barishal:['Barguna','Barishal',
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
+  if (slug === 'admin-control') return 'Admin Control'
   return MENU_ITEMS.filter(item => !['Feeds', 'Settings & privacy', 'Help & support', 'Add account'].includes(item)).find(item => routeSlug(item) === slug) || null
 }
 
