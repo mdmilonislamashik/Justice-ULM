@@ -42,7 +42,7 @@ async function ticketKey() {
   return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 async function makeTicket(fileObjectId: string, viewerId: string, allowAdmin = false) {
-  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + 15 * 60_000, a: allowAdmin })));
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + (allowAdmin ? 5 : 15) * 60_000, a: allowAdmin })));
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await ticketKey(), new TextEncoder().encode(payload)));
   return payload + "." + b64url(signature);
 }
