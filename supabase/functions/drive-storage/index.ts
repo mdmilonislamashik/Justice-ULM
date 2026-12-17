@@ -618,7 +618,13 @@ Deno.serve(async (req: Request) => {
           .eq("related_entity_type", "post").eq("related_entity_id", post.id).eq("upload_status", "complete").maybeSingle();
         if (linkCheckError || !linked) return json({ success: false, error: "A legacy post media file is not linked to its secure media record. post-media remains public.", post_id: post.id }, 409);
       }
-      const { error: privateBucketError } = await admin.storage.updateBucket("post-media", { public: false });
+      const { data: currentPostMediaBucket, error: currentBucketError } = await admin.storage.getBucket("post-media");
+      if (currentBucketError || !currentPostMediaBucket) throw new Error("Could not verify the current post-media bucket settings.");
+      const { error: privateBucketError } = await admin.storage.updateBucket("post-media", {
+        public: false,
+        fileSizeLimit: currentPostMediaBucket.fileSizeLimit,
+        allowedMimeTypes: currentPostMediaBucket.allowedMimeTypes,
+      });
       if (privateBucketError) throw privateBucketError;
       await admin.from("admin_audit_logs").insert({
         actor_id: authData.user.id, entity_type: "storage_bucket", entity_id: "post-media",
