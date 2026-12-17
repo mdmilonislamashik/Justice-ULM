@@ -1,4 +1,4 @@
-name: Build Justice ULM Android APK
+name: Build Justice ULM Signed Release APK
 
 on:
   workflow_dispatch:
@@ -16,22 +16,37 @@ permissions:
   contents: read
 
 jobs:
-  build-apk:
+  build-release-apk:
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: https://eiavsgovdwhvccanxoup.supabase.co
       VITE_SUPABASE_ANON_KEY: sb_publishable_80kCvww5NE4l0Kt7CDax5Q_gubHbgNY
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Validate signing secrets
+        shell: bash
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 20
+          cache: npm
 
       - name: Install web dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build web app
         run: npm run build
@@ -42,36 +57,47 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Generate ULM Justice launcher icons
+      - name: Generate Justice ULM launcher icons
         run: |
           python -m pip install --user cairosvg
           python -c "import cairosvg; cairosvg.svg2png(url='assets/icon.svg', write_to='assets/icon.png', output_width=1024, output_height=1024)"
-          file assets/icon.png
           npx capacitor-assets generate --android
 
       - name: Sync Android project
         run: npx cap sync android
 
-      - name: Set Android app version to 10
+      - name: Configure Android version and release signing
+        shell: bash
         run: |
           python - <<'PY'
           from pathlib import Path
           p = Path('android/app/build.gradle')
-          lines = p.read_text().splitlines()
-          code_count = name_count = 0
-          for i, line in enumerate(lines):
-              stripped = line.strip()
-              indent = line[:len(line) - len(line.lstrip())]
-              if stripped.startswith('versionCode '):
-                  lines[i] = indent + 'versionCode 10'
-                  code_count += 1
-              elif stripped.startswith('versionName '):
-                  lines[i] = indent + 'versionName "10.0"'
-                  name_count += 1
-          if code_count != 1 or name_count != 1:
-              raise SystemExit(f'Could not safely set Android version: versionCode={code_count}, versionName={name_count}')
-          p.write_text('\n'.join(lines) + '\n')
-          print('Android versionCode=10, versionName=10.0')
+          s = p.read_text()
+          import re
+          s, n1 = re.subn(r'versionCode\\s+\\d+', 'versionCode 11', s, count=1)
+          s, n2 = re.subn(r'versionName\\s+"[^"]+"', 'versionName "11.0.0"', s, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit(f'Could not safely set version: versionCode={n1}, versionName={n2}')
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv('ANDROID_KEYSTORE_FILE'))
+                      storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                      keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+                  }
+              }
+          """
+          if 'signingConfigs {' not in s:
+              s, n3 = re.subn(r'(?m)^android\\s*\\{', lambda m: m.group(0) + signing, s, count=1)
+              if n3 != 1:
+                  raise SystemExit('Could not locate android { block')
+          if 'signingConfig signingConfigs.release' not in s:
+              s, n4 = re.subn(r'(?m)(^\\s*release\\s*\\{)', r'\\1\\n            signingConfig signingConfigs.release', s, count=1)
+              if n4 != 1:
+                  raise SystemExit('Could not locate release buildType')
+          p.write_text(s)
+          print('Configured versionCode=11, versionName=11.0.0 and release signing')
           PY
 
       - name: Set up Java
@@ -80,16 +106,31 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Build debug APK
+      - name: Restore release keystore
+        shell: bash
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/justice-ulm-release.jks"
+          test -s "$RUNNER_TEMP/justice-ulm-release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/justice-ulm-release.jks" >> "$GITHUB_ENV"
+          keytool -list -keystore "$RUNNER_TEMP/justice-ulm-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+
+      - name: Build signed release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload APK artifact
+      - name: Verify APK signature
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          apksigner verify --verbose "$APK"
+          sha256sum "$APK"
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v6
         with:
-          name: justice-ulm-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: justice-ulm-signed-release-v11
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
