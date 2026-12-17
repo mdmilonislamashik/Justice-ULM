@@ -3536,3 +3536,34 @@ html[data-theme="dark"] .profile-post-owner-tools{border-color:#34485f;color:#a9
 
 /* Keep the fixed Justice ULM bar visible on mobile and prevent page content from sliding beneath it. */
 @media(max-width:650px){.app-shell{padding-top:65px}.topbar{height:65px;z-index:10000!important}}
+
+
+/* Remove every decorative line/overline from the Justice ULM header brand. */
+.topbar .brand-home-button,
+.topbar .brand-home-button:hover,
+.topbar .brand-home-button:active,
+.topbar .brand-home-button:focus,
+.topbar .brand-home-button span,
+.topbar .brand-home-button span b{
+  border:0!important;
+  border-top:0!important;
+  border-bottom:0!important;
+  outline-offset:4px;
+  text-decoration:none!important;
+  text-decoration-line:none!important;
+  text-decoration-thickness:0!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+.topbar .brand-home-button::before,
+.topbar .brand-home-button::after,
+.topbar .brand-home-button span::before,
+.topbar .brand-home-button span::after,
+.topbar .brand-home-button b::before,
+.topbar .brand-home-button b::after{
+  content:none!important;
+  display:none!important;
+  border:0!important;
+  background:none!important;
+  box-shadow:none!important;
+}
