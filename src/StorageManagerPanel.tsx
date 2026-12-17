@@ -9,7 +9,7 @@ type DriveAccount = {
   enabled: boolean; status: string; priority: number;
   last_checked_at: string | null; last_error: string | null;
 };
-type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[] };
+type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[]; stats?: {drive_objects:number;legacy_supabase_objects:number;unlinked_drive_objects:number;unlinked_legacy_objects:number;active_upload_sessions:number} };
 
 const panel: CSSProperties = { border: "1px solid var(--border,#e5e7eb)", borderRadius: 16, padding: 15, background: "var(--surface,#fff)", boxShadow: "0 8px 22px rgba(15,23,42,.06)" };
 const button: React.CSSProperties = { border: "1px solid var(--border,#d0d5dd)", borderRadius: 10, padding: "9px 12px", background: "var(--surface,#fff)", color: "inherit", cursor: "pointer", fontWeight: 700 };
@@ -19,6 +19,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
   const [accounts, setAccounts] = useState<DriveAccount[]>([]);
   const [configured, setConfigured] = useState(false);
   const [redirectUri, setRedirectUri] = useState("");
+  const [stats, setStats] = useState<ApiResult["stats"]>(undefined);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -36,6 +37,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     setAccounts(result.accounts || []);
     setConfigured(Boolean(result.configured));
     setRedirectUri(result.redirectUri || "");
+    setStats(result.stats);
     setError("");
     setLoading(false);
   }, []);
@@ -82,6 +84,19 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
         <button style={{ ...button, background: "rgba(255,255,255,.12)", color: "#fff", borderColor: "rgba(255,255,255,.35)" }} disabled={loading || !!busy} onClick={() => void load()}>↻ Refresh</button>
       </div>
     </header>
+
+    {stats && <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:9 }}>
+      {[
+        ["Google Drive files",stats.drive_objects],
+        ["Legacy Supabase files",stats.legacy_supabase_objects],
+        ["Unlinked Drive files",stats.unlinked_drive_objects],
+        ["Unlinked legacy files",stats.unlinked_legacy_objects],
+        ["Active upload sessions",stats.active_upload_sessions],
+      ].map(([label,value])=><div key={String(label)} style={{...panel,padding:12}}>
+        <div style={{fontSize:11,color:"var(--muted,#667085)"}}>{label}</div>
+        <div style={{fontSize:23,fontWeight:850,marginTop:3}}>{Number(value).toLocaleString()}</div>
+      </div>)}
+    </div>}
 
     {!configured && <div style={{ ...panel, borderColor: "#f0c36d", background: "rgba(245,158,11,.08)" }}>
       <b>Google OAuth এখনো কনফিগার করা হয়নি</b>
