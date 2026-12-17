@@ -15,7 +15,17 @@ export default function TrackedVideo({ postId, userId: _userId, src, className }
   useEffect(() => {
     localStorage.setItem('justice-ulm-video-muted', String(muted))
     if (videoRef.current) videoRef.current.muted = muted
+    window.dispatchEvent(new CustomEvent('justice-ulm-audio-preference', { detail: muted }))
   }, [muted])
+
+  useEffect(() => {
+    const syncPreference = (event: Event) => {
+      const nextMuted = (event as CustomEvent<boolean>).detail
+      if (typeof nextMuted === 'boolean') setMuted(nextMuted)
+    }
+    window.addEventListener('justice-ulm-audio-preference', syncPreference)
+    return () => window.removeEventListener('justice-ulm-audio-preference', syncPreference)
+  }, [])
 
   async function startWatchSession(position: number) {
     const video = videoRef.current
@@ -122,7 +132,7 @@ export default function TrackedVideo({ postId, userId: _userId, src, className }
   return <div className="tracked-video-wrap" style={{ position: 'relative', display: 'block', width: '100%' }}>
     <video ref={videoRef} data-julm-autoplay="true" className={className} src={src} controls autoPlay muted={muted} playsInline preload="metadata"
       onPlay={handlePlay} onTimeUpdate={handleTimeUpdate} onPause={handlePause}
-      onEnded={handleEnded} />
+      onEnded={handleEnded} onVolumeChange={event => setMuted(event.currentTarget.muted)} />
     <button type="button" onClick={() => setMuted(value => !value)} aria-label={muted ? 'Turn sound on' : 'Mute video'} title={muted ? 'Turn sound on' : 'Mute video'}
       style={{ position: 'absolute', right: 12, top: 12, zIndex: 2, width: 40, height: 40, display: 'grid', placeItems: 'center', border: '1px solid #ffffff66', borderRadius: 14, background: '#0f172acc', color: '#fff', cursor: 'pointer' }}>
       {muted ? <VolumeX size={19}/> : <Volume2 size={19}/>}
