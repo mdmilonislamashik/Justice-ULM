@@ -41,6 +41,10 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
   const [reference,setReference]=useState("");
   const [receiptUrl,setReceiptUrl]=useState("");
   const [filter,setFilter]=useState("all");
+  const [gatewayPaying,setGatewayPaying]=useState<Expense|null>(null);
+  const [gatewayProvider,setGatewayProvider]=useState<"sslcommerz"|"bkash">("sslcommerz");
+  const [billingPhone,setBillingPhone]=useState("");
+  const [gatewayBusy,setGatewayBusy]=useState(false);
 
   const load=useCallback(async()=>{
     if(!supabase){setLoading(false);return;}
@@ -62,6 +66,19 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
   const dueUSD=expenses.filter(e=>e.currency==="USD"&&e.status!=="cancelled").reduce((s,e)=>s+Math.max(0,Number(e.amount)-Number(paidByExpense[e.id]||0)),0);
   const shown=expenses.filter(e=>filter==="all"||(filter==="due"&&e.status!=="paid"&&e.status!=="cancelled")||(filter==="paid"&&e.status==="paid"));
   const activeMethods=methods.filter(m=>m.is_active);
+  const monthlyBDT=expenses.filter(e=>e.currency==="BDT"&&e.status!=="cancelled").reduce((s,e)=>s+(e.recurring==="monthly"?Number(e.amount):e.recurring==="yearly"?Number(e.amount)/12:0),0);
+  const monthlyUSD=expenses.filter(e=>e.currency==="USD"&&e.status!=="cancelled").reduce((s,e)=>s+(e.recurring==="monthly"?Number(e.amount):e.recurring==="yearly"?Number(e.amount)/12:0),0);
+  const paidBDT=expenses.filter(e=>e.currency==="BDT").reduce((s,e)=>s+Number(paidByExpense[e.id]||0),0);
+  const paidUSD=expenses.filter(e=>e.currency==="USD").reduce((s,e)=>s+Number(paidByExpense[e.id]||0),0);
+  async function startGatewayCheckout(){
+    if(!supabase||!gatewayPaying||gatewayBusy)return;
+    if(!/^01[3-9]\\d{8}$/.test(billingPhone.trim())){onNotice("সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)।");return;}
+    setGatewayBusy(true);
+    const {data,error}=await supabase.functions.invoke("platform-billing",{body:{action:"create_checkout",expenseId:gatewayPaying.id,provider:gatewayProvider,phone:billingPhone.trim()}});
+    setGatewayBusy(false);
+    if(error||!data?.success||!data?.checkoutUrl){onNotice("পেমেন্ট শুরু করা যায়নি: "+(data?.error||error?.message||"Gateway error"));return;}
+    window.location.assign(data.checkoutUrl);
+  }
 
   async function addExpense(ev:React.FormEvent){
     ev.preventDefault();if(!supabase||busy)return;
@@ -120,8 +137,12 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10}}>
       <div style={panel}><small style={{color:"var(--muted,#667085)"}}>বকেয়া বিল · BDT</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(dueBDT,"BDT")}</div></div>
       <div style={panel}><small style={{color:"var(--muted,#667085)"}}>বকেয়া বিল · USD</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(dueUSD,"USD")}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>মাসিক আনুমানিক খরচ · BDT</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(monthlyBDT,"BDT")}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>মাসিক আনুমানিক খরচ · USD</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(monthlyUSD,"USD")}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>মোট পরিশোধিত · BDT</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(paidBDT,"BDT")}</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>মোট পরিশোধিত · USD</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{money(paidUSD,"USD")}</div></div>
       <div style={panel}><small style={{color:"var(--muted,#667085)"}}>মোট বিল</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{expenses.length}</div></div>
-      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>Payment Methods</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{activeMethods.length} active</div></div>
+      <div style={panel}><small style={{color:"var(--muted,#667085)"}}>Manual Payment Methods</small><div style={{fontSize:22,fontWeight:850,marginTop:5}}>{activeMethods.length} active</div></div>
     </div>
     <div style={{...panel,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between"}}>
       <div><b>Payment Methods · Bangladesh</b><p style={{fontSize:12,color:"var(--muted,#667085)",margin:"4px 0 0"}}>bKash, Nagad, Rocket, Bank, Visa/Mastercard, PayPal ও Custom method যোগ করুন। শুধু masked account info রাখুন। PIN, OTP, CVV বা password কখনো সংরক্ষণ করবেন না।</p></div>
@@ -166,12 +187,14 @@ export default function ExpensePaymentCenter({userId,onNotice}:{userId:string;on
         {e.notes&&<p style={{fontSize:12,whiteSpace:"pre-wrap"}}>{e.notes}</p>}
         <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:10}}>
           {e.billing_url&&<button style={button} onClick={()=>window.open(e.billing_url!,"_blank","noopener,noreferrer")}>Open Vendor Billing ↗</button>}
-          {outstanding>0&&e.status!=="cancelled"&&<button style={primary} disabled={busy} onClick={()=>beginPayment(e)}>Record Payment</button>}
+          {outstanding>0&&e.status!=="cancelled"&&e.currency==="BDT"&&<button style={primary} disabled={busy||gatewayBusy} onClick={()=>{setGatewayPaying(e);setBillingPhone("");setGatewayProvider("sslcommerz");}}>Pay Outstanding Bill</button>}
+          {outstanding>0&&e.status!=="cancelled"&&<button style={button} disabled={busy} onClick={()=>beginPayment(e)}>Record Manual Payment</button>}
           {e.status!=="cancelled"&&outstanding>0&&<button style={button} disabled={busy} onClick={()=>void cancelExpense(e)}>Cancel Bill</button>}
         </div>
         {method.length>0&&<details style={{marginTop:10}}><summary style={{cursor:"pointer",fontSize:12,fontWeight:700}}>Payment history ({method.length})</summary>{method.map(p=><div key={p.id} style={{padding:"8px 0",borderTop:"1px solid var(--border,#e5e7eb)",fontSize:12}}>{money(Number(p.amount),p.currency)} · {new Date(p.payment_date).toLocaleString()} · Ref: {p.transaction_reference||"Not provided"}</div>)}</details>}
       </article>
     })}</div>}
+    {gatewayPaying&&<div style={{position:"fixed",inset:0,zIndex:100000,background:"rgba(15,23,42,.72)",display:"grid",placeItems:"center",padding:16}}><section style={{...panel,width:"min(520px,100%)",display:"grid",gap:12,maxHeight:"90vh",overflow:"auto"}}><h3 style={{margin:0}}>নিরাপদ অনলাইন পেমেন্ট</h3><p style={{fontSize:13,margin:0}}>{gatewayPaying.vendor} · {gatewayPaying.title}<br/>সম্পূর্ণ বকেয়া: <b>{money(Math.max(0,Number(gatewayPaying.amount)-Number(paidByExpense[gatewayPaying.id]||0)),gatewayPaying.currency)}</b></p><label style={label}>পেমেন্ট মাধ্যম<select style={field} value={gatewayProvider} onChange={e=>setGatewayProvider(e.target.value as "sslcommerz"|"bkash")}><option value="sslcommerz">SSLCommerz · bKash / Nagad / Visa / Mastercard / Bank</option><option value="bkash">bKash Direct Checkout</option></select></label><label style={label}>বাংলাদেশি মোবাইল নম্বর<input style={field} type="tel" inputMode="numeric" placeholder="01XXXXXXXXX" value={billingPhone} onChange={e=>setBillingPhone(e.target.value)} maxLength={11}/></label><div style={{padding:10,borderRadius:9,background:"#eff6ff",color:"#1e40af",fontSize:12,lineHeight:1.5}}>আপনাকে গেটওয়ের নিরাপদ পেমেন্ট পেজে পাঠানো হবে। পেমেন্ট যাচাই না হওয়া পর্যন্ত বিল Paid দেখাবে না। Nagad পেমেন্ট SSLCommerz-এর মাধ্যমে সম্পন্ন হবে।</div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={primary} disabled={gatewayBusy} onClick={()=>void startGatewayCheckout()}>{gatewayBusy?"পেমেন্ট প্রস্তুত হচ্ছে…":"Continue to Secure Payment"}</button><button type="button" style={button} onClick={()=>setGatewayPaying(null)}>Cancel</button></div></section></div>}
     {paying&&<div style={{position:"fixed",inset:0,zIndex:99999,background:"rgba(15,23,42,.65)",display:"grid",placeItems:"center",padding:16}}><form onSubmit={recordPayment} style={{...panel,width:"min(520px,100%)",display:"grid",gap:11,maxHeight:"90vh",overflow:"auto"}}>
       <h3 style={{margin:0}}>পেমেন্ট রেকর্ড করুন</h3><p style={{fontSize:13,margin:0}}>{paying.vendor} · {paying.title}<br/>বকেয়া: <b>{money(Math.max(0,Number(paying.amount)-Number(paidByExpense[paying.id]||0)),paying.currency)}</b></p>
       <label style={label}>Payment Method<select style={field} required value={selectedMethod} onChange={e=>setSelectedMethod(e.target.value)}><option value="">নির্বাচন করুন</option>{activeMethods.map(m=><option key={m.id} value={m.id}>{providers.find(p=>p[0]===m.provider)?.[1]||m.provider} · {m.label}</option>)}</select></label>
