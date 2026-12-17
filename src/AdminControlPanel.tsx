@@ -67,6 +67,15 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
     const summary=succeeded+"টি সম্পন্ন হয়েছে"+(failed?", "+failed+"টি ব্যর্থ হয়েছে":"")+". ";
     setMessage(summary);onNotice(summary);await load();
   }
+  async function openAdminMedia(postId:string){
+    if(!supabase)return;
+    const popup=window.open("about:blank","_blank");
+    try{
+      const {data,error}=await supabase.functions.invoke("drive-storage",{body:{action:"media_ticket",post_id:postId}});
+      if(error||!data?.success||!data?.mediaUrl)throw new Error(data?.error||error?.message||"মিডিয়া লিংক তৈরি করা যায়নি।");
+      if(popup)popup.location.href=data.mediaUrl;else onNotice("পপ-আপ বন্ধ আছে। আবার Media খুলুন।");
+    }catch(error:any){popup?.close();const message=error?.message||"মিডিয়া খোলা যায়নি।";setMessage(message);onNotice(message);}
+  }
   async function act(payload:Row){
     if(!supabase||busy)return;
     setBusy(true);setMessage("");
@@ -126,7 +135,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
         </article>})}
         {!filteredUsers.length&&<div style={card}>কোনো ব্যবহারকারী পাওয়া যায়নি।</div>}
       </div>}
-      {tab==="posts"&&<div style={{display:"grid",gap:9}}>{filteredPosts.map(p=><article key={p.id} style={card}><b>{p.profiles?.display_name||p.profiles?.username||"ব্যবহারকারী"}</b><small style={{display:"block",color:"var(--muted,#667085)"}}>{new Date(p.created_at).toLocaleString("en-US")}</small><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{p.content||"মিডিয়া পোস্ট"}</p>{p.media_url&&<a href={p.media_url} target="_blank" rel="noreferrer">মিডিয়া খুলুন ↗</a>}<small style={{display:"block",overflowWrap:"anywhere"}}>Post ID: {p.id} · User ID: {p.user_id} {p.trashed_at&&"· Trash"}</small><div style={{display:"flex",gap:7,marginTop:9}}>{p.trashed_at?<button style={btn} disabled={busy} onClick={()=>void act({action:"post_restore",postId:p.id})}>Restore</button>:<button style={btn} disabled={busy} onClick={()=>void act({action:"post_soft_delete",postId:p.id})}>Trash</button>}<button style={danger} disabled={busy} onClick={()=>{permanentConfirm("এই পোস্টটি",()=>{setConfirmDialog(null);void act({action:"post_permanent_delete",postId:p.id})})}}>Permanent delete</button></div></article>)}{!filteredPosts.length&&<div style={card}>কোনো পোস্ট পাওয়া যায়নি।</div>}</div>}
+      {tab==="posts"&&<div style={{display:"grid",gap:9}}>{filteredPosts.map(p=><article key={p.id} style={card}><b>{p.profiles?.display_name||p.profiles?.username||"ব্যবহারকারী"}</b><small style={{display:"block",color:"var(--muted,#667085)"}}>{new Date(p.created_at).toLocaleString("en-US")}</small><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{p.content||"মিডিয়া পোস্ট"}</p>{p.media_url&&<button type="button" style={btn} onClick={()=>void openAdminMedia(p.id)}>মিডিয়া খুলুন ↗</button>}<small style={{display:"block",overflowWrap:"anywhere"}}>Post ID: {p.id} · User ID: {p.user_id} {p.trashed_at&&"· Trash"}</small><div style={{display:"flex",gap:7,marginTop:9}}>{p.trashed_at?<button style={btn} disabled={busy} onClick={()=>void act({action:"post_restore",postId:p.id})}>Restore</button>:<button style={btn} disabled={busy} onClick={()=>void act({action:"post_soft_delete",postId:p.id})}>Trash</button>}<button style={danger} disabled={busy} onClick={()=>{permanentConfirm("এই পোস্টটি",()=>{setConfirmDialog(null);void act({action:"post_permanent_delete",postId:p.id})})}}>Permanent delete</button></div></article>)}{!filteredPosts.length&&<div style={card}>কোনো পোস্ট পাওয়া যায়নি।</div>}</div>}
       {tab==="moderation"&&<div style={{display:"grid",gap:10}}>
         <section style={{...card,borderColor:"rgba(14,165,233,.35)",background:"linear-gradient(135deg,rgba(14,165,233,.08),rgba(99,102,241,.06))"}}>
           <b>Content Detection & Copyright Review</b>
@@ -145,7 +154,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
             <span>· Source declared: {c.declared_source||"Not specified"}</span>
           </div>
           {c.content_excerpt&&<p style={{fontSize:13,lineHeight:1.6,whiteSpace:"pre-wrap",overflowWrap:"anywhere",margin:"8px 0"}}>{c.content_excerpt}</p>}
-          {c.media_url&&<a href={c.media_url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:8}}>মিডিয়া খুলুন ↗</a>}
+          {c.media_url&&<button type="button" style={{...btn,display:"inline-block",marginTop:8}} onClick={()=>void openAdminMedia(c.post_id)}>মিডিয়া খুলুন ↗</button>}
           {c.matched_platform&&<div style={{fontSize:12,marginTop:6}}>Reference platform: <b>{c.matched_platform}</b></div>}
           {c.matched_post_id&&<div style={{fontSize:12,marginTop:6,overflowWrap:"anywhere"}}>মিল পাওয়া পোস্ট: {c.matched_post_id}</div>}
           {c.evidence_url&&<a href={c.evidence_url} target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:6}}>Reference rights evidence ↗</a>}
@@ -171,7 +180,7 @@ export default function AdminControlPanel({userId,onClose,onNotice}:{userId:stri
           <div style={{display:"flex",gap:8,justifyContent:"space-between",flexWrap:"wrap"}}><b>{r.reason} · {r.status}</b><small>{new Date(r.created_at).toLocaleString()}</small></div>
           <small style={{display:"block",marginTop:5,overflowWrap:"anywhere"}}>Report: {r.id} · Post: {r.post_id||"—"}</small>
           <div style={{fontSize:13,marginTop:7}}>Reporter: {reporter?.display_name||reporter?.username||r.reporter_id}<br/>Reported account: {owner?.display_name||owner?.username||r.reported_user_id}</div>
-          {post&&<p style={{fontSize:13,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{post.content||"Media post"} {post.media_url&&<a href={post.media_url} target="_blank" rel="noreferrer">Open media ↗</a>}</p>}
+          {post&&<p style={{fontSize:13,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{post.content||"Media post"} {post.media_url&&<button type="button" style={btn} onClick={()=>void openAdminMedia(post.id)}>Open media ↗</button>}</p>}
           {r.details&&<p style={{fontSize:13,whiteSpace:"pre-wrap"}}>রিপোর্টের বিবরণ: {r.details}</p>}
           {r.admin_note&&<p style={{fontSize:13}}>Admin note: {r.admin_note}</p>}
           {pending&&<><textarea rows={2} value={notes[r.id]??""} onChange={e=>setNotes(old=>({...old,[r.id]:e.target.value}))} placeholder="পর্যালোচনার কারণ লিখুন" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:9,padding:10,borderRadius:9,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/><div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:8}}>{r.status==="pending"&&<button style={btn} disabled={busy} onClick={()=>void act({action:"report_decision",reportId:r.id,decision:"reviewing",note:(notes[r.id]||"পর্যালোচনা শুরু হয়েছে")})}>Start review</button>}<button style={btn} disabled={busy} onClick={()=>void act({action:"report_decision",reportId:r.id,decision:"dismiss"})}>Dismiss report</button><button style={btn} disabled={busy||!(notes[r.id]||"").trim()} onClick={()=>void act({action:"report_decision",reportId:r.id,decision:"warning",note:notes[r.id]||""})}>Issue warning</button>{r.post_id&&<button style={danger} disabled={busy||!(notes[r.id]||"").trim()} onClick={()=>setConfirmDialog({title:"রিপোর্ট করা পোস্ট সরাবেন?",description:"পোস্টটি moderation action-এর মাধ্যমে সরানো হবে। সিদ্ধান্তটি Admin audit log-এ সংরক্ষিত হবে।",onConfirm:()=>{setConfirmDialog(null);void act({action:"report_decision",reportId:r.id,decision:"remove",note:notes[r.id]||""})}})}>Remove reported post</button>}</div>{!r.post_id&&<small style={{display:"block",marginTop:8,color:"var(--muted,#667085)"}}>এটি Profile Report। এখানে পোস্ট নেই, তাই পোস্ট Remove করার অপশন দেখানো হচ্ছে না।</small>}</>}
