@@ -3597,3 +3597,54 @@ html[data-theme="dark"] .profile-post-owner-tools{border-color:#34485f;color:#a9
   .justice-main-menu-modal{width:min(100%,560px);max-height:88vh;padding:18px;overflow-y:auto}
 }
 @media(prefers-reduced-motion:reduce){.mobile-bottom-navigation button{transition:none!important}}
+
+
+/* Justice ULM profile: tactile 3D surfaces and accessible interaction states */
+.profile-page-shell{background:radial-gradient(ellipse at 12% 0%,#dce9f8 0,transparent 38%),radial-gradient(ellipse at 95% 18%,#d8f3eb 0,transparent 32%),linear-gradient(145deg,#eef3fa,#e6edf6 55%,#f7f9fc)}
+.profile-page-card{border:1px solid rgba(255,255,255,.9);box-shadow:0 24px 55px rgba(20,39,67,.13),0 5px 12px rgba(20,39,67,.07),inset 0 1px 0 #fff}
+.profile-cover-art{box-shadow:inset 0 -24px 45px rgba(3,18,37,.18),inset 0 1px 0 rgba(255,255,255,.3)}
+.profile-page-avatar{box-shadow:0 12px 22px rgba(19,42,69,.2),0 0 0 1px rgba(255,255,255,.9),inset 0 2px 5px rgba(255,255,255,.7)}
+.profile-page-primary-actions{gap:10px}
+.profile-edit-button,.profile-utility-button,.profile-page-back,.profile-page-close,.profile-page-tabs button,.profile-post-owner-tools button,.profile-photo-tile,.profile-friend-chip,.profile-document-row button,.profile-document-row a,.profile-document-upload .outline-btn{
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+}
+.profile-edit-button{border:1px solid rgba(255,255,255,.26);background:linear-gradient(145deg,#159b8d 0%,#08756f 55%,#075c63 100%);box-shadow:0 7px 0 #064e52,0 12px 22px rgba(8,117,111,.24),inset 0 1px 0 rgba(255,255,255,.38)}
+.profile-utility-button,.profile-page-back,.profile-page-close{
+  border:1px solid #d6e0ec;background:linear-gradient(145deg,#fff 0%,#f1f5fa 58%,#e1e9f3 100%);box-shadow:0 4px 0 #cbd6e3,0 8px 15px rgba(35,55,80,.11),inset 0 1px 0 #fff;color:#30465d
+}
+.profile-edit-button:hover,.profile-utility-button:hover,.profile-page-back:hover,.profile-page-close:hover,.profile-post-owner-tools button:hover,.profile-document-row button:hover,.profile-document-row a:hover,.profile-document-upload .outline-btn:hover{transform:translateY(-2px);filter:saturate(1.08)}
+.profile-edit-button:active,.profile-utility-button:active,.profile-page-back:active,.profile-page-close:active,.profile-post-owner-tools button:active{transform:translateY(2px);box-shadow:0 1px 0 #cbd6e3,0 3px 7px rgba(35,55,80,.1)}
+.profile-page-stats{gap:10px;background:linear-gradient(180deg,#fff,#f6f9fd)}
+.profile-page-stats>div{flex:1;justify-content:center;gap:5px;padding:10px 8px;border:1px solid #e0e8f2;border-radius:14px;background:linear-gradient(145deg,#fff,#edf3fa);box-shadow:4px 5px 10px rgba(54,76,105,.09),inset 0 1px 0 #fff}
+.profile-page-stats>div:first-child{padding-left:8px}
+.profile-page-stats>div:last-child{border:1px solid #e0e8f2}
+.profile-page-stats b{font-variant-numeric:tabular-nums}
+.profile-page-tabs{gap:8px;padding:10px 18px;background:linear-gradient(180deg,#fff,#f7f9fc)}
+.profile-page-tabs button{border:1px solid transparent;border-radius:12px;padding:12px 16px;background:linear-gradient(145deg,#fff,#edf2f8);box-shadow:0 3px 0 #d7e0eb,0 5px 10px rgba(35,55,80,.06);color:#52657a}
+.profile-page-tabs button.active{border-color:#a9d8d0;background:linear-gradient(145deg,#e7fbf5,#ccefe7);box-shadow:inset 2px 2px 5px rgba(28,112,99,.12),0 3px 0 #9acfc3,0 7px 13px rgba(12,116,102,.12);color:#086c62}
+.profile-page-tabs button.active:after{display:none}
+.profile-tab-panel{background:linear-gradient(180deg,#fff,#fbfcff)}
+.profile-about-grid>div,.profile-page-card .profile-view-post,.profile-page-card .profile-view-friends,.profile-page-card .profile-documents-panel{box-shadow:0 5px 14px rgba(35,55,80,.07),inset 0 1px 0 #fff}
+.profile-about-grid>div{background:linear-gradient(145deg,#fff,#f0f5fb);border-color:#dfe7f0;box-shadow:5px 6px 13px rgba(45,65,92,.08),inset 0 1px 0 #fff}
+.profile-photo-tile,.profile-friend-chip{box-shadow:0 5px 0 #d7e0eb,0 9px 16px rgba(35,55,80,.12)}
+.profile-photo-tile:active,.profile-friend-chip:active{transform:translateY(2px);box-shadow:0 2px 0 #d7e0eb,0 4px 8px rgba(35,55,80,.1)}
+.profile-post-search:focus-within{border-color:#53a99d;box-shadow:0 0 0 3px rgba(24,142,125,.12),0 4px 12px rgba(35,55,80,.07)}
+.profile-page-shell button:focus-visible,.profile-page-shell a:focus-visible,.profile-settings-center-backdrop button:focus-visible,.profile-settings-center-backdrop input:focus-visible{outline:3px solid #38a9a0;outline-offset:3px}
+html[data-theme="dark"] .profile-page-shell{background:radial-gradient(ellipse at 10% 0%,#1c3851 0,transparent 38%),radial-gradient(ellipse at 95% 15%,#173f3d 0,transparent 34%),linear-gradient(145deg,#101a27,#142235)}
+html[data-theme="dark"] .profile-page-card{background:#182638;box-shadow:0 24px 55px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-theme="dark"] .profile-page-stats,html[data-theme="dark"] .profile-tab-panel{background:linear-gradient(180deg,#182638,#152235)}
+html[data-theme="dark"] .profile-page-stats>div,html[data-theme="dark"] .profile-page-tabs button,html[data-theme="dark"] .profile-about-grid>div{background:linear-gradient(145deg,#24384e,#1a2b3f);border-color:#344b63;box-shadow:0 4px 0 #132235,0 8px 14px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-theme="dark"] .profile-page-tabs button.active{background:linear-gradient(145deg,#164d4a,#1d655d);border-color:#347e74;color:#d7fff5;box-shadow:0 3px 0 #103c3a,0 7px 13px rgba(0,0,0,.2)}
+html[data-theme="dark"] .profile-utility-button,html[data-theme="dark"] .profile-page-back,html[data-theme="dark"] .profile-page-close{background:linear-gradient(145deg,#2a4058,#1c2d42);border-color:#3c526a;box-shadow:0 4px 0 #101d2d,0 8px 15px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.06);color:#e5edf7}
+@media(max-width:680px){
+ .profile-page-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 10px}
+ .profile-page-stats>div{min-width:0;padding:9px 4px;gap:2px}
+ .profile-page-stats b{font-size:16px}
+ .profile-page-stats span{font-size:10px}
+ .profile-page-primary-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .profile-page-primary-actions .profile-edit-button{grid-column:1/-1}
+ .profile-utility-button{min-width:0;min-height:42px;flex:initial}
+ .profile-page-tabs{gap:7px;padding:9px 10px}
+ .profile-page-tabs button{padding:11px 13px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.profile-page-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
