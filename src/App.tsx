@@ -1296,6 +1296,23 @@ export default function App() {
     const { error } = await supabase.from('profiles').update({ is_active: true }).eq('id', session.user.id)
     if (error) setNotice(error.message); else { setIsDeactivated(false); setNotice('অ্যাকাউন্ট আবার চালু হয়েছে।'); loadPosts() }
   }
+  async function signInWithGoogle() {
+    if (!supabase) return
+    setBusy(true)
+    setNotice('')
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+        queryParams: { prompt: 'select_account' },
+      },
+    })
+    if (error) {
+      setBusy(false)
+      setNotice(error.message || 'Google দিয়ে লগইন শুরু করা যায়নি।')
+    }
+  }
+
   async function authenticate(e: FormEvent) {
     e.preventDefault()
     if (!supabase) return
@@ -1899,6 +1916,11 @@ export default function App() {
             <label className="auth-field"><span>Password</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="At least 6 characters" value={password} onChange={e=>setPassword(e.target.value)}/></label>
             <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'} <span>→</span></button>
           </form>
+          <div className="auth-or-divider"><span>OR CONTINUE WITH</span></div>
+          <button type="button" className="google-auth-btn" onClick={signInWithGoogle} disabled={!isSupabaseConfigured || busy}>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.01 13.22l7.98 6.19C12.13 13.72 17.56 9.5 24 9.5z" transform="translate(0 5)"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.16 7.14-17.56z" transform="translate(0 -1)"/><path fill="#FBBC05" d="M9.99 28.41A14.4 14.4 0 0 1 9.22 24c0-1.53.27-3.01.76-4.41L2.01 13.4A23.9 23.9 0 0 0 0 24c0 3.86.92 7.5 2.54 10.7l7.45-6.29z" transform="translate(0 0)"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.78l-7.62-5.91c-2.12 1.43-4.84 2.28-8.29 2.28-6.44 0-11.88-4.22-13.85-9.91l-7.98 6.19C6.65 42.62 14.68 48 24 48z" transform="translate(0 -4)"/></svg>
+            <span>{busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
+          </button>
           {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
           {!isSupabaseConfigured && <p className="auth-inline-notice">Server connection is not ready. Please try again later.</p>}
           {notice && <p className="notice">{notice}</p>}
