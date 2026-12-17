@@ -93,7 +93,7 @@ jobs:
               if n3 != 1:
                   raise SystemExit('Could not locate android { block')
           if 'signingConfig signingConfigs.release' not in s:
-              s, n4 = re.subn(r'(?m)(^\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+              s, n4 = re.subn(r'(?s)(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
               if n4 != 1:
                   raise SystemExit('Could not locate release buildType')
           p.write_text(s)
