@@ -41,7 +41,6 @@ begin
       and c.start_date <= (now() at time zone 'utc')::date
       and c.end_date >= (now() at time zone 'utc')::date
       and c.placement = p_placement
-      and c.destination_url ~* '^https?://'
       and c.advertiser_id <> p_viewer_id
       and (
         c.audience_location = 'Global'
