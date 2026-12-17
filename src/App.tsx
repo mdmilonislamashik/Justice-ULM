@@ -733,7 +733,6 @@ export default function App() {
     const client = supabase
     const ownerId = session.user.id
     setConfirmDialog({title:'পোস্ট Trash-এ পাঠাবেন?',description:'পোস্টটি আপনার প্রোফাইল থেকে সরিয়ে Trash-এ রাখা হবে। সেখান থেকে পরে Restore করা যাবে।',confirmLabel:'Trash-এ পাঠান',onConfirm:async()=>{
-      setConfirmDialog(null)
       setBusy(true)
       try {
         const { data, error } = await client.from('posts').update({trashed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',post.id).eq('user_id',ownerId).select('id').maybeSingle()
