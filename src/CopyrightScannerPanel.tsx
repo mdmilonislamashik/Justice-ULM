@@ -30,7 +30,7 @@ export default function CopyrightScannerPanel(){
  useEffect(()=>{void load()},[load]);
  async function scan(){
   const id=postId.trim();
-  if(!/^[0-9a-f-]{36}$/i.test(id)){setMessage("একটি সঠিক Post ID দিন।");return;}
+  if(!/^[0-9a-f-]{36}$/i.test(id)){setMessage("Enter a valid Post ID.");return;}
   if(!supabase||busy)return;
   setBusy(true);setMessage("");setLatest(null);
   const {data,error}=await supabase.functions.invoke("acrcloud-scan",{body:{action:"scan_post",post_id:id}});
@@ -38,18 +38,18 @@ export default function CopyrightScannerPanel(){
   if(error||!data?.success){setMessage(data?.error||error?.message||"Audio scan failed.");return;}
   setLatest(data.scan||null);setMessage(data.notice||"Scan completed.");await load();
  }
- const statusLabel=(s:string)=>s==="identified"?"অডিও শনাক্ত হয়েছে":s==="no_match"?"কোনো মিল পাওয়া যায়নি":s==="error"?"ত্রুটি":"অপেক্ষমাণ";
+ const statusLabel=(s:string)=>s==="identified"?"Audio identified":s==="no_match"?"No match found":s==="error"?"Error":"Pending";
  return <section style={panel}>
   <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-   <div><b style={{fontSize:16}}>🎧 ACRCloud Audio Fingerprinting</b><div style={{fontSize:12,color:"var(--muted,#667085)",marginTop:3}}>Post/Reel ID দিয়ে অডিও শনাক্তকরণ পরীক্ষা করুন</div></div>
+   <div><b style={{fontSize:16}}>🎧 ACRCloud Audio Fingerprinting</b><div style={{fontSize:12,color:"var(--muted,#667085)",marginTop:3}}>Test audio identification using a Post/Reel ID.</div></div>
    <span style={{fontSize:11,fontWeight:800,padding:"5px 9px",borderRadius:99,background:config?.configured?"#dcfce7":"#fff1f0",color:config?.configured?"#166534":"#b42318"}}>{config===null?"Config status unavailable":config.configured?"ACRCloud credentials set":"ACRCloud credentials missing"}</span>
   </div>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
    <input value={postId} onChange={e=>setPostId(e.target.value)} placeholder="Post ID (UUID)" style={{flex:"1 1 250px",minWidth:0,padding:11,borderRadius:10,border:"1px solid var(--border,#d0d5dd)",background:"var(--surface,#fff)",color:"inherit"}}/>
-   <button type="button" onClick={()=>void scan()} disabled={busy} style={{...button,opacity:busy ? .65 : 1}}>{busy?"স্ক্যান হচ্ছে…":"অডিও স্ক্যান করুন"}</button>
+   <button type="button" onClick={()=>void scan()} disabled={busy} style={{...button,opacity:busy ? .65 : 1}}>{busy?"Scanning…":"Scan Audio"}</button>
    <button type="button" onClick={()=>void load()} disabled={busy} style={{...button,background:"var(--surface,#fff)",color:"inherit"}}>Refresh</button>
   </div>
-  <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>নোট: ACRCloud Identify API-তে নমুনা ফাইল ৫,০০০,০০০ বাইটের কম হতে হবে। MP4-সহ সমর্থিত মিডিয়া ফরম্যাট স্ক্যান করা যায়। বড় ফাইলের জন্য এখন integrated File Scanning queue আছে; API token ও container ID সেট করলে ৫০০ MB-এর কম ফাইল queue হবে। এই ব্যবস্থা Justice ULM-এ আপলোড করা মিডিয়া স্ক্যান করে, পুরো ইন্টারনেট crawl করে না। শনাক্ত অডিও নিজে থেকেই কপিরাইট লঙ্ঘনের প্রমাণ নয়; Admin Review আবশ্যক।</div>
+  <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>Note: Sample files sent to the ACRCloud Identify API must be smaller than 5,000,000 bytes. Supported media formats, including MP4, can be scanned. An integrated File Scanning queue is available for larger files; files under 500 MB can be queued after configuring the API token and container ID. This system scans media uploaded to Justice ULM; it does not crawl the entire internet. An audio match alone is not proof of copyright infringement; Admin Review is required.</div>
   {config?.file_scanning&&<div style={{marginTop:10,padding:12,borderRadius:12,border:"1px solid var(--border,#d0d5dd)",background:"var(--panel,#fff)"}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}><b>Large media File Scanning</b><span style={{fontSize:12,fontWeight:800,color:config.file_scanning.configured?"#067647":"#b54708"}}>{config.file_scanning.configured?"Ready":"Not configured"}</span></div>
     <p style={{margin:"6px 0 0",fontSize:12,color:"var(--muted,#667085)"}}>API Token: {config.file_scanning.api_token?"Set":"Missing"} · Container ID: {config.file_scanning.container_id?"Set":"Missing"} · Region: {config.file_scanning.region}.</p>
@@ -63,7 +63,7 @@ export default function CopyrightScannerPanel(){
    {!!latest.artists?.length&&<div>Artist: {latest.artists.join(", ")}</div>}
    {latest.confidence_score!=null&&<div>Confidence: {latest.confidence_score}%</div>}
   </div>}
-  <div style={{marginTop:14,fontWeight:800,fontSize:13}}>সাম্প্রতিক Audio Scan History ({scans.length})</div>
+  <div style={{marginTop:14,fontWeight:800,fontSize:13}}>Recent Audio Scan History ({scans.length})</div>
   <div style={{display:"grid",gap:7,marginTop:8}}>
    {scans.slice(0,10).map(s=><article key={s.id} style={{padding:10,borderRadius:10,border:"1px solid var(--border,#e5e7eb)",background:"var(--surface,#fff)",fontSize:12}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b>{s.recording_title||statusLabel(s.result_type)}</b><span>{s.provider==="acrcloud_fs"?"File Scanning":"Identify"} · {s.status}</span></div>
@@ -71,7 +71,7 @@ export default function CopyrightScannerPanel(){
     {s.artists?.length? <div>Artist: {s.artists.join(", ")}</div>:null}
     {s.error_message&&<div style={{color:"#b42318",marginTop:3}}>{s.error_message}</div>}
    </article>)}
-   {!scans.length&&<div style={{fontSize:12,color:"var(--muted,#667085)"}}>এখনো কোনো ACRCloud স্ক্যান রেকর্ড নেই।</div>}
+   {!scans.length&&<div style={{fontSize:12,color:"var(--muted,#667085)"}}>No ACRCloud scan records yet.</div>}
   </div>
  </section>;
 }
