@@ -55,7 +55,7 @@ export default function CreatorFinanceAdmin({onNotice}:{onNotice:(s:string)=>voi
    {["pending_review","approved"].includes(w.status)&&<div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:8}}>
     {w.status==="pending_review"&&<button style={btn} disabled={busy} onClick={()=>void act({action:"admin_review_withdrawal",request_id:w.id,decision:"approved"})}>অনুমোদন</button>}
     <button style={{...btn,background:"#b42318"}} disabled={busy} onClick={()=>{const reason=window.prompt("বাতিলের কারণ লিখুন:")||"";if(reason)void act({action:"admin_review_withdrawal",request_id:w.id,decision:"rejected",note:reason})}}>বাতিল</button>
-    <button style={{...btn,background:"#067647"}} disabled={busy} onClick={()=>{const ref=window.prompt("ব্যাংক/মোবাইল পেমেন্টের Transaction ID লিখুন:")||"";if(ref)void act({action:"admin_review_withdrawal",request_id:w.id,decision:"paid",payout_reference:ref})}}>টাকা পাঠানো হয়েছে</button>
+    {w.status==="approved"&&<button style={{...btn,background:"#067647"}} disabled={busy} onClick={()=>{const ref=window.prompt("ব্যাংক/মোবাইল পেমেন্টের Transaction ID লিখুন:")||"";if(ref)void act({action:"admin_review_withdrawal",request_id:w.id,decision:"paid",payout_reference:ref})}}>টাকা পাঠানো হয়েছে</button>}
    </div>}
    {w.payout_reference&&<small>Transaction: {w.payout_reference}</small>}
    {w.admin_note&&<p style={{fontSize:12}}>{w.admin_note}</p>}

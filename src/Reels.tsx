@@ -51,7 +51,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       const resolvedReels = await Promise.all(((data.reels || []) as Reel[]).map(async reel => {
         if (!reel.media_url?.startsWith('drive-file:')) return reel
         const fileObjectId = reel.media_url.slice('drive-file:'.length)
-        const { data: ticket, error: ticketError } = await client.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId } })
+        const { data: ticket, error: ticketError } = await client.functions.invoke('drive-storage', { body: { action: 'media_ticket', file_object_id: fileObjectId, post_id: reel.id } })
         return { ...reel, media_url: !ticketError && ticket?.success ? ticket.mediaUrl : '' }
       }))
       setReels(resolvedReels)

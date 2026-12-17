@@ -41,8 +41,8 @@ async function ticketKey() {
   if (bytes.length !== 32) throw new Error("Storage signing key is unavailable.");
   return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
-async function makeTicket(fileObjectId: string, viewerId: string) {
-  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + 15 * 60_000 })));
+async function makeTicket(fileObjectId: string, viewerId: string, allowAdmin = false) {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify({ f: fileObjectId, v: viewerId, e: Date.now() + (allowAdmin ? 5 : 15) * 60_000, a: allowAdmin })));
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await ticketKey(), new TextEncoder().encode(payload)));
   return payload + "." + b64url(signature);
 }
@@ -52,7 +52,7 @@ async function readTicket(token: string) {
   if (!await crypto.subtle.verify("HMAC", await ticketKey(), unb64url(signature), new TextEncoder().encode(payload))) throw new Error("Media link signature is invalid.");
   const data = JSON.parse(new TextDecoder().decode(unb64url(payload)));
   if (!data.f || !data.v || !Number.isFinite(data.e) || data.e < Date.now()) throw new Error("Media link expired.");
-  return data as { f: string; v: string; e: number };
+  return data as { f: string; v: string; e: number; a?: boolean };
 }
 async function driveAccessToken(admin: any, account: any): Promise<string> {
   if (!account?.id || !account.encrypted_refresh_token) throw new Error("Google Drive account has no refresh token. Reconnect this Drive account.");
@@ -94,9 +94,10 @@ async function driveAccessToken(admin: any, account: any): Promise<string> {
   return tokens.access_token as string;
 }
 
-async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
+async function canViewMedia(admin: any, fileObject: any, viewerId: string, allowAdmin = false) {
   if (!fileObject || !["google_drive", "supabase"].includes(fileObject.provider) || fileObject.upload_status !== "complete") return false;
   if (fileObject.provider === "supabase" && (!["reels-private", "post-media"].includes(String(fileObject.bucket || "")) || !fileObject.object_path)) return false;
+  if (allowAdmin) return true;
   if (fileObject.owner_user_id === viewerId) return true;
   if (fileObject.related_entity_type !== "post" && fileObject.related_entity_type !== "reel") return false;
   const { data: post, error } = await admin.from("posts")
@@ -111,6 +112,14 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
   if (profileError || !profile || !profile.is_active || profile.admin_deleted_at ||
       (profile.admin_banned_until && new Date(profile.admin_banned_until).getTime() > Date.now())) return false;
 
+  if (viewerId !== "__public__") {
+    const { data: blockA, error: blockAError } = await admin.from("user_blocks").select("blocker_id")
+      .eq("blocker_id", viewerId).eq("blocked_user_id", post.user_id).maybeSingle();
+    const { data: blockB, error: blockBError } = await admin.from("user_blocks").select("blocker_id")
+      .eq("blocker_id", post.user_id).eq("blocked_user_id", viewerId).maybeSingle();
+    if (blockAError || blockBError || blockA || blockB) return false;
+  }
+
   const { data: friendA, error: friendAError } = await admin.from("friend_requests").select("sender_id")
     .eq("status", "accepted").eq("sender_id", viewerId).eq("recipient_id", post.user_id).maybeSingle();
   if (friendAError) return false;
@@ -118,6 +127,7 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string) {
     .eq("status", "accepted").eq("sender_id", post.user_id).eq("recipient_id", viewerId).maybeSingle();
   if (friendBError) return false;
   const acceptedFriend = !!friendA || !!friendB;
+  if (profile.profile_locked && !acceptedFriend) return false;
 
   if (viewerId === "__public__") return post.visibility === "public";
   if (post.visibility === "public") return true;
@@ -194,7 +204,7 @@ Deno.serve(async (req: Request) => {
     try {
       const ticket = await readTicket(url.searchParams.get("ticket") || "");
       const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,drive_account_id,provider,bucket,object_path,external_file_id,mime_type,visibility,upload_status,related_entity_type,related_entity_id").eq("id", ticket.f).maybeSingle();
-      if (fileError || !fileObject || !(await canViewMedia(admin, fileObject, ticket.v))) return new Response("Media access denied.", { status: 403, headers: { "Cache-Control": "no-store" } });
+      if (fileError || !fileObject || !(await canViewMedia(admin, fileObject, ticket.v, ticket.a === true))) return new Response("Media access denied.", { status: 403, headers: { "Cache-Control": "no-store" } });
       if (fileObject.provider === "supabase") {
         const { data: signed, error: signError } = await admin.storage.from(String(fileObject.bucket)).createSignedUrl(String(fileObject.object_path), 60);
         if (signError || !signed?.signedUrl) return new Response("Stored media unavailable.", { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -515,6 +525,13 @@ Deno.serve(async (req: Request) => {
         if (matchError) return json({ success: false, error: "Drive media record could not be checked." }, 500);
         fileObjectId = matched?.id || "";
       }
+      if (!fileObjectId && postId) {
+        const { data: linked, error: linkedError } = await admin.from("storage_file_objects")
+          .select("id").eq("related_entity_id", postId).eq("upload_status", "complete")
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (linkedError) return json({ success: false, error: "Post media record could not be checked." }, 500);
+        fileObjectId = linked?.id || "";
+      }
       if (!/^[0-9a-f-]{36}$/i.test(fileObjectId)) return json({ success: false, error: "Media reference is invalid." }, 400);
       const { data: fileObject, error: fileError } = await admin.from("storage_file_objects").select("id,owner_user_id,provider,visibility,upload_status,related_entity_type,related_entity_id,external_file_id").eq("id", fileObjectId).maybeSingle();
       if (fileError) return json({ success: false, error: "Media record could not be checked." }, 500);
@@ -522,20 +539,28 @@ Deno.serve(async (req: Request) => {
       // Backfill the post relationship for older Drive uploads, but only when the signed-in
       // owner proves that the post itself references this exact Drive file.
       if (postId && !fileObject.related_entity_id) {
-        const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url,is_reel").eq("id", postId).maybeSingle();
-        const urlMatches = post?.media_url === "drive-file:" + fileObject.id ||
-          (!!fileObject.external_file_id && (() => { try { return new URL(post?.media_url || "").searchParams.get("id") === fileObject.external_file_id; } catch { return false; } })());
-        // The database owner and exact post media reference establish the relationship.
+        const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url,is_reel,reel_media_path").eq("id", postId).maybeSingle();
+        const isReel = post?.is_reel === true;
+        const urlMatches = isReel
+          ? post?.media_url === "drive-file:" + fileObject.id || post?.reel_media_path === String(post?.user_id) + "/drive/" + fileObject.id
+          : post?.media_url === "drive-file:" + fileObject.id ||
+            (!!fileObject.external_file_id && (() => { try { return new URL(post?.media_url || "").searchParams.get("id") === fileObject.external_file_id; } catch { return false; } })());
+        // The database owner and exact media reference establish either a post or Reel relationship.
         // The viewer's access is checked separately below against the post audience.
-        if (!postError && post && post.user_id === fileObject.owner_user_id && !post.is_reel && urlMatches) {
-          const { error: linkError } = await admin.from("storage_file_objects").update({ related_entity_type: "post", related_entity_id: postId, content_kind: "media" }).eq("id", fileObject.id).is("related_entity_id", null);
-          if (linkError) return json({ success: false, error: "Post media could not be linked securely." }, 500);
-          fileObject.related_entity_type = "post";
+        if (!postError && post && post.user_id === fileObject.owner_user_id && urlMatches) {
+          const relatedType = isReel ? "reel" : "post";
+          const { error: linkError } = await admin.from("storage_file_objects").update({
+            related_entity_type: relatedType, related_entity_id: postId, content_kind: isReel ? "video" : "media"
+          }).eq("id", fileObject.id).is("related_entity_id", null);
+          if (linkError) return json({ success: false, error: "Media could not be linked securely." }, 500);
+          fileObject.related_entity_type = relatedType;
           fileObject.related_entity_id = postId;
         }
       }
-      if (!(await canViewMedia(admin, fileObject, authData.user.id))) return json({ success: false, error: "এই মিডিয়া দেখার অনুমতি নেই।" }, 403);
-      const ticket = await makeTicket(fileObjectId, authData.user.id);
+      const { data: adminFlag } = await caller.rpc("is_ad_center_admin");
+      const allowAdmin = adminFlag === true;
+      if (!(await canViewMedia(admin, fileObject, authData.user.id, allowAdmin))) return json({ success: false, error: "এই মিডিয়া দেখার অনুমতি নেই।" }, 403);
+      const ticket = await makeTicket(fileObjectId, authData.user.id, allowAdmin);
       return json({ success: true, mediaUrl: supabaseUrl + "/functions/v1/drive-storage?action=media&ticket=" + encodeURIComponent(ticket) });
     }
   }
@@ -545,13 +570,102 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json({ success: false, error: "Invalid request body." }, 400); }
   const action = String(body.action || "");
   try {
+    if (action === "secure_legacy_post_media") {
+      if (req.headers.get("origin") !== "https://justice-ulm.vercel.app") {
+        return json({ success: false, error: "Run this one-time storage migration from the live Production site after the final frontend release. Preview environments are blocked." }, 403);
+      }
+      const { data: avatarBucket, error: avatarBucketError } = await admin.storage.getBucket("profile-avatars");
+      if (avatarBucketError || !avatarBucket?.public) throw new Error("The public profile-avatars bucket is not ready; no post-media changes were made.");
+      const { data: legacyProfiles, error: profileQueryError } = await admin.from("profiles")
+        .select("id,avatar_url").like("avatar_url", "%/storage/v1/object/public/post-media/%");
+      if (profileQueryError) throw profileQueryError;
+      const avatarErrors: string[] = [];
+      let migratedAvatars = 0;
+      for (const profile of legacyProfiles || []) {
+        try {
+          const avatarUrl = new URL(String(profile.avatar_url || ""));
+          const marker = "/storage/v1/object/public/post-media/";
+          const markerIndex = avatarUrl.pathname.indexOf(marker);
+          if (markerIndex < 0) throw new Error("Legacy avatar URL is invalid.");
+          const objectPath = decodeURIComponent(avatarUrl.pathname.slice(markerIndex + marker.length));
+          if (!objectPath.startsWith(String(profile.id) + "/")) throw new Error("Avatar ownership path does not match the profile.");
+          const { data: blob, error: downloadError } = await admin.storage.from("post-media").download(objectPath);
+          if (downloadError || !blob) throw new Error("Could not read the legacy avatar from post-media.");
+          const ext = objectPath.split(".").pop()?.toLowerCase() || "";
+          const mimeByExt: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+          const mimeType = blob.type.startsWith("image/") ? blob.type : mimeByExt[ext] || "";
+          if (!mimeType || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mimeType)) throw new Error("Unsupported legacy avatar format.");
+          const targetExt = mimeType === "image/jpeg" ? "jpg" : mimeType.split("/")[1];
+          const targetPath = String(profile.id) + "/avatar-" + crypto.randomUUID() + "." + targetExt;
+          const { error: uploadError } = await admin.storage.from("profile-avatars").upload(targetPath, blob, { contentType: mimeType, upsert: false, cacheControl: "3600" });
+          if (uploadError) throw new Error("Could not copy the avatar to profile-avatars.");
+          const publicUrl = admin.storage.from("profile-avatars").getPublicUrl(targetPath).data.publicUrl;
+          const { error: updateError } = await admin.from("profiles").update({ avatar_url: publicUrl, updated_at: new Date().toISOString() })
+            .eq("id", profile.id).eq("avatar_url", profile.avatar_url);
+          if (updateError) {
+            await admin.storage.from("profile-avatars").remove([targetPath]);
+            throw new Error("Could not update the profile avatar reference.");
+          }
+          migratedAvatars++;
+        } catch (error) {
+          avatarErrors.push(String(profile.id) + ": " + (error instanceof Error ? error.message : "avatar migration failed"));
+        }
+      }
+      if (avatarErrors.length) return json({ success: false, error: "Some legacy avatars could not be migrated. post-media remains public.", migrated_avatars: migratedAvatars, avatar_errors: avatarErrors }, 409);
+      const { data: remainingAvatars, error: remainingAvatarError } = await admin.from("profiles")
+        .select("id").like("avatar_url", "%/storage/v1/object/public/post-media/%");
+      if (remainingAvatarError) throw remainingAvatarError;
+      if ((remainingAvatars || []).length) return json({ success: false, error: "Legacy profile avatar references remain. post-media remains public.", remaining_avatars: remainingAvatars.length }, 409);
+      const { data: legacyPosts, error: legacyPostsError } = await admin.from("posts")
+        .select("id,media_url").like("media_url", "%/storage/v1/object/public/post-media/%");
+      if (legacyPostsError) throw legacyPostsError;
+      for (const post of legacyPosts || []) {
+        const parsedUrl = new URL(String(post.media_url));
+        const marker = "/storage/v1/object/public/post-media/";
+        const markerIndex = parsedUrl.pathname.indexOf(marker);
+        if (markerIndex < 0) throw new Error("A legacy post media URL could not be parsed.");
+        const objectPath = decodeURIComponent(parsedUrl.pathname.slice(markerIndex + marker.length));
+        const { data: linked, error: linkCheckError } = await admin.from("storage_file_objects").select("id")
+          .eq("provider", "supabase").eq("bucket", "post-media").eq("object_path", objectPath)
+          .eq("related_entity_type", "post").eq("related_entity_id", post.id).eq("upload_status", "complete").maybeSingle();
+        if (linkCheckError || !linked) return json({ success: false, error: "A legacy post media file is not linked to its secure media record. post-media remains public.", post_id: post.id }, 409);
+      }
+      const { data: currentPostMediaBucket, error: currentBucketError } = await admin.storage.getBucket("post-media");
+      if (currentBucketError || !currentPostMediaBucket) throw new Error("Could not verify the current post-media bucket settings.");
+      const { error: privateBucketError } = await admin.storage.updateBucket("post-media", {
+        public: false,
+        fileSizeLimit: currentPostMediaBucket.fileSizeLimit,
+        allowedMimeTypes: currentPostMediaBucket.allowedMimeTypes,
+      });
+      if (privateBucketError) throw privateBucketError;
+      await admin.from("admin_audit_logs").insert({
+        actor_id: authData.user.id, entity_type: "storage_bucket", entity_id: "post-media",
+        action: "post_media_bucket_made_private",
+        details: { migrated_avatars: migratedAvatars, verified_post_media: (legacyPosts || []).length }
+      });
+      return json({ success: true, bucket: "post-media", public: false, migrated_avatars: migratedAvatars, verified_post_media: (legacyPosts || []).length, message: "Legacy avatars migrated and post-media is now private." });
+    }
     if (action === "status") {
       const configured = !!(Deno.env.get("GOOGLE_CLIENT_ID") && Deno.env.get("GOOGLE_CLIENT_SECRET") && Deno.env.get("STORAGE_TOKEN_ENCRYPTION_KEY"));
       const { data, error } = await admin.from("storage_drive_accounts")
         .select("id,drive_email,display_name,storage_limit_bytes,storage_usage_bytes,enabled,status,priority,last_checked_at,last_error,created_at")
         .order("priority", { ascending: true }).order("created_at", { ascending: true });
       if (error) throw error;
-      return json({ success: true, configured, redirectUri: redirectUri(), accounts: data || [] });
+      const [driveFiles, legacyFiles, unlinkedDriveFiles, unlinkedLegacyFiles, activeUploads] = await Promise.all([
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "google_drive").eq("upload_status", "complete"),
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "supabase").eq("upload_status", "complete"),
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "google_drive").eq("upload_status", "complete").is("related_entity_id", null),
+        admin.from("storage_file_objects").select("id", { count: "exact", head: true }).eq("provider", "supabase").eq("upload_status", "complete").is("related_entity_id", null),
+        admin.from("storage_drive_upload_sessions").select("id", { count: "exact", head: true }).is("completed_file_object_id", null).gt("expires_at", new Date().toISOString()),
+      ]);
+      const statsErrors = [driveFiles.error, legacyFiles.error, unlinkedDriveFiles.error, unlinkedLegacyFiles.error, activeUploads.error].filter(Boolean);
+      if (statsErrors.length) throw statsErrors[0];
+      const { data: postMediaBucket, error: postMediaBucketError } = await admin.storage.getBucket("post-media");
+      if (postMediaBucketError) throw postMediaBucketError;
+      const { count: legacyAvatarCount, error: legacyAvatarError } = await admin.from("profiles").select("id", { count: "exact", head: true }).like("avatar_url", "%/storage/v1/object/public/post-media/%");
+      if (legacyAvatarError) throw legacyAvatarError;
+      const stats = { drive_objects: driveFiles.count || 0, legacy_supabase_objects: legacyFiles.count || 0, unlinked_drive_objects: unlinkedDriveFiles.count || 0, unlinked_legacy_objects: unlinkedLegacyFiles.count || 0, active_upload_sessions: activeUploads.count || 0, post_media_public: postMediaBucket.public, legacy_avatar_profiles: legacyAvatarCount || 0 };
+      return json({ success: true, configured, redirectUri: redirectUri(), accounts: data || [], stats });
     }
     if (action === "oauth_start") {
       if (!Deno.env.get("GOOGLE_CLIENT_ID") || !Deno.env.get("GOOGLE_CLIENT_SECRET") || !Deno.env.get("STORAGE_TOKEN_ENCRYPTION_KEY")) {

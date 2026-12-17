@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
+import ConfirmActionDialog from "./ConfirmActionDialog";
 
 type DriveAccount = {
   id: string; drive_email: string; display_name: string | null;
@@ -8,7 +9,7 @@ type DriveAccount = {
   enabled: boolean; status: string; priority: number;
   last_checked_at: string | null; last_error: string | null;
 };
-type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[] };
+type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[]; stats?: {drive_objects:number;legacy_supabase_objects:number;unlinked_drive_objects:number;unlinked_legacy_objects:number;active_upload_sessions:number;post_media_public:boolean;legacy_avatar_profiles:number} };
 
 const panel: CSSProperties = { border: "1px solid var(--border,#e5e7eb)", borderRadius: 16, padding: 15, background: "var(--surface,#fff)", boxShadow: "0 8px 22px rgba(15,23,42,.06)" };
 const button: React.CSSProperties = { border: "1px solid var(--border,#d0d5dd)", borderRadius: 10, padding: "9px 12px", background: "var(--surface,#fff)", color: "inherit", cursor: "pointer", fontWeight: 700 };
@@ -18,9 +19,12 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
   const [accounts, setAccounts] = useState<DriveAccount[]>([]);
   const [configured, setConfigured] = useState(false);
   const [redirectUri, setRedirectUri] = useState("");
+  const [stats, setStats] = useState<ApiResult["stats"]>(undefined);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [disconnecting, setDisconnecting] = useState<DriveAccount | null>(null);
+  const [secureLegacyDialog, setSecureLegacyDialog] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Supabase সংযোগ পাওয়া যায়নি।"); setLoading(false); return; }
@@ -34,6 +38,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     setAccounts(result.accounts || []);
     setConfigured(Boolean(result.configured));
     setRedirectUri(result.redirectUri || "");
+    setStats(result.stats);
     setError("");
     setLoading(false);
   }, []);
@@ -70,16 +75,43 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     await load();
   }
 
-  return <section style={{ display: "grid", gap: 13 }}>
+  return <section className="julm-storage-panel" style={{ display: "grid", gap: 13 }}>
     <header style={{ ...panel, color: "#fff", background: "linear-gradient(125deg,#0f172a,#1e40af 65%,#4338ca)", border: 0 }}>
       <div style={{ fontSize: 11, letterSpacing: 1, fontWeight: 800, opacity: .85 }}>JUSTICE ULM · STORAGE CONTROL</div>
       <h2 style={{ margin: "8px 0 5px", fontSize: 23 }}>Multi-Drive Storage Pool</h2>
-      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, opacity: .9 }}>একাধিক Admin-managed Google Drive এক জায়গা থেকে সংযুক্ত ও পরিচালনা করুন। সাধারণ ব্যবহারকারীদের কোনো Drive নির্বাচন করতে হবে না।</p>
+      <p style={{ margin: 0, fontSize: 13, opacity: .9 }}>সংযুক্ত Drive, quota ও upload status</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
         <button style={{ ...button, background: "#fff", color: "#172554", borderColor: "#fff" }} disabled={!configured || !!busy} onClick={() => void action("oauth_start")}>＋ Google Drive যুক্ত করুন</button>
         <button style={{ ...button, background: "rgba(255,255,255,.12)", color: "#fff", borderColor: "rgba(255,255,255,.35)" }} disabled={loading || !!busy} onClick={() => void load()}>↻ Refresh</button>
       </div>
     </header>
+
+    {stats && <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:9 }}>
+      {[
+        ["Google Drive files",stats.drive_objects],
+        ["Legacy Supabase files",stats.legacy_supabase_objects],
+        ["Unlinked Drive files",stats.unlinked_drive_objects],
+        ["Unlinked legacy files",stats.unlinked_legacy_objects],
+        ["Active upload sessions",stats.active_upload_sessions],
+        ["Legacy avatar references",stats.legacy_avatar_profiles],
+      ].map(([label,value])=><div key={String(label)} style={{...panel,padding:12}}>
+        <div style={{fontSize:11,color:"var(--muted,#667085)"}}>{label}</div>
+        <div style={{fontSize:23,fontWeight:850,marginTop:3}}>{Number(value).toLocaleString()}</div>
+      </div>)}
+    </div>}
+    {stats && <div style={{...panel,borderColor:stats.post_media_public?"#f0c36d":"#86efac",background:stats.post_media_public?"rgba(245,158,11,.07)":"rgba(22,163,74,.06)"}}>
+      <div style={{display:"flex",gap:10,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+        <div><b>Legacy post-media bucket: {stats.post_media_public?"Public":"Private"}</b>
+          <p style={{fontSize:13,lineHeight:1.6,margin:"6px 0 0"}}>{stats.post_media_public?"Private bucket-এ রূপান্তরের আগে পুরোনো Profile Avatar কপি এবং সব পুরোনো পোস্টের secure media mapping যাচাই হবে।":"পুরোনো post-media এখন Private। পোস্ট ও Admin media access short-lived secure ticket দিয়ে হবে।"}</p>
+        </div>
+        {stats.post_media_public&&<button style={{...button,background:"#b42318",color:"#fff",borderColor:"#b42318"}} disabled={!!busy||loading||window.location.hostname!=="justice-ulm.vercel.app"} onClick={()=>setSecureLegacyDialog(true)}>Secure legacy media</button>}
+      </div>
+    </div>}
+
+    <div style={{...panel,borderColor:"#f0c36d",background:"rgba(245,158,11,.06)"}}>
+      <b>Google OAuth stability check</b>
+      <p style={{fontSize:12,lineHeight:1.6,margin:"6px 0 0"}}>Google Cloud OAuth Consent Screen যদি External / Testing অবস্থায় থাকে, Drive scope-সহ refresh token ৭ দিনে মেয়াদ শেষ হতে পারে। দীর্ঘমেয়াদি ব্যবহারের আগে Google Auth Platform-এ Publishing Status এবং প্রয়োজনীয় verification সম্পন্ন করুন; প্রয়োজনে Drive account পুনরায় Connect করতে হবে।</p>
+    </div>
 
     {!configured && <div style={{ ...panel, borderColor: "#f0c36d", background: "rgba(245,158,11,.08)" }}>
       <b>Google OAuth এখনো কনফিগার করা হয়নি</b>
@@ -103,7 +135,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
     </div>
     <div style={{ ...panel, borderColor: "#86b7fe" }}>
       <b>Automatic Upload Routing</b>
-      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.65 }}>সাধারণ পোস্টের সব Visibility (Public, Followers, Private) এবং Reels ভিডিও সক্রিয় Google Drive pool-এ সংরক্ষণ করা হবে। Drive সংযোগ, অনুমতি বা জায়গার সমস্যা হলে আপলোড ব্যর্থ হবে, Supabase Storage-এ স্বয়ংক্রিয় fallback হবে না। Profile photo, KYC, chat attachment ও অন্যান্য নির্দিষ্ট নথি তাদের আলাদা নিরাপদ Storage-এ থাকবে।</p>
+      <p style={{ margin: "6px 0", fontSize: 13, lineHeight: 1.55 }}>Public, Followers ও Private পোস্ট এবং Reels Google Drive pool-এ যায়। Drive upload ব্যর্থ হলে আপলোড বন্ধ থাকে, Supabase fallback হয় না।</p>
       <div style={{ fontSize: 12, fontWeight: 800, color: accounts.some(a=>a.enabled&&a.status==="connected") ? "#15803d" : "#b45309" }}>{accounts.some(a=>a.enabled&&a.status==="connected") ? "Google Drive routing enabled · Posts + Reels · No Supabase fallback" : "Google Drive connection pending · Uploads are blocked until Drive is available"}</div>
     </div>
 
@@ -126,15 +158,29 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
           <button style={button} disabled={!!busy} onClick={() => void action("refresh", { accountId: account.id })}>↻ Quota যাচাই</button>
           <button style={button} disabled={!!busy} onClick={() => void action("toggle", { accountId: account.id, enabled: !account.enabled })}>{account.enabled ? "Drive বন্ধ করুন" : "Drive চালু করুন"}</button>
-          <button style={{ ...button, color: "#b42318" }} disabled={!!busy} onClick={() => { if (window.confirm("এই Drive account বিচ্ছিন্ন করবেন? Google Drive-এর পুরোনো ফাইল মুছে যাবে না।")) void action("remove", { accountId: account.id }); }}>Disconnect</button>
+          <button style={{ ...button, color: "#b42318" }} disabled={!!busy} onClick={() => setDisconnecting(account)}>Disconnect</button>
         </div>
       </article>;
     })}
 
-    <div style={{ ...panel, fontSize: 12, lineHeight: 1.7, color: "var(--muted,#667085)" }}>
-      <b style={{ color: "var(--text,#172033)" }}>গুরুত্বপূর্ণ অবস্থা</b>
-      <p style={{ margin: "6px 0" }}>Public পোস্টের মিডিয়ার জন্য Drive pool upload routing যুক্ত হয়েছে। কোনো Drive সংযুক্ত না থাকলে বা পর্যাপ্ত জায়গা না থাকলে Supabase Storage-এ fallback হবে। Reels ও private media এখনো Supabase Storage ব্যবহার করে।</p>
-      <p style={{ margin: 0 }}>Drive account বিচ্ছিন্ন করলেও সেখানে থাকা ফাইল মুছে ফেলা হয় না। ব্যবহারকারীর ব্যক্তিগত ও KYC নথি আলাদা access policy ছাড়া consumer Drive-এ সরানো হবে না।</p>
-    </div>
+    <ConfirmActionDialog
+      open={secureLegacyDialog}
+      title="পুরোনো Post Media Private করবেন?"
+      description="প্রথমে post-media-তে থাকা Profile Avatar profile-avatars-এ কপি হবে। সব পুরোনো পোস্টের secure media mapping যাচাই সফল হলেই Bucket Private হবে। Public direct URL বন্ধ হবে; অ্যাপের Feed, Creator এবং Admin media link secure ticket ব্যবহার করবে। নিশ্চিত করতে MAKE PRIVATE লিখুন।"
+      requireText="MAKE PRIVATE"
+      confirmLabel="Secure media"
+      busy={!!busy}
+      onCancel={()=>setSecureLegacyDialog(false)}
+      onConfirm={()=>{setSecureLegacyDialog(false);void action("secure_legacy_post_media")}}
+    />
+    <ConfirmActionDialog
+      open={!!disconnecting}
+      title="Google Drive বিচ্ছিন্ন করবেন?"
+      description="এই Drive account আর upload pool-এ ব্যবহার হবে না। Drive-এ আগে সংরক্ষিত ফাইল মুছে ফেলা হবে না। নিশ্চিত করতে DISCONNECT লিখুন।"
+      requireText="DISCONNECT"
+      confirmLabel="বিচ্ছিন্ন করুন"
+      onCancel={() => setDisconnecting(null)}
+      onConfirm={() => { const account = disconnecting; setDisconnecting(null); if (account) void action("remove", { accountId: account.id }); }}
+    />
   </section>;
 }
