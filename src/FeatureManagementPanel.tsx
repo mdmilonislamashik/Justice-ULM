@@ -15,8 +15,8 @@ type Payload = { success?: boolean; error?: string; message?: string; features?:
 const panel: CSSProperties = { background:"linear-gradient(145deg,var(--surface,#fff),color-mix(in srgb,var(--surface,#fff) 90%,#818cf8 10%))", border:"1px solid var(--border,#e5e7eb)", borderRadius:16, padding:15, boxShadow:"0 8px 22px rgba(30,41,59,.07)" };
 const button: CSSProperties = { border:"1px solid rgba(99,102,241,.25)", borderRadius:10, padding:"8px 12px", background:"linear-gradient(145deg,#fff,#eef2ff)", color:"#27346b", fontWeight:750, cursor:"pointer" };
 const categories: Record<string,string> = { social:"Social Features", live_communication:"Live & Communication", business_payments:"Business & Payments", security_intelligence:"Security & Intelligence", infrastructure:"Infrastructure" };
-const roles = [{key:"member",label:"সাধারণ User"},{key:"creator",label:"Creator"},{key:"guest",label:"Guest"}];
-const states = [{key:"planned",label:"পরিকল্পিত"},{key:"partial",label:"আংশিক"},{key:"active",label:"Active"},{key:"disabled",label:"বন্ধ"},{key:"blocked",label:"Blocked"}];
+const roles = [{key:"member",label:"Standard User"},{key:"creator",label:"Creator"},{key:"guest",label:"Guest"}];
+const states = [{key:"planned",label:"Planned"},{key:"partial",label:"Partial"},{key:"active",label:"Active"},{key:"disabled",label:"Disabled"},{key:"blocked",label:"Blocked"}];
 
 export default function FeatureManagementPanel({ onNotice }: { onNotice:(message:string)=>void }) {
   const [features,setFeatures] = useState<Feature[]>([]);
@@ -28,12 +28,12 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
   const [error,setError] = useState("");
 
   const load = useCallback(async () => {
-    if (!supabase) { setError("Supabase সংযোগ পাওয়া যায়নি।"); setLoading(false); return; }
+    if (!supabase) { setError("Supabase connection is unavailable."); setLoading(false); return; }
     setLoading(true);
     const {data,error:invokeError} = await supabase.functions.invoke("feature-admin-control",{body:{action:"list"}});
     const result = data as Payload | null;
     if (invokeError || !result?.success) {
-      setError(result?.error || invokeError?.message || "Feature Registry লোড করা যায়নি।");
+      setError(result?.error || invokeError?.message || "Unable to load Feature Registry.");
     } else {
       setFeatures(result.features || []);
       setPermissions(result.permissions || []);
@@ -54,12 +54,12 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
     const {data,error:invokeError} = await supabase.functions.invoke("feature-admin-control",{body:{action:"update_feature",feature_key:feature.feature_key,patch}});
     const result = data as Payload | null;
     if (invokeError || !result?.success) {
-      const message = result?.error || invokeError?.message || "পরিবর্তন সংরক্ষণ করা যায়নি।";
+      const message = result?.error || invokeError?.message || "Changes could not be saved.";
       setError(message); onNotice(message);
     } else {
       const saved = (result as any).feature as Feature;
       setFeatures(old=>old.map(item=>item.feature_key===saved.feature_key?saved:item));
-      onNotice(result.message || "Feature configuration সংরক্ষিত হয়েছে।");
+      onNotice(result.message || "Feature configuration saved.");
       await load();
     }
     setBusy("");
@@ -70,8 +70,8 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
     const next = {...permission,[field]:value};
     if (field==="can_view" && !value) next.can_moderate=false;
     if (field==="can_use" && !value) next.can_manage_own=false;
-    if (next.can_manage_own && !next.can_use) { setError("নিজস্ব ব্যবস্থাপনার অনুমতির জন্য ব্যবহার অনুমতি চালু থাকতে হবে।"); return; }
-    if (next.can_moderate && !next.can_view) { setError("Moderation অনুমতির জন্য View অনুমতি চালু থাকতে হবে।"); return; }
+    if (next.can_manage_own && !next.can_use) { setError("Enable usage permission to allow users to manage their own content."); return; }
+    if (next.can_moderate && !next.can_view) { setError("Enable View permission to allow moderation."); return; }
     setBusy(feature.feature_key+":"+role); setError("");
     const {data,error:invokeError} = await supabase.functions.invoke("feature-admin-control",{body:{
       action:"update_permission",feature_key:feature.feature_key,role_key:role,
@@ -79,12 +79,12 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
     }});
     const result = data as Payload | null;
     if (invokeError || !result?.success) {
-      const message = result?.error || invokeError?.message || "Permission সংরক্ষণ করা যায়নি।";
+      const message = result?.error || invokeError?.message || "Permission could not be saved.";
       setError(message); onNotice(message);
     } else {
       const saved = (result as any).permission as Permission;
       setPermissions(old=>old.map(item=>item.feature_key===saved.feature_key&&item.role_key===saved.role_key?saved:item));
-      onNotice(result.message || "Permission সংরক্ষণ করা হয়েছে।");
+      onNotice(result.message || "Permission saved.");
     }
     setBusy("");
   }
@@ -95,11 +95,11 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
     <header style={{...panel,background:"radial-gradient(circle at 90% 0%,rgba(129,140,248,.28),transparent 36%),linear-gradient(125deg,#101a36,#243b80 58%,#312e81)",color:"#fff",border:"none"}}>
       <div style={{fontSize:11,fontWeight:850,letterSpacing:1}}>JUSTICE ULM · PLATFORM CONFIGURATION</div>
       <h2 style={{margin:"9px 0 5px",fontSize:24,color:"#fff"}}>Feature Management</h2>
-      <p style={{margin:0,color:"#dbeafe",fontSize:13,lineHeight:1.6}}>২৪টি মডিউলের Status, Enable Control, Rollout এবং User Permission এক জায়গা থেকে নিয়ন্ত্রণ করুন।</p>
+      <p style={{margin:0,color:"#dbeafe",fontSize:13,lineHeight:1.6}}>Manage the status, enable controls, rollout, and user permissions for all 24 modules in one place.</p>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:13}}>
-        <span style={{padding:"6px 10px",borderRadius:99,background:"rgba(255,255,255,.13)",fontSize:12}}>মোট {features.length}টি</span>
-        <span style={{padding:"6px 10px",borderRadius:99,background:"rgba(255,255,255,.13)",fontSize:12}}>চালু {enabledCount}টি</span>
-        <span style={{padding:"6px 10px",borderRadius:99,background:"rgba(255,255,255,.13)",fontSize:12}}>External integration প্রয়োজন {externalCount}টি</span>
+        <span style={{padding:"6px 10px",borderRadius:99,background:"rgba(255,255,255,.13)",fontSize:12}}>Total: {features.length}</span>
+        <span style={{padding:"6px 10px",borderRadius:99,background:"rgba(255,255,255,.13)",fontSize:12}}>Enabled: {enabledCount}</span>
+        <span style={{padding:"6px 10px",borderRadius:99,background:"rgba(255,255,255,.13)",fontSize:12}}>External integration required: {externalCount}</span>
         <button style={{...button,marginLeft:"auto"}} onClick={()=>void load()} disabled={loading}>↻ Refresh</button>
       </div>
     </header>
@@ -107,11 +107,11 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
     <div style={{...panel,display:"flex",gap:9,alignItems:"center",flexWrap:"wrap"}}>
       <b style={{fontSize:13}}>Permission Role:</b>
       {roles.map(item=><button key={item.key} style={{...button,background:role===item.key?"#243b80":"#fff",color:role===item.key?"#fff":"#27346b"}} onClick={()=>setRole(item.key)}>{item.label}</button>)}
-      <span style={{fontSize:11,color:"var(--muted,#667085)"}}>Admin অনুমতি আলাদা server-side যাচাই হয়।</span>
+      <span style={{fontSize:11,color:"var(--muted,#667085)"}}>Admin permissions are verified separately on the server.</span>
     </div>
 
     {error&&<div role="alert" style={{...panel,borderColor:"#f2b8b5",color:"#b42318"}}>{error}</div>}
-    {loading?<div style={panel}>Feature Registry লোড হচ্ছে…</div>:features.length===0?<div style={panel}>কোনো Feature Registry পাওয়া যায়নি।</div>:Object.entries(grouped).map(([category,items])=><section key={category} style={{display:"grid",gap:9}}>
+    {loading?<div style={panel}>Loading Feature Registry…</div>:features.length===0?<div style={panel}>No Feature Registry found.</div>:Object.entries(grouped).map(([category,items])=><section key={category} style={{display:"grid",gap:9}}>
       <h3 style={{margin:"8px 2px 0",fontSize:16}}>{categories[category] || category}</h3>
       {items.map(feature=>{
         const permission = permissions.find(p=>p.feature_key===feature.feature_key&&p.role_key===role) || {
@@ -129,7 +129,7 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
               <p style={{fontSize:12,color:"var(--muted,#667085)",lineHeight:1.55,margin:"5px 0"}}>{feature.description}</p>
               <small style={{color:"var(--muted,#667085)"}}>Key: {feature.feature_key} · Rollout: {feature.rollout_percent}%</small>
               {feature.dependencies?.length>0&&<small style={{display:"block",marginTop:3,color:"var(--muted,#667085)"}}>Dependencies: {feature.dependencies.join(", ")}</small>}
-              {feature.requires_external_integration&&<small style={{display:"block",marginTop:5,color:locked?"#b54708":"#15803d"}}>{locked?"External integration verification প্রয়োজন":"External integration verified"}</small>}
+              {feature.requires_external_integration&&<small style={{display:"block",marginTop:5,color:locked?"#b54708":"#15803d"}}>{locked?"External integration verification required":"External integration verified"}</small>}
             </div>
             <label style={{display:"flex",gap:8,alignItems:"center",fontSize:12,fontWeight:800}}>
               <input type="checkbox" checked={feature.enabled} disabled={working || (locked&&!feature.enabled) || feature.status!=="active"} onChange={e=>void updateFeature(feature,{enabled:e.target.checked})}/>
@@ -162,7 +162,7 @@ export default function FeatureManagementPanel({ onNotice }: { onNotice:(message
 
     <section style={{...panel}}>
       <b>Recent Feature Audit Log</b>
-      {audit.length===0?<p style={{fontSize:12,color:"var(--muted,#667085)"}}>এখনো কোনো Feature Control পরিবর্তন হয়নি।</p>:audit.slice(0,12).map(item=><div key={item.id} style={{padding:"9px 0",borderBottom:"1px solid var(--border,#e5e7eb)",fontSize:12}}>
+      {audit.length===0?<p style={{fontSize:12,color:"var(--muted,#667085)"}}>No Feature Control changes yet.</p>:audit.slice(0,12).map(item=><div key={item.id} style={{padding:"9px 0",borderBottom:"1px solid var(--border,#e5e7eb)",fontSize:12}}>
         <b>{item.action}</b> · {item.feature_key || "—"}<small style={{display:"block",color:"var(--muted,#667085)"}}>{new Date(item.created_at).toLocaleString()}</small>
       </div>)}
     </section>

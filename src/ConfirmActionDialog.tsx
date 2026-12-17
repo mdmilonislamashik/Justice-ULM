@@ -13,8 +13,8 @@ type Props = {
 };
 
 export default function ConfirmActionDialog({
-  open, title, description, confirmLabel = "নিশ্চিত করুন",
-  cancelLabel = "বাতিল", requireText, busy = false, onConfirm, onCancel
+  open, title, description, confirmLabel = "Confirm",
+  cancelLabel = "Cancel", requireText, busy = false, onConfirm, onCancel
 }: Props) {
   const [typed, setTyped] = useState("");
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -46,13 +46,13 @@ export default function ConfirmActionDialog({
       <h2 id="julm-confirm-title">{title}</h2>
       <p id="julm-confirm-description">{description}</p>
       {requireText && <label className="julm-confirm-phrase">
-        <span>নিশ্চিত করতে <b>{requireText}</b> লিখুন</span>
-        <input ref={inputRef} autoComplete="off" aria-label={"নিশ্চিতকরণ শব্দ " + requireText} value={typed} onChange={event => setTyped(event.target.value)} disabled={busy} />
+        <span>Type <b>{requireText}</b> to confirm</span>
+        <input ref={inputRef} autoComplete="off" aria-label={"Confirmation phrase " + requireText} value={typed} onChange={event => setTyped(event.target.value)} disabled={busy} />
       </label>}
       <div className="julm-confirm-actions">
         <button type="button" className="julm-confirm-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
         <button ref={confirmRef} type="button" className="julm-confirm-danger" onClick={() => { if (allowed && !busy) void onConfirm(); }} disabled={!allowed || busy}>
-          {busy ? "অপেক্ষা করুন…" : confirmLabel}
+          {busy ? "Please wait…" : confirmLabel}
         </button>
       </div>
     </section>

@@ -31,14 +31,14 @@ const getObjectPath = (bucket: string, value: string | null | undefined) => {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return reply({ success: false, error: "অনুমোদিত পদ্ধতি নয়।" }, 405);
+  if (req.method !== "POST") return reply({ success: false, error: "Method not allowed." }, 405);
 
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authorization = req.headers.get("Authorization") || "";
-  if (!url || !anon || !service) return reply({ success: false, error: "সার্ভার কনফিগারেশন সম্পূর্ণ নয়।" }, 503);
-  if (!authorization.startsWith("Bearer ")) return reply({ success: false, error: "লগইন সেশন প্রয়োজন।" }, 401);
+  if (!url || !anon || !service) return reply({ success: false, error: "Server configuration is incomplete." }, 503);
+  if (!authorization.startsWith("Bearer ")) return reply({ success: false, error: "An active login session is required." }, 401);
 
   const caller = createClient(url, anon, {
     global: { headers: { Authorization: authorization } },
@@ -49,14 +49,14 @@ Deno.serve(async (req: Request) => {
   });
 
   const { data: authData, error: authError } = await caller.auth.getUser();
-  if (authError || !authData.user) return reply({ success: false, error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
+  if (authError || !authData.user) return reply({ success: false, error: "The login session could not be verified." }, 401);
   const actorId = authData.user.id;
   const { data: allowed, error: roleError } = await caller.rpc("is_ad_center_admin");
-  if (roleError || allowed !== true) return reply({ success: false, error: "এই কাজের জন্য Admin অনুমতি প্রয়োজন।" }, 403);
+  if (roleError || allowed !== true) return reply({ success: false, error: "Admin permission is required for this action." }, 403);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); }
-  catch { return reply({ success: false, error: "অনুরোধের তথ্য সঠিক নয়।" }, 400); }
+  catch { return reply({ success: false, error: "Invalid request payload." }, 400); }
 
   const action = String(body.action || "");
   const targetId = String(body.userId || body.targetId || "");
@@ -124,39 +124,39 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "soft_delete_user" || action === "restore_user" || action === "ban_user" || action === "unban_user" || action === "permanent_delete_user") {
-      if (!validUuid(targetId)) return reply({ success: false, error: "ব্যবহারকারীর ID সঠিক নয়।" }, 400);
-      if (targetId === actorId) return reply({ success: false, error: "নিজের Admin অ্যাকাউন্ট থেকে এই কাজটি করা যাবে না।" }, 400);
+      if (!validUuid(targetId)) return reply({ success: false, error: "Invalid user ID." }, 400);
+      if (targetId === actorId) return reply({ success: false, error: "You cannot perform this action on your own Admin account." }, 400);
       const { data: targetIsAdmin, error: adminCheckError } = await admin.rpc("admin_control_is_admin", { p_user_id: targetId });
       if (adminCheckError) throw adminCheckError;
-      if (targetIsAdmin) return reply({ success: false, error: "অন্য Admin অ্যাকাউন্ট মুছে ফেলা বা নিয়ন্ত্রণ করা যাবে না।" }, 403);
+      if (targetIsAdmin) return reply({ success: false, error: "Another Admin account cannot be deleted or managed." }, 403);
 
       if (action === "soft_delete_user") {
         const { error } = await admin.from("profiles").update({ admin_deleted_at: new Date().toISOString() }).eq("id", targetId);
         if (error) throw error;
         await log("user", targetId, action, targetId);
-        return reply({ success: true, message: "অ্যাকাউন্ট Trash-এ রাখা হয়েছে। Restore করা যাবে।" });
+        return reply({ success: true, message: "The account has been moved to Trash and can be restored." });
       }
       if (action === "restore_user") {
         const { error } = await admin.from("profiles").update({ admin_deleted_at: null }).eq("id", targetId);
         if (error) throw error;
         await log("user", targetId, action, targetId);
-        return reply({ success: true, message: "অ্যাকাউন্ট Restore করা হয়েছে।" });
+        return reply({ success: true, message: "The account has been restored." });
       }
       if (action === "ban_user") {
         const hours = Number(body.durationHours);
-        if (!Number.isFinite(hours) || hours < 1 || hours > 876000) return reply({ success: false, error: "ব্যানের সময় ১ ঘণ্টা থেকে ১০০ বছরের মধ্যে দিন।" }, 400);
+        if (!Number.isFinite(hours) || hours < 1 || hours > 876000) return reply({ success: false, error: "Ban duration must be between 1 hour and 100 years." }, 400);
         const reason = String(body.reason || "").trim().slice(0, 500);
         const until = new Date(Date.now() + hours * 3600000).toISOString();
         const { error } = await admin.from("profiles").update({ admin_banned_until: until, admin_ban_reason: reason || null }).eq("id", targetId);
         if (error) throw error;
         await log("user", targetId, action, targetId, { duration_hours: hours, reason });
-        return reply({ success: true, message: "ব্যবহারকারীকে নির্ধারিত সময়ের জন্য ব্যান করা হয়েছে।" });
+        return reply({ success: true, message: "The user has been banned for the specified duration." });
       }
       if (action === "unban_user") {
         const { error } = await admin.from("profiles").update({ admin_banned_until: null, admin_ban_reason: null }).eq("id", targetId);
         if (error) throw error;
         await log("user", targetId, action, targetId);
-        return reply({ success: true, message: "ব্যবহারকারীর ব্যান তুলে নেওয়া হয়েছে।" });
+        return reply({ success: true, message: "The user's ban has been lifted." });
       }
 
       const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
         console.error("registration claim cleanup failed", claimCleanupError.message);
         return reply({
           success: false,
-          error: "Auth অ্যাকাউন্ট মুছে গেছে, কিন্তু IP/ডিভাইস রেজিস্ট্রেশন লক পরিষ্কার করা যায়নি। Admin-এর সহায়তা প্রয়োজন।",
+          error: "The Auth account was deleted, but the IP/device registration lock could not be cleared. Admin assistance is required.",
         }, 500);
       }
 
@@ -201,7 +201,7 @@ Deno.serve(async (req: Request) => {
         }
       }
       await log("user", targetId, action, targetId, { account_deleted: true });
-      return reply({ success: true, message: "অ্যাকাউন্ট ও সংশ্লিষ্ট ডেটা স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+      return reply({ success: true, message: "The account and associated data have been permanently deleted." });
     }
 
     if (action === "report_decision") {
@@ -209,17 +209,17 @@ Deno.serve(async (req: Request) => {
       const decision = String(body.decision || "");
       const note = String(body.note || "").trim().slice(0, 2000);
       if (!validUuid(reportId) || !["dismiss","remove","warning"].includes(decision)) {
-        return reply({ success:false,error:"Report ID বা সিদ্ধান্ত সঠিক নয়।" },400);
+        return reply({ success:false,error:"Invalid Report ID or decision." },400);
       }
       if (decision !== "dismiss" && note.length < 10) {
-        return reply({ success:false,error:"সিদ্ধান্তের কারণ কমপক্ষে ১০ অক্ষরে লিখুন।" },400);
+        return reply({ success:false,error:"The decision reason must be at least 10 characters." },400);
       }
       const { data: report, error: reportError } = await admin.from("content_reports")
         .select("id,post_id,reporter_id,reported_user_id,status").eq("id",reportId).maybeSingle();
       if (reportError) throw reportError;
-      if (!report) return reply({ success:false,error:"Report পাওয়া যায়নি।" },404);
+      if (!report) return reply({ success:false,error:"Report not found." },404);
       if (report.status !== "pending" && report.status !== "reviewing") {
-        return reply({ success:false,error:"এই Report ইতিমধ্যে নিষ্পত্তি হয়েছে।" },409);
+        return reply({ success:false,error:"This Report has already been resolved." },409);
       }
       const { error: updateError } = await admin.from("content_reports").update({
         status: decision === "dismiss" ? "dismissed" : "action_taken",
@@ -238,7 +238,7 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
       }
       await log("content_report",reportId,"report_"+decision,report.reported_user_id,{post_id:report.post_id,reporter_id:report.reporter_id});
-      return reply({success:true,message:decision==="dismiss"?"Report পর্যালোচনা করে বন্ধ করা হয়েছে।":decision==="remove"?"রিপোর্ট করা পোস্ট Trash-এ পাঠানো হয়েছে।":"ব্যবহারকারীকে Warning রেকর্ড করা হয়েছে।"});
+      return reply({success:true,message:decision==="dismiss"?"The Report was reviewed and closed.":decision==="remove"?"The reported post has been moved to Trash.":"A warning has been recorded for the user."});
     }
 
     if (action === "moderation_decision") {
@@ -247,24 +247,24 @@ Deno.serve(async (req: Request) => {
       const note = String(body.note || "").trim().slice(0, 2000);
       const evidenceUrl = String(body.evidenceUrl || "").trim().slice(0, 2000);
       if (!validUuid(caseId) || !["clear", "remove", "warning", "copyright_strike"].includes(decision)) {
-        return reply({ success: false, error: "Moderation case বা সিদ্ধান্ত সঠিক নয়।" }, 400);
+        return reply({ success: false, error: "Invalid moderation case or decision." }, 400);
       }
       if (["warning", "copyright_strike", "remove"].includes(decision) && note.length < 10) {
-        return reply({ success: false, error: "সিদ্ধান্তের কারণ কমপক্ষে ১০ অক্ষরে লিখুন।" }, 400);
+        return reply({ success: false, error: "The decision reason must be at least 10 characters." }, 400);
       }
       if (decision === "copyright_strike" && !evidenceUrl.startsWith("https://")) {
-        return reply({ success: false, error: "Copyright strike দেওয়ার আগে অধিকার/মূল উৎসের প্রমাণ URL দিতে হবে।" }, 400);
+        return reply({ success: false, error: "Provide a URL proving ownership or the original source before issuing a copyright strike." }, 400);
       }
       if (decision === "copyright_strike" && (!evidenceUrl.startsWith("https://") || !body.caseId)) {
-        return reply({ success: false, error: "Copyright strike-এর জন্য যাচাইকৃত HTTPS প্রমাণ প্রয়োজন।" }, 400);
+        return reply({ success: false, error: "Verified HTTPS evidence is required for a copyright strike." }, 400);
       }
       const { data: moderationCase, error: caseError } = await admin.from("content_moderation_cases")
         .select("id,post_id,owner_id,match_type,matched_reference_id,status")
         .eq("id", caseId).maybeSingle();
       if (caseError) throw caseError;
-      if (!moderationCase) return reply({ success: false, error: "Moderation case পাওয়া যায়নি।" }, 404);
+      if (!moderationCase) return reply({ success: false, error: "Moderation case not found." }, 404);
       if (decision === "copyright_strike" && moderationCase.match_type !== "external_reference_match") {
-        return reply({ success: false, error: "শুধু Reference Library-তে যাচাইকৃত external exact-hash match থাকলেই Copyright Strike রেকর্ড করা যাবে।" }, 409);
+        return reply({ success: false, error: "A Copyright Strike can only be recorded when an external exact-hash match is verified in the Reference Library." }, 409);
       }
 
       const { error: updateError } = await admin.from("content_moderation_cases").update({
@@ -309,15 +309,15 @@ Deno.serve(async (req: Request) => {
       await log("content_moderation", caseId, "moderation_" + decision, moderationCase.owner_id, {
         post_id: moderationCase.post_id, match_type: moderationCase.match_type, evidence_url: evidenceUrl || null,
       });
-      return reply({ success: true, message: decision === "clear" ? "কোনো নীতিভঙ্গ পাওয়া যায়নি। Case clear করা হয়েছে।" : decision === "remove" ? "পোস্টটি Trash-এ পাঠানো হয়েছে।" : decision === "warning" ? "ব্যবহারকারীকে সতর্কবার্তা রেকর্ড করা হয়েছে।" : "প্রমাণসহ Copyright strike রেকর্ড করা হয়েছে।" });
+      return reply({ success: true, message: decision === "clear" ? "No policy violation was found. The case has been cleared." : decision === "remove" ? "The post has been moved to Trash." : decision === "warning" ? "A warning has been recorded for the user." : "A Copyright Strike has been recorded with evidence." });
     }
 
     if (action === "post_soft_delete" || action === "post_restore" || action === "post_permanent_delete") {
       const postId = String(body.postId || "");
-      if (!validUuid(postId)) return reply({ success: false, error: "পোস্টের ID সঠিক নয়।" }, 400);
+      if (!validUuid(postId)) return reply({ success: false, error: "Invalid post ID." }, 400);
       const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url").eq("id", postId).maybeSingle();
       if (postError) throw postError;
-      if (!post) return reply({ success: false, error: "পোস্টটি পাওয়া যায়নি।" }, 404);
+      if (!post) return reply({ success: false, error: "Post not found." }, 404);
       if (action === "post_soft_delete") {
         const { error } = await admin.from("posts").update({ trashed_at: new Date().toISOString() }).eq("id", postId);
         if (error) throw error;
@@ -330,15 +330,15 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
       }
       await log("post", postId, action, post.user_id);
-      return reply({ success: true, message: action === "post_soft_delete" ? "পোস্ট Trash-এ পাঠানো হয়েছে।" : action === "post_restore" ? "পোস্ট Restore করা হয়েছে।" : "পোস্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+      return reply({ success: true, message: action === "post_soft_delete" ? "The post has been moved to Trash." : action === "post_restore" ? "The post has been restored." : "The post has been permanently deleted." });
     }
 
     if (action === "comment_soft_delete" || action === "comment_restore" || action === "comment_permanent_delete") {
       const commentId = String(body.commentId || "");
-      if (!validUuid(commentId)) return reply({ success: false, error: "মন্তব্যের ID সঠিক নয়।" }, 400);
+      if (!validUuid(commentId)) return reply({ success: false, error: "Invalid comment ID." }, 400);
       const { data: comment, error: commentError } = await admin.from("comments").select("id,user_id").eq("id", commentId).maybeSingle();
       if (commentError) throw commentError;
-      if (!comment) return reply({ success: false, error: "মন্তব্যটি পাওয়া যায়নি।" }, 404);
+      if (!comment) return reply({ success: false, error: "Comment not found." }, 404);
       if (action === "comment_soft_delete") {
         const { error } = await admin.from("comments").update({ trashed_at: new Date().toISOString() }).eq("id", commentId);
         if (error) throw error;
@@ -350,28 +350,28 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
       }
       await log("comment", commentId, action, comment.user_id);
-      return reply({ success: true, message: action === "comment_soft_delete" ? "মন্তব্য Trash-এ পাঠানো হয়েছে।" : action === "comment_restore" ? "মন্তব্য Restore করা হয়েছে।" : "মন্তব্য স্থায়ীভাবে মুছে ফেলা হয়েছে।" });
+      return reply({ success: true, message: action === "comment_soft_delete" ? "The comment has been moved to Trash." : action === "comment_restore" ? "The comment has been restored." : "The comment has been permanently deleted." });
     }
 
     if (action === "audit_delete") {
       const auditId = String(body.auditId || "");
-      if (!validUuid(auditId)) return reply({ success: false, error: "Activity Log ID সঠিক নয়।" }, 400);
+      if (!validUuid(auditId)) return reply({ success: false, error: "Invalid Activity Log ID." }, 400);
       const { data: row, error: readError } = await admin.from("admin_audit_logs").select("id,entity_type,entity_id,target_user_id").eq("id", auditId).maybeSingle();
       if (readError) throw readError;
-      if (!row) return reply({ success: false, error: "Activity Log রেকর্ডটি পাওয়া যায়নি।" }, 404);
+      if (!row) return reply({ success: false, error: "Activity Log record not found." }, 404);
       const { error } = await admin.from("admin_audit_logs").delete().eq("id", auditId);
       if (error) throw error;
       await log("audit_log", auditId, "audit_delete", row.target_user_id, { deleted_entity_type: row.entity_type, deleted_entity_id: row.entity_id });
-      return reply({ success: true, message: "Activity Log রেকর্ড মুছে ফেলা হয়েছে।" });
+      return reply({ success: true, message: "Activity Log record deleted." });
     }
 
     if (action === "kyc_review") {
       const submissionId = String(body.submissionId || "");
       const decision = String(body.decision || "");
-      if (!validUuid(submissionId) || !["approved", "rejected"].includes(decision)) return reply({ success: false, error: "ভেরিফিকেশন সিদ্ধান্ত সঠিক নয়।" }, 400);
+      if (!validUuid(submissionId) || !["approved", "rejected"].includes(decision)) return reply({ success: false, error: "Invalid verification decision." }, 400);
       const { data: row, error: rowError } = await admin.from("kyc_submissions").select("user_id").eq("id", submissionId).maybeSingle();
       if (rowError) throw rowError;
-      if (!row) return reply({ success: false, error: "আবেদনটি পাওয়া যায়নি।" }, 404);
+      if (!row) return reply({ success: false, error: "Application not found." }, 404);
       const { error } = await admin.from("kyc_submissions").update({
         status: decision,
         review_note: String(body.note || "").trim().slice(0, 1000) || null,
@@ -380,25 +380,25 @@ Deno.serve(async (req: Request) => {
       }).eq("id", submissionId);
       if (error) throw error;
       await log("verification", submissionId, "kyc_" + decision, row.user_id);
-      return reply({ success: true, message: decision === "approved" ? "ফেস ভেরিফিকেশন অনুমোদিত হয়েছে।" : "আবেদনটি বাতিল করা হয়েছে।" });
+      return reply({ success: true, message: decision === "approved" ? "Face verification approved." : "The application has been rejected." });
     }
 
     if (action === "kyc_delete") {
       const submissionId = String(body.submissionId || "");
-      if (!validUuid(submissionId)) return reply({ success: false, error: "আবেদনের ID সঠিক নয়।" }, 400);
+      if (!validUuid(submissionId)) return reply({ success: false, error: "Invalid application ID." }, 400);
       const { data: row, error: rowError } = await admin.from("kyc_submissions").select("user_id,selfie_path").eq("id", submissionId).maybeSingle();
       if (rowError) throw rowError;
-      if (!row) return reply({ success: false, error: "আবেদনটি পাওয়া যায়নি।" }, 404);
+      if (!row) return reply({ success: false, error: "Application not found." }, 404);
       await removeObject("kyc-documents", row.selfie_path);
       const { error } = await admin.from("kyc_submissions").delete().eq("id", submissionId);
       if (error) throw error;
       await log("verification", submissionId, action, row.user_id);
-      return reply({ success: true, message: "ভেরিফিকেশন আবেদন মুছে ফেলা হয়েছে।" });
+      return reply({ success: true, message: "Verification application deleted." });
     }
 
-    return reply({ success: false, error: "এই Admin কাজটি চেনা যায়নি।" }, 400);
+    return reply({ success: false, error: "Unknown Admin action." }, 400);
   } catch (error) {
     console.error("admin-control error", error);
-    return reply({ success: false, error: error instanceof Error ? error.message : "Admin কাজটি সম্পন্ন করা যায়নি।" }, 500);
+    return reply({ success: false, error: error instanceof Error ? error.message : "The Admin action could not be completed." }, 500);
   }
 });
