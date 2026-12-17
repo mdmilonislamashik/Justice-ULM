@@ -137,13 +137,22 @@ Deno.serve(async(req:Request)=>{
   const mediaUrl=String(post.media_url||""),reelPath=String(post.reel_media_path||"");
   let driveFileId=(mediaUrl.match(/^drive-file:([0-9a-f-]{36})$/i)?.[1]||reelPath.match(/\/drive\/([0-9a-f-]{36})$/i)?.[1]||"");
   let mediaObject:any=null;
+  const supabaseLoc=storageLocation(post as Record<string,unknown>,url);
   if(driveFileId){
    const {data:byId,error:byIdError}=await admin.from("storage_file_objects").select("id,owner_user_id,provider,bucket,object_path,mime_type,size_bytes,upload_status,related_entity_id,external_file_id").eq("id",driveFileId).maybeSingle();
    if(byIdError)throw byIdError;if(byId)mediaObject=byId;
+   if(mediaObject&&mediaObject.provider!=="google_drive"){
+    await failScan(admin,row.id,"MEDIA_PROVIDER_MISMATCH","Drive media reference does not point to a Google Drive file.");
+    return reply({success:false,error:"Drive media reference does not point to a Google Drive file."},422);
+   }
   }
-  if(!mediaObject){
-   const {data:linkedMedia,error:linkedMediaError}=await admin.from("storage_file_objects").select("id,owner_user_id,provider,bucket,object_path,mime_type,size_bytes,upload_status,related_entity_id,external_file_id").eq("related_entity_id",postId).eq("owner_user_id",post.user_id).eq("upload_status","complete").order("created_at",{ascending:false}).limit(1).maybeSingle();
-   if(linkedMediaError)throw linkedMediaError;if(linkedMedia)mediaObject=linkedMedia;
+  if(!mediaObject&&supabaseLoc){
+   const {data:storedObject,error:storedObjectError}=await admin.from("storage_file_objects").select("id,owner_user_id,provider,bucket,object_path,mime_type,size_bytes,upload_status,related_entity_id,external_file_id").eq("provider","supabase").eq("bucket",supabaseLoc.bucket).eq("object_path",supabaseLoc.path).maybeSingle();
+   if(storedObjectError)throw storedObjectError;if(storedObject)mediaObject=storedObject;
+  }
+  if(!mediaObject&&!driveFileId&&!supabaseLoc){
+   const {data:linkedDrive,error:linkedDriveError}=await admin.from("storage_file_objects").select("id,owner_user_id,provider,bucket,object_path,mime_type,size_bytes,upload_status,related_entity_id,external_file_id").eq("provider","google_drive").eq("related_entity_id",postId).eq("owner_user_id",post.user_id).eq("upload_status","complete").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(linkedDriveError)throw linkedDriveError;if(linkedDrive)mediaObject=linkedDrive;
   }
   if(mediaObject&&(mediaObject.owner_user_id!==post.user_id||mediaObject.upload_status!=="complete"||(mediaObject.related_entity_id&&mediaObject.related_entity_id!==postId))){
    await failScan(admin,row.id,"MEDIA_OWNERSHIP_INVALID","Stored media ownership or post linkage could not be verified.");
