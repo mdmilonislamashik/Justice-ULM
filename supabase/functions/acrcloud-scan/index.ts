@@ -15,7 +15,8 @@ async function failScan(admin:any,rowId:string,code:string,message:string){
 }
 function normalizeFsResult(data:any,meta:Record<string,unknown>){
  const results=data?.results||{};
- const match=results?.music?.[0]||results?.custom_files?.[0]||results?.cover_files?.[0]||null;
+ const matchWrapper=results?.music?.[0]||results?.custom_files?.[0]||results?.cover_files?.[0]||null;
+ const match=matchWrapper?.result||matchWrapper;
  const state=Number(data?.state??0);
  const status=state===0?"queued":state===1||state===-1?"completed":"failed";
  const resultType=state===0?"pending":state===-1?"no_match":state===1?(match?"identified":"no_match"):"error";
