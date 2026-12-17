@@ -9,7 +9,7 @@ type DriveAccount = {
   enabled: boolean; status: string; priority: number;
   last_checked_at: string | null; last_error: string | null;
 };
-type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[]; stats?: {drive_objects:number;legacy_supabase_objects:number;unlinked_drive_objects:number;unlinked_legacy_objects:number;active_upload_sessions:number} };
+type ApiResult = { success?: boolean; error?: string; message?: string; configured?: boolean; redirectUri?: string; authUrl?: string; accounts?: DriveAccount[]; stats?: {drive_objects:number;legacy_supabase_objects:number;unlinked_drive_objects:number;unlinked_legacy_objects:number;active_upload_sessions:number;post_media_public:boolean;legacy_avatar_profiles:number} };
 
 const panel: CSSProperties = { border: "1px solid var(--border,#e5e7eb)", borderRadius: 16, padding: 15, background: "var(--surface,#fff)", boxShadow: "0 8px 22px rgba(15,23,42,.06)" };
 const button: React.CSSProperties = { border: "1px solid var(--border,#d0d5dd)", borderRadius: 10, padding: "9px 12px", background: "var(--surface,#fff)", color: "inherit", cursor: "pointer", fontWeight: 700 };
@@ -24,6 +24,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [disconnecting, setDisconnecting] = useState<DriveAccount | null>(null);
+  const [secureLegacyDialog, setSecureLegacyDialog] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Supabase সংযোগ পাওয়া যায়নি।"); setLoading(false); return; }
@@ -92,10 +93,19 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
         ["Unlinked Drive files",stats.unlinked_drive_objects],
         ["Unlinked legacy files",stats.unlinked_legacy_objects],
         ["Active upload sessions",stats.active_upload_sessions],
+        ["Legacy avatar references",stats.legacy_avatar_profiles],
       ].map(([label,value])=><div key={String(label)} style={{...panel,padding:12}}>
         <div style={{fontSize:11,color:"var(--muted,#667085)"}}>{label}</div>
         <div style={{fontSize:23,fontWeight:850,marginTop:3}}>{Number(value).toLocaleString()}</div>
       </div>)}
+    </div>}
+    {stats && <div style={{...panel,borderColor:stats.post_media_public?"#f0c36d":"#86efac",background:stats.post_media_public?"rgba(245,158,11,.07)":"rgba(22,163,74,.06)"}}>
+      <div style={{display:"flex",gap:10,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+        <div><b>Legacy post-media bucket: {stats.post_media_public?"Public":"Private"}</b>
+          <p style={{fontSize:13,lineHeight:1.6,margin:"6px 0 0"}}>{stats.post_media_public?"Private bucket-এ রূপান্তরের আগে পুরোনো Profile Avatar কপি এবং সব পুরোনো পোস্টের secure media mapping যাচাই হবে।":"পুরোনো post-media এখন Private। পোস্ট ও Admin media access short-lived secure ticket দিয়ে হবে।"}</p>
+        </div>
+        {stats.post_media_public&&<button style={{...button,background:"#b42318",color:"#fff",borderColor:"#b42318"}} disabled={!!busy||loading} onClick={()=>setSecureLegacyDialog(true)}>Secure legacy media</button>}
+      </div>
     </div>}
 
     {!configured && <div style={{ ...panel, borderColor: "#f0c36d", background: "rgba(245,158,11,.08)" }}>
@@ -148,6 +158,16 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
       </article>;
     })}
 
+    <ConfirmActionDialog
+      open={secureLegacyDialog}
+      title="পুরোনো Post Media Private করবেন?"
+      description="প্রথমে post-media-তে থাকা Profile Avatar profile-avatars-এ কপি হবে। সব পুরোনো পোস্টের secure media mapping যাচাই সফল হলেই Bucket Private হবে। Public direct URL বন্ধ হবে; অ্যাপের Feed, Creator এবং Admin media link secure ticket ব্যবহার করবে। নিশ্চিত করতে MAKE PRIVATE লিখুন।"
+      requireText="MAKE PRIVATE"
+      confirmLabel="Secure media"
+      busy={!!busy}
+      onCancel={()=>setSecureLegacyDialog(false)}
+      onConfirm={()=>{setSecureLegacyDialog(false);void action("secure_legacy_post_media")}}
+    />
     <ConfirmActionDialog
       open={!!disconnecting}
       title="Google Drive বিচ্ছিন্ন করবেন?"
