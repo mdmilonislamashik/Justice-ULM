@@ -8,7 +8,7 @@ This checklist is the release gate for PR #2. Do not merge or deploy the new fro
 - Keep the regional Host optional unless the ACRCloud account requires a custom endpoint.
 - Open Admin > Copyright Scanner and confirm both Identify and File Scanning status are ready. Small files use Identify; larger files use the File Scanning queue.
 - Identify API samples are limited to 5,000,000 bytes. The app now queues larger media through the File Scanning API using a short-lived secure media URL, with a maximum file size below 500 MB. The large-file route remains unavailable until its API token and container ID are configured.
-- Do not describe an audio fingerprint match as proof of copyright ownership. Admin review and rights evidence are still required.
+- The current integration scans media uploaded to Justice ULM; it does not crawl every video or audio item on the internet and does not yet scan external platform URLs. Do not describe an audio fingerprint match as proof of copyright ownership. Admin review and rights evidence are still required.
 
 ## 2. Google Drive storage
 - Confirm Google Cloud OAuth consent-screen publishing status. If it remains External / Testing, refresh tokens for Drive scopes can expire after seven days.
