@@ -44,6 +44,21 @@ jobs:
           npx capacitor-assets generate --android
       - name: Sync Android
         run: npx cap sync android
+      - name: Set Android app version
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path('android/app/build.gradle')
+          content = path.read_text()
+          content, code_count = re.subn(r'versionCode\\s+\\d+', 'versionCode 10', content, count=1)
+          content, name_count = re.subn(r'versionName\\s+"[^"]+"', 'versionName "10.0.0"', content, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit(f'Could not set Android version safely: versionCode={code_count}, versionName={name_count}')
+          path.write_text(content)
+          print('Android version set to versionCode 10 / versionName 10.0.0')
+          PY
       - name: Build debug APK
         working-directory: android
         run: |
@@ -55,7 +70,7 @@ jobs:
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v6
         with:
-          name: justice-ulm-android-debug-apk
+          name: justice-ulm-android-v10-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
