@@ -74,8 +74,8 @@ jobs:
           p = Path('android/app/build.gradle')
           s = p.read_text()
           import re
-          s, n1 = re.subn(r'versionCode\\s+\\d+', 'versionCode 11', s, count=1)
-          s, n2 = re.subn(r'versionName\\s+"[^"]+"', 'versionName "11.0.0"', s, count=1)
+          s, n1 = re.subn(r'versionCode\s+\d+', 'versionCode 11', s, count=1)
+          s, n2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "11.0.0"', s, count=1)
           if n1 != 1 or n2 != 1:
               raise SystemExit(f'Could not safely set version: versionCode={n1}, versionName={n2}')
           signing = """
@@ -89,11 +89,11 @@ jobs:
               }
           """
           if 'signingConfigs {' not in s:
-              s, n3 = re.subn(r'(?m)^android\\s*\\{', lambda m: m.group(0) + signing, s, count=1)
+              s, n3 = re.subn(r'(?m)^android\s*\{', lambda m: m.group(0) + signing, s, count=1)
               if n3 != 1:
                   raise SystemExit('Could not locate android { block')
           if 'signingConfig signingConfigs.release' not in s:
-              s, n4 = re.subn(r'(?m)(^\\s*release\\s*\\{)', r'\\1\\n            signingConfig signingConfigs.release', s, count=1)
+              s, n4 = re.subn(r'(?m)(^\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
               if n4 != 1:
                   raise SystemExit('Could not locate release buildType')
           p.write_text(s)
