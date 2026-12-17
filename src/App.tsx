@@ -1521,6 +1521,7 @@ export default function App() {
   }
 
   async function selectPostReaction(post: Post, reactionType: string) {
+    reactionLongPressTriggered.current = false
     if (!supabase || !session || busy) return
     const existing = (post.likes || []).find(x => x.user_id === session.user.id)
     setBusy(true)
