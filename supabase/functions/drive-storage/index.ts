@@ -522,15 +522,21 @@ Deno.serve(async (req: Request) => {
       // Backfill the post relationship for older Drive uploads, but only when the signed-in
       // owner proves that the post itself references this exact Drive file.
       if (postId && !fileObject.related_entity_id) {
-        const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url,is_reel").eq("id", postId).maybeSingle();
-        const urlMatches = post?.media_url === "drive-file:" + fileObject.id ||
-          (!!fileObject.external_file_id && (() => { try { return new URL(post?.media_url || "").searchParams.get("id") === fileObject.external_file_id; } catch { return false; } })());
-        // The database owner and exact post media reference establish the relationship.
+        const { data: post, error: postError } = await admin.from("posts").select("id,user_id,media_url,is_reel,reel_media_path").eq("id", postId).maybeSingle();
+        const isReel = post?.is_reel === true;
+        const urlMatches = isReel
+          ? post?.media_url === "drive-file:" + fileObject.id || post?.reel_media_path === String(post?.user_id) + "/drive/" + fileObject.id
+          : post?.media_url === "drive-file:" + fileObject.id ||
+            (!!fileObject.external_file_id && (() => { try { return new URL(post?.media_url || "").searchParams.get("id") === fileObject.external_file_id; } catch { return false; } })());
+        // The database owner and exact media reference establish either a post or Reel relationship.
         // The viewer's access is checked separately below against the post audience.
-        if (!postError && post && post.user_id === fileObject.owner_user_id && !post.is_reel && urlMatches) {
-          const { error: linkError } = await admin.from("storage_file_objects").update({ related_entity_type: "post", related_entity_id: postId, content_kind: "media" }).eq("id", fileObject.id).is("related_entity_id", null);
-          if (linkError) return json({ success: false, error: "Post media could not be linked securely." }, 500);
-          fileObject.related_entity_type = "post";
+        if (!postError && post && post.user_id === fileObject.owner_user_id && urlMatches) {
+          const relatedType = isReel ? "reel" : "post";
+          const { error: linkError } = await admin.from("storage_file_objects").update({
+            related_entity_type: relatedType, related_entity_id: postId, content_kind: isReel ? "video" : "media"
+          }).eq("id", fileObject.id).is("related_entity_id", null);
+          if (linkError) return json({ success: false, error: "Media could not be linked securely." }, 500);
+          fileObject.related_entity_type = relatedType;
           fileObject.related_entity_id = postId;
         }
       }
