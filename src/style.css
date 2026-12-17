@@ -3514,3 +3514,17 @@ html[data-theme="dark"] .profile-post-owner-tools{border-color:#34485f;color:#a9
 .social-notification-empty b{font-size:13px;color:var(--text,#172033)}
 .social-notification-empty span{font-size:11px;text-align:center}
 @media(max-width:650px){.social-notification-panel{right:-42px;width:min(370px,calc(100vw - 16px));max-height:72vh}.social-notification-heading{padding:13px 11px 10px!important}.social-notification-item{padding:11px}.social-notification-avatar{width:43px;height:43px;flex-basis:43px}}
+
+
+/* Unified Justice ULM loading experience */
+.global-loading{position:fixed!important;inset:0!important;z-index:99999!important;display:grid!important;place-items:center!important;padding:20px!important;background:rgba(7,19,38,.58)!important;backdrop-filter:blur(8px)!important}
+.global-loading .loading-card{width:min(330px,calc(100vw - 40px));min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:26px 22px;background:linear-gradient(145deg,#fff 0%,#f1f6fd 62%,#dce8f6 100%);color:#1e344a;text-align:center;border:1px solid rgba(255,255,255,.85);border-radius:23px;box-shadow:0 7px 0 #aabbd0,0 25px 65px rgba(2,10,25,.35),inset 0 1px 0 #fff}
+.global-loading .loading-card> b{font-size:16px;font-weight:900;letter-spacing:.02em;color:#203a59}
+.global-loading .loading-brand{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:22px;line-height:1.05;color:#263c55}
+.global-loading .loading-brand>span{color:inherit}
+.global-loading .loading-brand>span b{color:#c58a25}
+.global-loading .loading-brand small{font-size:10px;font-weight:500;letter-spacing:.15px;color:#78899d}
+.global-loading .loading-spinner{width:30px;height:30px;border:3px solid #d7e2ef;border-top-color:#1d806f;border-radius:50%;animation:julm-loading-spin .75s linear infinite}
+@keyframes julm-loading-spin{to{transform:rotate(360deg)}}
+.reaction-trigger{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media(prefers-reduced-motion:reduce){.global-loading .loading-spinner{animation-duration:1.8s}}
