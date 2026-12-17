@@ -2208,7 +2208,9 @@ html[data-theme="dark"] .chat-panel{border-color:#344257}
 .brand-library-button{flex:0 0 42px;border:0;padding:0;cursor:pointer;box-shadow:5px 6px 12px rgba(0,0,0,.2),-2px -2px 6px rgba(255,255,255,.16);transition:transform .18s ease,filter .18s ease}
 .brand-library-button:hover{transform:translateY(-2px);filter:brightness(1.06)}
 .brand-library-button:active{transform:translateY(1px)}
-.brand-home-button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:22px;font-weight:700;line-height:1.1;text-align:left;cursor:pointer}
+.brand-home-button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0!important;border-bottom:0!important;background:transparent;color:inherit;font:inherit;font-size:22px;font-weight:700;line-height:1.1;text-align:left;text-decoration:none!important;text-decoration-line:none!important;box-shadow:none!important;cursor:pointer}
+.brand-home-button::before,.brand-home-button::after,.brand-home-button span::before,.brand-home-button span::after{content:none!important;display:none!important}
+.brand-home-button span{text-decoration:none!important;text-decoration-line:none!important;border:0!important;box-shadow:none!important}
 .brand-home-button span{color:inherit}
 .brand-home-button b{color:#f2bd58}
 .brand-home-button small{display:block;font-size:11px;color:#aab5c7;font-weight:400;margin-top:1px;letter-spacing:.2px}
