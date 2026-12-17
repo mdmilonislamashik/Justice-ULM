@@ -104,7 +104,7 @@ export default function StorageManagerPanel({ onNotice }: { onNotice: (message: 
         <div><b>Legacy post-media bucket: {stats.post_media_public?"Public":"Private"}</b>
           <p style={{fontSize:13,lineHeight:1.6,margin:"6px 0 0"}}>{stats.post_media_public?"Private bucket-এ রূপান্তরের আগে পুরোনো Profile Avatar কপি এবং সব পুরোনো পোস্টের secure media mapping যাচাই হবে।":"পুরোনো post-media এখন Private। পোস্ট ও Admin media access short-lived secure ticket দিয়ে হবে।"}</p>
         </div>
-        {stats.post_media_public&&<button style={{...button,background:"#b42318",color:"#fff",borderColor:"#b42318"}} disabled={!!busy||loading} onClick={()=>setSecureLegacyDialog(true)}>Secure legacy media</button>}
+        {stats.post_media_public&&<button style={{...button,background:"#b42318",color:"#fff",borderColor:"#b42318"}} disabled={!!busy||loading||window.location.hostname!=="justice-ulm.vercel.app"} onClick={()=>setSecureLegacyDialog(true)}>Secure legacy media</button>}
       </div>
     </div>}
 
