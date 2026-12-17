@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
-type ConfigStatus = { configured:boolean; credentials:{access_key:boolean;access_secret:boolean;host:boolean;host_uses_default:boolean}; sample_limit_bytes:number; supported_formats:string[] };
+type ConfigStatus = { configured:boolean; credentials:{access_key:boolean;access_secret:boolean;host:boolean;host_uses_default:boolean}; file_scanning?:{configured:boolean;api_token:boolean;container_id:boolean;region:string}; sample_limit_bytes:number; file_scan_max_bytes?:number; supported_formats:string[] };
 type Scan = {
   id:string; post_id:string; status:string; result_type:string; recording_title?:string|null;
   artists?:string[]|null; album?:string|null; label?:string|null; release_date?:string|null;
@@ -49,7 +49,12 @@ export default function CopyrightScannerPanel(){
    <button type="button" onClick={()=>void scan()} disabled={busy} style={{...button,opacity:busy ? .65 : 1}}>{busy?"স্ক্যান হচ্ছে…":"অডিও স্ক্যান করুন"}</button>
    <button type="button" onClick={()=>void load()} disabled={busy} style={{...button,background:"var(--surface,#fff)",color:"inherit"}}>Refresh</button>
   </div>
-  <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>নোট: ACRCloud Identify API-তে নমুনা ফাইল ৫,০০০,০০০ বাইটের কম হতে হবে। MP4-সহ সমর্থিত মিডিয়া ফরম্যাট স্ক্যান করা যায়। বড় ফাইলের জন্য আলাদা audio clipping বা ACRCloud File Scanning service দরকার। শনাক্ত অডিও নিজে থেকেই কপিরাইট লঙ্ঘনের প্রমাণ নয়; Admin Review আবশ্যক।</div>
+  <div style={{fontSize:12,lineHeight:1.6,color:"var(--muted,#667085)",marginTop:9}}>নোট: ACRCloud Identify API-তে নমুনা ফাইল ৫,০০০,০০০ বাইটের কম হতে হবে। MP4-সহ সমর্থিত মিডিয়া ফরম্যাট স্ক্যান করা যায়। বড় ফাইলের জন্য এখন integrated File Scanning queue আছে; API token ও container ID সেট করলে ৫০০ MB পর্যন্ত ফাইল queue হবে। শনাক্ত অডিও নিজে থেকেই কপিরাইট লঙ্ঘনের প্রমাণ নয়; Admin Review আবশ্যক।</div>
+  {config?.file_scanning&&<div style={{marginTop:10,padding:12,borderRadius:12,border:"1px solid var(--border,#d0d5dd)",background:"var(--panel,#fff)"}}>
+    <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}><b>Large media File Scanning</b><span style={{fontSize:12,fontWeight:800,color:config.file_scanning.configured?"#067647":"#b54708"}}>{config.file_scanning.configured?"Ready":"Not configured"}</span></div>
+    <p style={{margin:"6px 0 0",fontSize:12,color:"var(--muted,#667085)"}}>API Token: {config.file_scanning.api_token?"Set":"Missing"} · Container ID: {config.file_scanning.container_id?"Set":"Missing"} · Region: {config.file_scanning.region}.</p>
+    <p style={{margin:"6px 0 0",fontSize:12,color:"var(--muted,#667085)"}}>Create an Audio Fingerprinting File Scanning container in ACRCloud Console, then add ACRCLOUD_API_TOKEN, ACRCLOUD_FS_CONTAINER_ID and ACRCLOUD_FS_REGION in Supabase Edge Function Secrets. Never paste API tokens into chat.</p>
+  </div>}
   {config&&<div style={{fontSize:12,marginTop:7,color:"var(--muted,#667085)"}}>Access Key: {config.credentials.access_key?"Set":"Missing"} · Access Secret: {config.credentials.access_secret?"Set":"Missing"} · Host: {config.credentials.host?"Custom":"Default region"} · Limit: {config.sample_limit_bytes.toLocaleString()} bytes</div>}
   {message&&<div role="status" style={{marginTop:10,padding:10,borderRadius:10,background:"rgba(59,130,246,.08)",fontSize:13,overflowWrap:"anywhere"}}>{message}</div>}
   {latest&&<div style={{marginTop:10,padding:11,borderRadius:11,background:"rgba(34,197,94,.08)",fontSize:13}}>
