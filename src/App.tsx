@@ -732,6 +732,7 @@ export default function App() {
         if (error) throw error
         if (!data) throw new Error('পোস্টটি সরানো যায়নি।')
         setViewedProfilePosts(current=>current.filter(item=>item.id!==post.id))
+        closePostActionMenus()
         setNotice('পোস্টটি Trash-এ পাঠানো হয়েছে।')
       } catch(error:any) { setNotice(error?.message || 'পোস্ট Trash-এ পাঠানো যায়নি।') }
       finally { setBusy(false) }
