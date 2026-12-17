@@ -149,7 +149,7 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
           </div>
         </div>
       </article>)}</div>}
-      <div className="adapproval-footnote">নোট: বিজ্ঞাপন চালু করতে ক্যাম্পেইন অনুমোদন এবং সম্পূর্ণ পেমেন্ট যাচাই দুটোই প্রয়োজন। Feed impression ও click server-side ট্র্যাক হয়।</div>
+      <div className="adapproval-footnote">নোট: বিজ্ঞাপন চালু করতে ক্যাম্পেইন অনুমোদন এবং সম্পূর্ণ পেমেন্ট যাচাই দুটোই প্রয়োজন। Feed, Stories ও Sidebar impression ও click server-side ট্র্যাক হয়।</div>
     </div>}
   </section></div>
 }
