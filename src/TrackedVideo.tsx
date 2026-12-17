@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
 import type { SyntheticEvent } from 'react'
 import { supabase } from './lib/supabase'
 
@@ -9,6 +10,12 @@ export default function TrackedVideo({ postId, userId: _userId, src, className }
   const watchCompleting = useRef(false)
   const watchStartedAt = useRef(0)
   const visibleRef = useRef(false)
+  const [muted, setMuted] = useState(() => localStorage.getItem('justice-ulm-video-muted') === 'true')
+
+  useEffect(() => {
+    localStorage.setItem('justice-ulm-video-muted', String(muted))
+    if (videoRef.current) videoRef.current.muted = muted
+  }, [muted])
 
   async function startWatchSession(position: number) {
     const video = videoRef.current
@@ -112,7 +119,13 @@ export default function TrackedVideo({ postId, userId: _userId, src, className }
     if (next) next.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
-  return <video ref={videoRef} data-julm-autoplay="true" className={className} src={src} controls autoPlay muted playsInline preload="metadata"
-    onPlay={handlePlay} onTimeUpdate={handleTimeUpdate} onPause={handlePause}
-    onEnded={handleEnded} />
+  return <div className="tracked-video-wrap" style={{ position: 'relative', display: 'block', width: '100%' }}>
+    <video ref={videoRef} data-julm-autoplay="true" className={className} src={src} controls autoPlay muted={muted} playsInline preload="metadata"
+      onPlay={handlePlay} onTimeUpdate={handleTimeUpdate} onPause={handlePause}
+      onEnded={handleEnded} />
+    <button type="button" onClick={() => setMuted(value => !value)} aria-label={muted ? 'Turn sound on' : 'Mute video'} title={muted ? 'Turn sound on' : 'Mute video'}
+      style={{ position: 'absolute', right: 12, top: 12, zIndex: 2, width: 40, height: 40, display: 'grid', placeItems: 'center', border: '1px solid #ffffff66', borderRadius: 14, background: '#0f172acc', color: '#fff', cursor: 'pointer' }}>
+      {muted ? <VolumeX size={19}/> : <Volume2 size={19}/>}
+    </button>
+  </div>
 }
