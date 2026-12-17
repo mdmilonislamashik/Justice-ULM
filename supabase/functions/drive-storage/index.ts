@@ -112,6 +112,14 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string, allow
   if (profileError || !profile || !profile.is_active || profile.admin_deleted_at ||
       (profile.admin_banned_until && new Date(profile.admin_banned_until).getTime() > Date.now())) return false;
 
+  if (viewerId !== "__public__") {
+    const { data: blockA, error: blockAError } = await admin.from("user_blocks").select("blocker_id")
+      .eq("blocker_id", viewerId).eq("blocked_user_id", post.user_id).maybeSingle();
+    const { data: blockB, error: blockBError } = await admin.from("user_blocks").select("blocker_id")
+      .eq("blocker_id", post.user_id).eq("blocked_user_id", viewerId).maybeSingle();
+    if (blockAError || blockBError || blockA || blockB) return false;
+  }
+
   const { data: friendA, error: friendAError } = await admin.from("friend_requests").select("sender_id")
     .eq("status", "accepted").eq("sender_id", viewerId).eq("recipient_id", post.user_id).maybeSingle();
   if (friendAError) return false;
@@ -119,6 +127,7 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string, allow
     .eq("status", "accepted").eq("sender_id", post.user_id).eq("recipient_id", viewerId).maybeSingle();
   if (friendBError) return false;
   const acceptedFriend = !!friendA || !!friendB;
+  if (profile.profile_locked && !acceptedFriend) return false;
 
   if (viewerId === "__public__") return post.visibility === "public";
   if (post.visibility === "public") return true;
