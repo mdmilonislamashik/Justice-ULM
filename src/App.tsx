@@ -538,6 +538,30 @@ export default function App() {
   const reactionInFlightPostIds = useRef<Set<string>>(new Set())
   const [authInitialized, setAuthInitialized] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
+  const [showIntroCover, setShowIntroCover] = useState(true)
+  const [introCoverLeaving, setIntroCoverLeaving] = useState(false)
+  useEffect(() => {
+    if (!authInitialized || initialLoading) return
+    const leaveTimer = window.setTimeout(() => setIntroCoverLeaving(true), 850)
+    const removeTimer = window.setTimeout(() => setShowIntroCover(false), 1450)
+    return () => { window.clearTimeout(leaveTimer); window.clearTimeout(removeTimer) }
+  }, [authInitialized, initialLoading])
+  useEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    const resetHomeScroll = () => {
+      if (!getRouteSection() && !window.location.hash && !window.location.pathname.endsWith('/profile')) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+    }
+    resetHomeScroll()
+    const frame = window.requestAnimationFrame(resetHomeScroll)
+    window.addEventListener('pageshow', resetHomeScroll)
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('pageshow', resetHomeScroll); window.history.scrollRestoration = previous }
+  }, [])
+  useEffect(() => {
+    if (initialLoading || activeSocialSection || viewedProfile) return
+    const frame = window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [initialLoading, activeSocialSection, viewedProfile])
   useEffect(() => { if (!homeNavigating) return; const timer = window.setTimeout(() => setHomeNavigating(false), 380); return () => window.clearTimeout(timer) }, [homeNavigating])
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
@@ -2141,6 +2165,24 @@ export default function App() {
   return <div className={`app-shell ${activeSocialSection ? "route-only-mode" : ""}`}>
     <style>{`
       .app-shell.route-only-mode{min-height:100vh;display:block;padding:0;margin:0;background:var(--page,#f5f7fb)}
+      html,body,#root{overflow-anchor:none}
+      .app-shell{overflow-anchor:none;overscroll-behavior-y:contain}
+      .app-shell .socialhub-content,.app-shell .chat-messages,.app-shell .message-settings-panel,.app-shell .messages-friends-panel,.app-shell .settings-modal,.app-shell .profile-tab-panel,.app-shell .feature-route-page,.app-shell .friends-hub-content,.app-shell .post-collection-tabs{overscroll-behavior:contain;overflow-anchor:none;}
+      .app-shell.route-only-mode{overscroll-behavior-y:contain;}
+      .justice-intro-cover{position:fixed;inset:0;z-index:200000;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 32%,#193d64 0%,#0b1c32 48%,#050b16 100%);color:#fff;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease;}
+      .justice-intro-cover.leaving{opacity:0;visibility:hidden;pointer-events:none}
+      .justice-intro-inner{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;animation:justiceIntroRise .8s cubic-bezier(.2,.8,.2,1) both}
+      .justice-intro-emblem{width:104px;height:104px;display:grid;place-items:center;border:1px solid rgba(170,220,255,.38);border-radius:32px;background:linear-gradient(145deg,rgba(20,184,166,.24),rgba(37,99,235,.28));box-shadow:0 0 0 10px rgba(148,190,255,.045),0 18px 70px rgba(0,0,0,.35);animation:justiceEmblemPulse 2.1s ease-in-out infinite}
+      .justice-intro-emblem svg{filter:drop-shadow(0 0 14px rgba(125,211,252,.45));animation:justiceEmblemFloat 2.8s ease-in-out infinite}
+      .justice-intro-title{font-size:clamp(28px,7vw,42px);font-weight:900;letter-spacing:.035em}.justice-intro-title b{color:#5eead4}
+      .justice-intro-tagline{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#b8c9df}
+      .justice-intro-loader{width:176px;height:3px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.18);margin-top:12px}
+      .justice-intro-loader i{display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#5eead4,#60a5fa);animation:justiceIntroLoad 1.15s ease-in-out infinite}
+      @keyframes justiceIntroRise{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+      @keyframes justiceEmblemPulse{0%,100%{box-shadow:0 0 0 8px rgba(148,190,255,.04),0 18px 70px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 16px rgba(148,190,255,.075),0 18px 80px rgba(20,184,166,.17)}}
+      @keyframes justiceEmblemFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}
+      @keyframes justiceIntroLoad{from{transform:translateX(-130%)}to{transform:translateX(270%)}}
+      @media(prefers-reduced-motion:reduce){.justice-intro-inner,.justice-intro-emblem,.justice-intro-emblem svg,.justice-intro-loader i{animation:none!important}.justice-intro-cover{transition:none}}
       .app-shell.route-only-mode>.topbar,.app-shell.route-only-mode>.layout,.app-shell.route-only-mode>footer{display:none!important}
       .app-shell.route-only-mode>.feature-route-page,.app-shell.route-only-mode>.admin-access-denied{min-height:100vh;margin:0;}
       .app-shell.route-only-mode>main:not(.layout){max-width:none!important;margin:0!important;min-height:100vh;padding:clamp(12px,2vw,24px)!important;}
@@ -2200,6 +2242,7 @@ export default function App() {
       .post-actions .post-protest-action small{min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.7);font-size:10px}
       @media(max-width:520px){.post-actions{gap:7px}.post-actions button{min-height:40px;padding:7px 9px;font-size:10px}.protest-vote-heading>span{display:none}.protest-vote-buttons{gap:7px}.protest-vote-buttons button{font-size:10px;padding:7px 4px}.protest-vote-counts{font-size:9px}}
     `}</style>
+    {showIntroCover && <div className={`justice-intro-cover ${introCoverLeaving ? 'leaving' : ''}`} role="status" aria-label="Justice ULM loading"><div className="justice-intro-inner"><div className="justice-intro-emblem"><Scale size={54} strokeWidth={1.7}/></div><div className="justice-intro-title">Justice <b>ULM</b></div><div className="justice-intro-tagline">Your Voice · Your Rights · Your Justice</div><div className="justice-intro-loader"><i/></div></div></div>}
     <ContentEnforcementNotice userId={session?.user?.id || null} />
 
     <header className="topbar">
