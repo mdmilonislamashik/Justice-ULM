@@ -3779,3 +3779,32 @@ body:has(.reels-modal-backdrop) {
 @media(max-width:720px){.hero.hero-premium{min-height:300px;padding:23px 19px;align-items:flex-start}.hero-content{max-width:100%;padding-right:0}.hero-premium h1{font-size:27px;max-width:80%}.hero-description{max-width:82%!important;font-size:12px!important}.hero-visual{right:5px;top:auto;bottom:5px;width:115px;height:115px;transform:none;opacity:.56}.hero-orbit{right:5px;top:auto;bottom:5px;width:110px;height:110px;margin:0}.hero-orbit-two{width:92px;height:92px;margin:9px}.hero-orbit-core{width:65px;height:65px;border-radius:20px}.hero-orbit-core svg{width:38px;height:38px}.hero-orbit-label-top{top:0}.hero-orbit-label-bottom{bottom:-2px;font-size:5px}.hero-bottom-mark{display:none}.hero-feature-pills{max-width:90%}.hero-feature-pills span{font-size:9px;padding:6px 8px}}
 @media(max-width:420px){.hero.hero-premium{min-height:315px}.hero-premium h1{font-size:24px;max-width:78%}.hero-description{max-width:78%!important}.hero-visual{opacity:.43;right:-8px;bottom:3px}}
 @media(prefers-reduced-motion:reduce){.hero-premium *, .hero-premium *:before,.hero-premium *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+
+/* Profile layout correction: keep the profile photo above the custom cover iframe. */
+.profile-cover-art{isolation:isolate;position:relative;overflow:hidden}
+.profile-cover-art>iframe{z-index:0!important}
+.profile-page-identity{position:relative;z-index:2;align-items:flex-end;gap:20px;padding-top:0}
+.profile-page-avatar{position:relative;z-index:3;isolation:isolate;flex-shrink:0;transform:translateZ(0);border:6px solid #fff;background:#e8f0f8}
+.profile-page-avatar img{position:relative;z-index:1;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.profile-page-person{position:relative;z-index:2}
+.profile-page-primary-actions{position:relative;z-index:5;align-items:center}
+.profile-more-menu{position:relative;display:inline-flex;flex:0 0 auto}
+.profile-more-menu>summary{list-style:none;cursor:pointer;white-space:nowrap}
+.profile-more-menu>summary::-webkit-details-marker{display:none}
+.profile-more-menu-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:100;display:grid;gap:7px;min-width:220px;padding:10px;border:1px solid #dce5ef;border-radius:16px;background:linear-gradient(145deg,#fff,#f3f7fc);box-shadow:0 18px 42px rgba(20,39,67,.2)}
+.profile-more-menu-panel .profile-utility-button{width:100%;justify-content:flex-start;min-height:42px;box-sizing:border-box}
+.profile-more-menu[open]>summary{border-color:#8bc8bd;background:linear-gradient(145deg,#e7faf4,#d8eee9);color:#075f59}
+.profile-page-identity:after{content:"";position:absolute;left:34px;right:34px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#dce7f0 15%,#dce7f0 85%,transparent);pointer-events:none}
+@media(max-width:680px){
+ .profile-page-identity{align-items:flex-start;gap:12px;padding:0 17px 17px}
+ .profile-page-avatar{z-index:4;width:104px;height:104px;flex:0 0 104px;margin-top:-52px;border-width:4px}
+ .profile-page-person{flex:1 1 calc(100% - 120px);min-width:0;padding-top:8px}
+ .profile-page-primary-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;padding:4px 0 0}
+ .profile-page-primary-actions>.profile-edit-button{flex:1 1 100%;justify-content:center}
+ .profile-page-primary-actions>.profile-utility-button,.profile-page-primary-actions>.profile-more-menu{flex:1 1 calc(50% - 8px);min-width:0}
+ .profile-page-primary-actions>.profile-more-menu>summary{width:100%;box-sizing:border-box}
+ .profile-more-menu-panel{position:fixed;right:12px;left:12px;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);min-width:0;max-height:min(65vh,480px);overflow:auto}
+ .profile-page-identity:after{left:17px;right:17px}
+}
+@media(prefers-reduced-motion:reduce){.profile-page-avatar{transform:none}}
