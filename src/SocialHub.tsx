@@ -212,6 +212,11 @@ export default function SocialHub({section,userId,onClose,onNotice,onRequireKyc,
     {!requests.some(x=>x.status==='pending'&&x.sender_id===userId)&&<p className="mf-empty">পাঠানো অনুরোধ নেই</p>}
    </section>
    <section className="mf-section">
+    <h3>Suggested friends</h3>
+    {suggestedPeople.slice(0,5).map(p=><div className="mf-row" key={p.id}><ProfileAvatar person={p}/><span className="mf-meta"><b>{p.display_name||p.username||'Member'}</b><small>@{p.username||'user'}</small></span><button type="button" className="mf-primary" onClick={()=>void requestFriend(p.id)}><UserPlus size={13}/> Add</button></div>)}
+    {suggestedPeople.length===0&&<p className="mf-empty">এখন কোনো পরামর্শ নেই</p>}
+   </section>
+   <section className="mf-section">
     <div className="mf-head"><h3>My friends · {friends.length}</h3><button type="button" onClick={()=>{setTab('friends');setFriendView('friends')}}>Manage</button></div>
     {friends.slice(0,12).map(p=><div className="mf-row" key={p.id}><ProfileAvatar person={p}/><span className="mf-meta"><b>{p.display_name||p.username||'Member'}</b><small>@{p.username||'user'}</small></span><button type="button" className="mf-primary" onClick={()=>void openChat(p)}><MessageCircle size={13}/> Message</button></div>)}
     {friends.length===0&&<p className="mf-empty">বন্ধু তালিকা খালি। Find people থেকে বন্ধু যোগ করুন।</p>}
