@@ -596,7 +596,7 @@ export default function App() {
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [socialNotifications, setSocialNotifications] = useState<any[]>([])
   const [socialNotificationActors, setSocialNotificationActors] = useState<Record<string, any>>({})
-  const [notificationFilter, setNotificationFilter] = useState<'all'|'unread'>('all')
+  const [notificationFilter, setNotificationFilter] = useState<'all'|'unread'|'read'>('all')
   const [unreadSocialNotificationCount, setUnreadSocialNotificationCount] = useState(0)
   const [showSocialNotifications, setShowSocialNotifications] = useState(false)
   const [showNotificationsPage, setShowNotificationsPage] = useState(false)
