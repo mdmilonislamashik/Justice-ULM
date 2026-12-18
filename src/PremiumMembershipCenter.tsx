@@ -8,9 +8,9 @@ type MembershipStatus = {
   plan: { code: string; title: string; storage_quota_bytes: number; features: Record<string, boolean> } | null
 }
 const benefits = [
-  { icon: BadgeCheck, title: 'Premium Member Badge', description: 'আপনার অ্যাকাউন্টে Premium সদস্যের পরিচিতি।', state: 'Included' },
+  { icon: BadgeCheck, title: 'Premium Member Badge', description: 'প্রোফাইল ও পোস্টে দৃশ্যমান Premium ব্যাজ।', state: 'Coming soon' },
   { icon: Megaphone, title: 'Ad-free Feed', description: 'নিউজ ফিডে Justice ULM-এর স্পন্সরড বিজ্ঞাপন দেখানো হবে না।', state: 'Active' },
-  { icon: ChartNoAxesCombined, title: 'Creator Analytics', description: 'Creator Dashboard-এ পোস্ট, ভিউ, রিঅ্যাকশন ও অডিয়েন্সের পরিসংখ্যান।', state: 'Available' },
+  { icon: BarChart3, title: 'Creator Analytics', description: 'Creator Dashboard-এর বর্তমান পরিসংখ্যান এখনই ব্যবহার করা যায়।', state: 'Available' },
   { icon: Palette, title: 'Profile Customization', description: 'প্রোফাইলের অতিরিক্ত থিম ও ডিজাইন অপশন।', state: 'Coming soon' },
   { icon: HardDrive, title: '10 GB Cloud Storage', description: 'Premium অ্যাকাউন্টের জন্য বাড়তি স্টোরেজ কোটা।', state: 'Coming soon' },
   { icon: Headset, title: 'Priority Support', description: 'সাপোর্ট টিকিটে Premium অগ্রাধিকার।', state: 'Coming soon' },
