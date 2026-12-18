@@ -16,7 +16,7 @@ function makeDocument(code: CoverCode) {
     '</style></head><body>' + code.html_code.replace(/<script/gi, '&lt;script') +
     '<script>' + safeJs + '</script></body></html>'
 }
-export default function AdminProfileCodeCover({ isAdmin }: { isAdmin: boolean }) {
+export default function AdminProfileCodeCover({ isAdmin, profileId }: { isAdmin: boolean; profileId: string }) {
   const [code,setCode]=useState<CoverCode>(EMPTY)
   const [editing,setEditing]=useState(false)
   const [tab,setTab]=useState<'html_code'|'css_code'|'js_code'>('html_code')
@@ -24,7 +24,7 @@ export default function AdminProfileCodeCover({ isAdmin }: { isAdmin: boolean })
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
-  useEffect(()=>{let active=true;supabase?.rpc('get_admin_profile_cover_code').then(({data,error})=>{if(!active)return;if(!error&&data){setCode({html_code:data.html_code||EMPTY.html_code,css_code:data.css_code||EMPTY.css_code,js_code:data.js_code||EMPTY.js_code})}else if(error)setError('কভার কোড লোড করা যায়নি।');setLoading(false)});return()=>{active=false}},[])
+  useEffect(()=>{let active=true;supabase?.rpc('get_admin_profile_cover_code',{p_profile_id:profileId}).then(({data,error})=>{if(!active)return;if(!error&&data){setCode({html_code:data.html_code||EMPTY.html_code,css_code:data.css_code||EMPTY.css_code,js_code:data.js_code||EMPTY.js_code})}else if(error)setError('কভার কোড লোড করা যায়নি।');setLoading(false)});return()=>{active=false}},[profileId])
   const preview=useMemo(()=>makeDocument(code),[code])
   async function save(){if(!supabase||!isAdmin)return;setSaving(true);setError('');setSaved(false);const {data,error}=await supabase.rpc('admin_save_profile_cover_code',{p_html_code:code.html_code,p_css_code:code.css_code,p_js_code:code.js_code});setSaving(false);if(error||!data?.success){setError(data?.error||error?.message||'সংরক্ষণ করা যায়নি।');return}setSaved(true);setEditing(false)}
   return <div className="profile-cover-art" style={{position:'relative',overflow:'hidden'}}>
