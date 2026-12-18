@@ -462,7 +462,7 @@ export default function App() {
         }
         recognition.start()
         listening = true
-        originalButtonLabel = button.textContent
+        originalButtonLabel = button.textContent || '🎙'
         button.textContent = '■'
         button.setAttribute('aria-label', 'Stop voice typing')
         button.title = 'ভয়েস টাইপিং বন্ধ করুন'
