@@ -1044,6 +1044,42 @@ export default function App() {
     finally { setGlobalSearchLoading(false) }
   }
 
+  // Android/browser Back: close the deepest open UI layer before leaving the app.
+  useEffect(() => {
+    const pushBackGuard = () => {
+      window.history.pushState({ justiceUlmBackGuard: true }, '', window.location.href)
+    }
+    pushBackGuard()
+    const handleAppBack = () => {
+      if (showGlobalSearch) setShowGlobalSearch(false)
+      else if (confirmDialog) setConfirmDialog(null)
+      else if (editDialog) setEditDialog(null)
+      else if (reportPostTarget) setReportPostTarget(null)
+      else if (lawLibraryOpen) setLawLibraryOpen(false)
+      else if (showSocialNotifications) setShowSocialNotifications(false)
+      else if (showKycPanel) setShowKycPanel(false)
+      else if (showAddAccount) setShowAddAccount(false)
+      else if (showHelpSupport) setShowHelpSupport(false)
+      else if (showSecuritySettings) { setShowSecuritySettings(false); setShowProfileSettings(false) }
+      else if (showProfileManagementCenter) setShowProfileManagementCenter(false)
+      else if (showProfileSettings) setShowProfileSettings(false)
+      else if (showSettings) setShowSettings(false)
+      else if (showMainMenu) setShowMainMenu(false)
+      else if (privacyEditorPostId) setPrivacyEditorPostId(null)
+      else if (commentPanelPostId) setCommentPanelPostId(null)
+      else if (shareMenuPostId) setShareMenuPostId(null)
+      else if (reactionDetailsPostId) setReactionDetailsPostId(null)
+      else if (protestPanelPostId) setProtestPanelPostId(null)
+      else if (viewedProfile) { setViewedProfile(null); setActivePrimaryNav('News Feed') }
+      else if (activeSocialSection) closeSocialSection()
+      else setActiveSocialSection(null)
+      // Keep a fresh in-app history entry so repeated Back presses never leave the site.
+      pushBackGuard()
+    }
+    window.addEventListener('popstate', handleAppBack)
+    return () => window.removeEventListener('popstate', handleAppBack)
+  }, [showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
+
   useEffect(() => {
     if (!showGlobalSearch) return
     const query=globalSearchQuery.trim()
