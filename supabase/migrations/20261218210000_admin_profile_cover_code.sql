@@ -9,9 +9,12 @@ create table if not exists public.admin_profile_cover_code (
 );
 insert into public.admin_profile_cover_code(singleton) values(true) on conflict(singleton) do nothing;
 alter table public.admin_profile_cover_code enable row level security;
+create policy "Public can read the active profile cover code" on public.admin_profile_cover_code
+  for select to anon, authenticated using (singleton = true);
 revoke all on public.admin_profile_cover_code from public, anon, authenticated;
+grant select on public.admin_profile_cover_code to anon, authenticated;
 create or replace function public.get_admin_profile_cover_code()
-returns jsonb language sql stable security definer set search_path=pg_catalog,public
+returns jsonb language sql stable security invoker set search_path=pg_catalog,public
 as $$
   select jsonb_build_object('html_code',c.html_code,'css_code',c.css_code,'js_code',c.js_code,'updated_at',c.updated_at)
   from public.admin_profile_cover_code c where c.singleton=true
