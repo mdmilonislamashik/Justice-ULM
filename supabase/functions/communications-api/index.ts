@@ -12,7 +12,9 @@ Deno.serve(async(req:Request)=>{
  const auth=req.headers.get("Authorization")||"";
  if(!url||!anon||!service) return reply({success:false,error:"সার্ভার কনফিগারেশন নেই।"},503);
  if(!auth.startsWith("Bearer ")) return reply({success:false,error:"লগইন প্রয়োজন।"},401);
- const caller=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
+ const requestKey=req.headers.get("apikey")||anon;
+ if(!requestKey) return reply({success:false,error:"API key পাওয়া যায়নি।"},503);
+ const caller=createClient(url,requestKey,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:ud,error:ue}=await caller.auth.getUser();
  if(ue||!ud.user) return reply({success:false,error:"সেশন যাচাই করা যায়নি।"},401);
