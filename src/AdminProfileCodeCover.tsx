@@ -9,10 +9,12 @@ const EMPTY: CoverCode = {
   js_code: 'document.querySelector(".hero")?.animate([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"translateY(0)"}],{duration:800,easing:"ease-out"});'
 }
 function makeDocument(code: CoverCode) {
+  const safeCss = code.css_code.split('</style').join('<' + String.fromCharCode(92) + '3C/style')
+  const safeJs = code.js_code.split('</script').join('<' + String.fromCharCode(92) + '/script')
   return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-    code.css_code.replace(/<\\/style/gi, '') +
+    safeCss +
     '</style></head><body>' + code.html_code.replace(/<script/gi, '&lt;script') +
-    '<script>' + code.js_code.replace(/<\\/script/gi, '') + '<\\/script></body></html>'
+    '<script>' + safeJs + '</script></body></html>'
 }
 export default function AdminProfileCodeCover({ isAdmin }: { isAdmin: boolean }) {
   const [code,setCode]=useState<CoverCode>(EMPTY)
