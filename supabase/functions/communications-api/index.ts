@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { AccessToken } from "npm:livekit-server-sdk@2.13.3";
+import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.13.3";
 
 const cors={ "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS", "Content-Type":"application/json" };
 const reply=(data:Record<string,unknown>,status=200)=>new Response(JSON.stringify(data),{status,headers:cors});
@@ -30,8 +30,8 @@ Deno.serve(async(req:Request)=>{
   const {data:permission,error:pe}=await db.from("platform_feature_permissions").select("can_view,can_use").eq("feature_key",featureKey).eq("role_key","member").maybeSingle();
   if(pe) throw pe;
   if(!permission?.can_view||!permission?.can_use) return reply({success:false,error:"ব্যবহারের অনুমতি নেই।"},403);
-  const lkUrl=(Deno.env.get("LIVEKIT_URL")||"").trim().replace(/\\/+$/,""),lkKey=(Deno.env.get("LIVEKIT_API_KEY")||"").trim(),lkSecret=(Deno.env.get("LIVEKIT_API_SECRET")||"").trim();
-  const tokenFor=async(room:string,canPublish:boolean)=>{if(!lkUrl||!lkKey||!lkSecret) throw new Error("LiveKit credentials are not configured");if(!/^wss?:\\/\\//i.test(lkUrl)) throw new Error("LIVEKIT_URL অবশ্যই LiveKit WebSocket URL (wss://...) হতে হবে।");const token=new AccessToken(lkKey,lkSecret,{identity:user.id,name:clean(user.user_metadata?.display_name||user.email||"Member",80),ttl:"2h"});token.addGrant({roomJoin:true,room,canPublish,canSubscribe:true,canPublishData:true});const jwt=await token.toJwt();if(typeof jwt!=="string"||jwt.split(".").length!==3) throw new Error("LiveKit JWT তৈরি করা যায়নি।");return jwt};
+  const lkUrlRaw=(Deno.env.get("LIVEKIT_URL")||"").trim(),lkKey=(Deno.env.get("LIVEKIT_API_KEY")||"").trim(),lkSecret=(Deno.env.get("LIVEKIT_API_SECRET")||"").trim();let lkUrl=lkUrlRaw;while(lkUrl.endsWith("/"))lkUrl=lkUrl.slice(0,-1);
+  const tokenFor=async(room:string,canPublish:boolean)=>{if(!lkUrl||!lkKey||!lkSecret) throw new Error("LiveKit credentials are not configured");if(!(lkUrl.startsWith("wss://")||lkUrl.startsWith("ws://"))) throw new Error("LIVEKIT_URL অবশ্যই LiveKit WebSocket URL (wss://...) হতে হবে।");const roomService=new RoomServiceClient(lkUrl.replace("wss://","https://").replace("ws://","http://"),lkKey,lkSecret);try{await roomService.listRooms()}catch{throw new Error("LiveKit API Key/Secret এই LiveKit সার্ভারের সঙ্গে মিলছে না। একই LiveKit project-এর credentials ব্যবহার করুন।")}const token=new AccessToken(lkKey,lkSecret,{identity:user.id,name:clean(user.user_metadata?.display_name||user.email||"Member",80),ttl:"2h"});token.addGrant({roomJoin:true,room,canPublish,canSubscribe:true,canPublishData:true});const jwt=await token.toJwt();if(typeof jwt!=="string"||jwt.split(".").length!==3) throw new Error("LiveKit JWT তৈরি করা যায়নি।");return jwt};
   if(action==="call_list"){
    const {data:parts,error}=await db.from("call_participants").select("call_id,participant_role,joined_at").eq("user_id",user.id).order("joined_at",{ascending:false}).limit(30);
    if(error) throw error;
