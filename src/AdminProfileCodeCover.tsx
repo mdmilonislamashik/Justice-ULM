@@ -3,6 +3,11 @@ import { Code2, Eye, Save, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type CoverCode = { html_code: string; css_code: string; js_code: string }
+const DEFAULT_PROFILE_COVER: CoverCode = {
+  html_code: '<main class="hero"><span class="eyebrow">JUSTICE ULM</span><h1>Your voice. Your story. Your community.</h1></main>',
+  css_code: 'html,body{margin:0;width:100%;height:100%;font-family:system-ui,sans-serif;color:#fff;background:#07152d}body{display:grid;place-items:center;overflow:hidden}.hero{text-align:center;padding:24px;background:radial-gradient(circle at 50% 0%,#3457a4,transparent 65%),linear-gradient(130deg,#07152d,#182d59);width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center}.eyebrow{letter-spacing:3px;color:#a5c8ff;font-size:11px;font-weight:800}h1{font-size:clamp(24px,5vw,42px);margin:14px 0}',
+  js_code: ''
+}
 const EMPTY: CoverCode = {
   html_code: '<main class="hero"><span class="eyebrow">JUSTICE ULM · ADMIN</span><h1>ন্যায়ের পথে, প্রযুক্তির শক্তিতে</h1><p>আমার নিজস্ব কোডে তৈরি কভার অভিজ্ঞতা।</p><a href="https://justice-ulm.vercel.app" target="_blank" rel="noopener">Explore Justice ULM</a></main>',
   css_code: 'html,body{margin:0;width:100%;height:100%;font-family:system-ui,sans-serif;color:#fff;background:#07152d}body{display:grid;place-items:center;overflow:hidden}.hero{text-align:center;padding:24px;background:radial-gradient(circle at 50% 0%,#3457a4,transparent 65%),linear-gradient(130deg,#07152d,#182d59);width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center}.eyebrow{letter-spacing:3px;color:#a5c8ff;font-size:11px;font-weight:800}h1{font-size:clamp(24px,5vw,42px);margin:14px 0}p{color:#d6e4ff}a{color:#fff;background:#3158b8;padding:10px 16px;border-radius:999px;text-decoration:none}',
@@ -24,7 +29,7 @@ export default function AdminProfileCodeCover({ isAdmin, profileId }: { isAdmin:
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
-  useEffect(()=>{let active=true;supabase?.rpc('get_admin_profile_cover_code',{p_profile_id:profileId}).then(({data,error})=>{if(!active)return;if(!error&&data){setCode({html_code:data.html_code||EMPTY.html_code,css_code:data.css_code||EMPTY.css_code,js_code:data.js_code||EMPTY.js_code})}else if(error)setError('কভার কোড লোড করা যায়নি।');setLoading(false)});return()=>{active=false}},[profileId])
+  useEffect(()=>{let active=true;supabase?.rpc('get_admin_profile_cover_code',{p_profile_id:profileId}).then(({data,error})=>{if(!active)return;if(!error&&data){setCode({html_code:data.html_code||EMPTY.html_code,css_code:data.css_code||EMPTY.css_code,js_code:data.js_code||EMPTY.js_code})}else{setCode(DEFAULT_PROFILE_COVER);if(error)setError('কভার কোড লোড করা যায়নি।')}setLoading(false)});return()=>{active=false}},[profileId])
   const preview=useMemo(()=>makeDocument(code),[code])
   async function save(){if(!supabase||!isAdmin)return;setSaving(true);setError('');setSaved(false);const {data,error}=await supabase.rpc('admin_save_profile_cover_code',{p_html_code:code.html_code,p_css_code:code.css_code,p_js_code:code.js_code});setSaving(false);if(error||!data?.success){setError(data?.error||error?.message||'সংরক্ষণ করা যায়নি।');return}setSaved(true);setEditing(false)}
   return <div className="profile-cover-art" style={{position:'relative',overflow:'hidden'}}>
