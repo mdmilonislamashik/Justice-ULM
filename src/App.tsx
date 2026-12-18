@@ -2280,12 +2280,10 @@ export default function App() {
             <label className="auth-field"><span>{authMode === 'signup' ? 'Create a Justice ULM password' : 'Password'}</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="Choose a password (6+ characters)" value={password} onChange={e=>setPassword(e.target.value)}/></label>
             <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'} <span>→</span></button>
           </form>
-          {authMode === 'login' && <>
-            <div className="auth-or-divider"><span>OR CONTINUE WITH</span></div>
-            <button type="button" className="google-auth-btn" onClick={signInWithGoogle} disabled={!isSupabaseConfigured || busy}>
-              <span>Continue with Google</span>
-            </button>
-          </>}
+          <div className="auth-or-divider"><span>OR CONTINUE WITH</span></div>
+          <button type="button" className="google-auth-btn" onClick={signInWithGoogle} disabled={!isSupabaseConfigured || busy}>
+            <span>{authMode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}</span>
+          </button>
           {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
           {!isSupabaseConfigured && <p className="auth-inline-notice">Server connection is not ready. Please try again later.</p>}
           {notice && <p className="notice">{notice}</p>}
