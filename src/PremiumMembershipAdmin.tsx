@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
-type UserRow = { id: string; display_name?: string | null; username?: string | null; email?: string | null; avatar_url?: string | null };
+type UserRow = Record<string, any>;
 type MembershipRow = { id: string; user_id: string; tier: string; starts_at: string; expires_at: string; status: string; granted_by: string; created_at: string; note?: string | null; profile?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null };
 const panel: CSSProperties = { background: "var(--surface,#fff)", border: "1px solid var(--border,#e5e7eb)", borderRadius: 16, padding: 15, minWidth: 0 };
 const button: CSSProperties = { border: "1px solid rgba(99,102,241,.3)", borderRadius: 10, padding: "9px 13px", background: "var(--surface,#fff)", color: "inherit", cursor: "pointer", fontWeight: 750 };
