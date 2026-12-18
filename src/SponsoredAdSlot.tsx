@@ -26,14 +26,15 @@ export default function SponsoredAdSlot({ userId, placement = "feed" }: { userId
     setFailedImage(false);
     if (!supabase || !userId) { setLoading(false); return; }
     setLoading(true);
-    void supabase.functions.invoke("ads-api", { body: { action: "serve", placement } })
-      .then(({ data, error }) => {
-        if (!live) return;
-        if (error || !data?.success) { setAd(null); return; }
-        setAd((data.ads || [])[0] || null);
-      })
-      .catch(() => { if (live) setAd(null); })
-      .finally(() => { if (live) setLoading(false); });
+    void (async () => {
+      const { data: membership } = await supabase.rpc("get_my_premium_membership");
+      if (!live) return;
+      if (membership?.is_premium === true) { setAd(null); setLoading(false); return; }
+      const { data, error } = await supabase.functions.invoke("ads-api", { body: { action: "serve", placement } });
+      if (!live) return;
+      if (error || !data?.success) { setAd(null); return; }
+      setAd((data.ads || [])[0] || null);
+    })().catch(() => { if (live) setAd(null); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [userId, placement]);
 

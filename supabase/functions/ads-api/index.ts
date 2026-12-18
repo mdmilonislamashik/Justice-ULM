@@ -39,6 +39,9 @@ Deno.serve(async (req: Request) => {
     if (action === "serve") {
       const placement = String(body.placement || "feed");
       if (!["feed", "stories", "sidebar"].includes(placement)) return reply({ success: false, error: "বিজ্ঞাপনের স্থান সঠিক নয়।" }, 400);
+      const { data: membership, error: membershipError } = await caller.rpc("get_my_premium_membership");
+      if (membershipError) throw membershipError;
+      if (membership?.is_premium === true) return reply({ success: true, ads: [], premium_ad_free: true });
       const { data, error } = await admin.rpc("service_get_live_ads", { p_viewer_id: userId, p_placement: placement });
       if (error) throw error;
       return reply(data || { success: true, ads: [] });
