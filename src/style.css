@@ -3714,3 +3714,25 @@ body:has(.reels-modal-backdrop) {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* Android edge-to-edge layout: reserve system status/navigation bar insets. */
+@supports (padding: max(0px)) {
+  @media (max-width: 650px) {
+    .topbar {
+      padding-top: max(8px, env(safe-area-inset-top, 0px));
+      min-height: calc(62px + env(safe-area-inset-top, 0px));
+      scroll-margin-top: env(safe-area-inset-top, 0px);
+    }
+    .mobile-bottom-navigation {
+      bottom: 0;
+      padding-bottom: calc(7px + env(safe-area-inset-bottom, 0px));
+    }
+    .layout > .left-panel {
+      bottom: calc(7px + env(safe-area-inset-bottom, 0px));
+    }
+    .app-shell {
+      padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+}
