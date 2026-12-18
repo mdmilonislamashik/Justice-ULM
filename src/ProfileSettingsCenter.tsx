@@ -38,6 +38,14 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   const [assistantInput,setAssistantInput]=useState('')
   const [assistantAnswer,setAssistantAnswer]=useState('')
   const [assistantLoading,setAssistantLoading]=useState(false)
+  const [showProfileMenu,setShowProfileMenu]=useState(false)
+  const [profileTab,setProfileTab]=useState('Posts')
+  const profileName=String(initialMetadata.display_name||initialMetadata.full_name||initialMetadata.username||'Justice ULM Member')
+  const profileUsername=String(initialMetadata.username||'')
+  const profileAvatar=typeof initialMetadata.avatar_url==='string'?initialMetadata.avatar_url:''
+  const profileCover=typeof initialMetadata.cover_url==='string'?initialMetadata.cover_url:''
+  const profileTabs=[['Posts','Feed & content'],['About','Account & identity'],['Friends','Friends & followers'],['Photos','Photos & media'],['Videos','Video & Reels'],['Privacy','Privacy & audience'],['Security','Security & login'],['More','Advanced preferences']] as const
+  const profileMenuGroups=[['Profile & identity','Account & identity'],['Privacy & audience','Privacy & audience'],['Friends & followers','Friends & followers'],['Photos & albums','Photos & media'],['Videos & Reels','Video & Reels'],['Messages & calls','Messages & calls'],['Groups & communities','Groups & communities'],['Notifications','Notifications']]
   const runAssistant=async()=>{
     if(!supabase){onNotice('AI assistant requires an active Supabase connection.');return}
     setAssistantLoading(true);setAssistantAnswer('')
@@ -66,6 +74,34 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
         <div style={{display:'flex',alignItems:'center',gap:12,minWidth:0}}><span style={{width:44,height:44,display:'grid',placeItems:'center',borderRadius:15,background:'linear-gradient(145deg,#334155,#64748b)',color:'white',boxShadow:'5px 6px 12px #94a3b8'}}><Settings2 size={22}/></span><div><small style={{fontSize:10,fontWeight:900,letterSpacing:'.16em',color:'#64748b'}}>JUSTICE ULM · ACCOUNT CENTER</small><h2 id="profile-center-title" style={{margin:'3px 0 0',fontSize:22}}>Profile Settings</h2></div></div>
         <button type="button" onClick={onClose} aria-label="Close settings" style={{border:0,borderRadius:12,width:40,height:40,background:'linear-gradient(145deg,#fff,#dce4f0)',boxShadow:'4px 5px 10px #b7c2d2,-3px -3px 8px white',color:'#334155'}}><X size={19}/></button>
       </header>
+      <div style={{padding:'14px 16px 0'}}>
+        <section className="ulm-profile-hub" style={{borderRadius:20,overflow:'hidden',border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#edf3fb)',boxShadow:'0 8px 20px rgba(15,23,42,.12)'}}>
+          <div style={{height:118,position:'relative',background:profileCover?\x60linear-gradient(90deg,rgba(15,23,42,.18),rgba(15,23,42,.05)),url(\x22\x24{profileCover}\x22) center/cover\x60:'linear-gradient(120deg,#12233c,#315b82 58%,#8a9fc1)'}}>
+            <span style={{position:'absolute',left:16,bottom:12,color:'#fff',fontSize:10,fontWeight:900,letterSpacing:'.16em',textShadow:'0 2px 5px #0f172a'}}>JUSTICE ULM · MEMBER PROFILE</span>
+          </div>
+          <div style={{padding:'0 16px 13px'}}>
+            <div style={{display:'flex',alignItems:'end',gap:12,marginTop:-35,position:'relative',flexWrap:'wrap'}}>
+              <div style={{width:82,height:82,borderRadius:'50%',padding:4,background:'linear-gradient(145deg,#fff,#cbd5e1)',boxShadow:'0 5px 14px #64748b66',flex:'0 0 82px'}}>
+                {profileAvatar?<img src={profileAvatar} alt={profileName+' profile'} style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:'50%',border:'3px solid white'}}/>:<div style={{width:'100%',height:'100%',display:'grid',placeItems:'center',borderRadius:'50%',background:'linear-gradient(145deg,#243b5a,#647c9c)',color:'#fff',fontSize:27,fontWeight:900,border:'3px solid white'}}>{profileName.slice(0,1).toUpperCase()}</div>}
+              </div>
+              <div style={{flex:1,minWidth:160,paddingBottom:5,color:'#172033'}}>
+                <div style={{fontSize:19,fontWeight:900,lineHeight:1.2}}>{profileName}</div>
+                <small style={{color:'#64748b'}}>{profileUsername?'@'+profileUsername:'Complete your username'} · Justice ULM</small>
+              </div>
+              <div style={{display:'flex',gap:7,flexWrap:'wrap',paddingBottom:5}}>
+                <button type="button" onClick={()=>{setActive('Account & identity');setProfileTab('About');setQuery('')}} style={{padding:'9px 12px',border:0,borderRadius:11,background:'linear-gradient(135deg,#1d4ed8,#4f46e5)',color:'#fff',fontWeight:850,boxShadow:'0 3px 0 #273c91,0 6px 12px #64748b55'}}>Edit profile</button>
+                <button type="button" onClick={()=>setShowProfileMenu(v=>!v)} aria-expanded={showProfileMenu} style={{padding:'9px 12px',border:'1px solid #cbd5e1',borderRadius:11,background:'linear-gradient(145deg,#fff,#dce6f2)',color:'#243247',fontWeight:850,boxShadow:'0 3px 0 #a8b7c9,0 6px 12px #64748b33'}}>☰ Profile menu</button>
+              </div>
+            </div>
+            <nav aria-label="Profile sections" style={{display:'flex',gap:5,overflowX:'auto',marginTop:13,paddingTop:9,borderTop:'1px solid #dbe3ed'}}>
+              {profileTabs.map(([label,group])=><button key={label} type="button" onClick={()=>{setProfileTab(label);setActive(group);setQuery('')}} aria-current={profileTab===label?'page':undefined} style={{whiteSpace:'nowrap',padding:'8px 12px',border:0,borderRadius:10,background:profileTab===label?'linear-gradient(135deg,#dbeafe,#fff)':'transparent',color:profileTab===label?'#1d4ed8':'#53657d',fontWeight:850,fontSize:12,boxShadow:profileTab===label?'inset 0 -3px 0 #2563eb':'none'}}>{label}</button>)}
+            </nav>
+            {showProfileMenu&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(165px,1fr))',gap:7,paddingTop:11}}>
+              {profileMenuGroups.map(([label,group])=><button key={label} type="button" onClick={()=>{setActive(group);setProfileTab(profileTabs.find(t=>t[1]===group)?.[0]||'More');setQuery('');setShowProfileMenu(false)}} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,padding:'10px 11px',border:'1px solid #d6e0ec',borderRadius:11,background:'linear-gradient(145deg,#fff,#e7eef7)',color:'#263c55',fontSize:11,fontWeight:850,boxShadow:'0 2px 0 #b8c7d8,0 4px 8px #64748b22',textAlign:'left'}}>{label}<span>›</span></button>)}
+            </div>}
+          </div>
+        </section>
+      </div>
       <div style={{display:'flex',gap:14,padding:16,minHeight:0,flex:1}}>
         <aside style={{width:260,flex:'0 0 260px',display:'flex',flexDirection:'column',gap:8,overflowY:'auto',paddingRight:4}}>
           <div style={{padding:14,borderRadius:17,background:'linear-gradient(135deg,#172554,#334155)',color:'white',boxShadow:'6px 7px 15px #b7c2d2'}}><small style={{opacity:.75}}>SETTINGS LIBRARY</small><div style={{fontSize:26,fontWeight:900,marginTop:4}}>{TOTAL} <small style={{fontSize:12}}>controls</small></div><small style={{opacity:.8}}>{GROUPS.length} categories · account synced</small></div>
