@@ -123,6 +123,66 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "membership_list") {
+      const { data: membershipRows, error: membershipError } = await admin
+        .from("premium_memberships")
+        .select("id,user_id,tier,starts_at,expires_at,status,granted_by,created_at,note")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (membershipError) throw membershipError;
+      const memberIds = [...new Set((membershipRows || []).map((row: any) => row.user_id))];
+      let profiles: any[] = [];
+      if (memberIds.length) {
+        const { data, error } = await admin.from("profiles")
+          .select("id,display_name,username,avatar_url").in("id", memberIds);
+        if (error) throw error;
+        profiles = data || [];
+      }
+      const profileMap = new Map(profiles.map((profile: any) => [profile.id, profile]));
+      const memberships = (membershipRows || []).map((row: any) => ({
+        ...row, profile: profileMap.get(row.user_id) || null,
+        status: row.status === "active" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status,
+      }));
+      return reply({ success: true, memberships });
+    }
+
+    if (action === "membership_assign") {
+      const userId = String(body.userId || "");
+      const durationDays = Number(body.durationDays);
+      const note = String(body.note || "").trim().slice(0, 1000);
+      if (!validUuid(userId)) return reply({ success: false, error: "Select a valid member account." }, 400);
+      if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+        return reply({ success: false, error: "Membership duration must be between 1 and 3650 days." }, 400);
+      }
+      const { data, error } = await admin.rpc("admin_grant_premium_membership", {
+        p_actor: actorId, p_user_id: userId, p_duration_days: durationDays, p_note: note || null,
+      });
+      if (error) throw error;
+      await log("premium_membership", String(data?.membership_id || userId),
+        data?.event_type === "extended" ? "premium_membership_extended" : "premium_membership_granted",
+        userId, { duration_days: durationDays, expires_at: data?.expires_at || null, note });
+      return reply({ success: true, result: data, message: data?.event_type === "extended"
+        ? "Premium Membership extended successfully."
+        : "Premium Membership granted successfully." });
+    }
+
+    if (action === "membership_revoke") {
+      const membershipId = String(body.membershipId || "");
+      const note = String(body.note || "").trim().slice(0, 1000);
+      if (!validUuid(membershipId)) return reply({ success: false, error: "Invalid membership ID." }, 400);
+      const { data: existing, error: readError } = await admin.from("premium_memberships")
+        .select("id,user_id").eq("id", membershipId).maybeSingle();
+      if (readError) throw readError;
+      if (!existing) return reply({ success: false, error: "Membership not found." }, 404);
+      const { data, error } = await admin.rpc("admin_revoke_premium_membership", {
+        p_actor: actorId, p_membership_id: membershipId, p_note: note || null,
+      });
+      if (error) throw error;
+      await log("premium_membership", membershipId, "premium_membership_revoked",
+        existing.user_id, { note });
+      return reply({ success: true, result: data, message: "Premium Membership revoked successfully." });
+    }
+
     if (action === "soft_delete_user" || action === "restore_user" || action === "ban_user" || action === "unban_user" || action === "permanent_delete_user") {
       if (!validUuid(targetId)) return reply({ success: false, error: "Invalid user ID." }, 400);
       if (targetId === actorId) return reply({ success: false, error: "You cannot perform this action on your own Admin account." }, 400);
