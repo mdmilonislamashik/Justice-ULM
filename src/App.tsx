@@ -2352,7 +2352,28 @@ export default function App() {
         
       </aside>
       <section className="feed" id="feed">
-        <div className="hero"><div><button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={goHome}>JUSTICE ULM</button><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
+        <section className="hero hero-premium" aria-label="Justice ULM welcome">
+          <div className="hero-ambient hero-ambient-one" aria-hidden="true"/>
+          <div className="hero-ambient hero-ambient-two" aria-hidden="true"/>
+          <div className="hero-orbit hero-orbit-one" aria-hidden="true"/>
+          <div className="hero-orbit hero-orbit-two" aria-hidden="true"/>
+          <div className="hero-content">
+            <span className="hero-kicker"><span className="hero-live-dot"/> A COMMUNITY FOR JUSTICE & IDEAS</span>
+            <button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={goHome}>JUSTICE ULM</button>
+            <h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1>
+            <p className="hero-description">একটি নিরাপদ ডিজিটাল কমিউনিটি, যেখানে আপনার কণ্ঠ, সৃজনশীলতা ও মতামত গুরুত্বপূর্ণ।</p>
+            <div className="hero-feature-pills"><span><ShieldCheck size={14}/> নিরাপদ কমিউনিটি</span><span><UsersRound size={14}/> একসাথে এগিয়ে চলুন</span><span><Sparkles size={14}/> সৃজনশীলতার জায়গা</span></div>
+            {isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}
+          </div>
+          <div className="hero-visual" aria-hidden="true">
+            <div className="hero-visual-glow"/>
+            <div className="hero-orbit-core"><Scale size={58}/></div>
+            <span className="hero-orbit-label hero-orbit-label-top">JUSTICE</span>
+            <span className="hero-orbit-label hero-orbit-label-bottom">UNITY · VOICE · TRUST</span>
+            <span className="hero-spark hero-spark-one"/><span className="hero-spark hero-spark-two"/><span className="hero-spark hero-spark-three"/>
+          </div>
+          <span className="hero-bottom-mark" aria-hidden="true">JUSTICE ULM <i/> DIGITAL COMMUNITY</span>
+        </section>
         {!isSupabaseConfigured && <div className="notice warning">Supabase সংযোগের তথ্য সেট করা হয়নি। `.env.example` কপি করে `.env.local` তৈরি করুন এবং আপনার Publishable Key বসান।</div>}
         {notice && <div className="notice">{notice}</div>}
 
