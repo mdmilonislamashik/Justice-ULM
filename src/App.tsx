@@ -339,6 +339,165 @@ export default function App() {
     document.addEventListener('click', handleGlobalTap, true)
     return () => document.removeEventListener('click', handleGlobalTap, true)
   }, [])
+  // One delegated voice-typing control serves every editable text field, including
+  // fields rendered later by modals, chat panels and lazy-loaded modules.
+  useEffect(() => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'justice-global-voice-typing'
+    button.textContent = '🎙'
+    button.setAttribute('aria-label', 'Start voice typing')
+    button.title = 'ভয়েস টাইপিং শুরু করুন'
+    Object.assign(button.style, {
+      position: 'fixed', right: '16px', top: 'auto', bottom: '24px',
+      zIndex: '10050', width: '48px', height: '48px', border: '0',
+      borderRadius: '50%', background: 'linear-gradient(145deg,#0f9f8f,#08756f)',
+      color: '#fff', fontSize: '22px', boxShadow: '0 5px 18px rgba(0,0,0,.28)',
+      cursor: 'pointer', display: 'none', alignItems: 'center', justifyContent: 'center'
+    })
+    document.body.appendChild(button)
+
+    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    let recognition: any = null
+    let activeTarget: HTMLElement | null = null
+    let listening = false
+    let originalButtonLabel = '🎙'
+
+    const isEditableText = (element: Element | null): element is HTMLElement => {
+      if (!element || !(element instanceof HTMLElement)) return false
+      if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly
+      if (element instanceof HTMLInputElement) {
+        const excluded = ['password','hidden','file','submit','button','reset','checkbox','radio','range','color','date','time','datetime-local','month','week','image']
+        return !element.disabled && !element.readOnly && !excluded.includes(element.type)
+      }
+      return element.isContentEditable || element.getAttribute('role') === 'textbox'
+    }
+
+    const positionButton = () => {
+      if (!activeTarget || !document.contains(activeTarget)) return
+      const viewport = window.visualViewport
+      if (viewport) {
+        button.style.top = Math.max(8, viewport.offsetTop + viewport.height - 62) + 'px'
+        button.style.bottom = 'auto'
+      }
+    }
+    const showFor = (target: HTMLElement) => {
+      activeTarget = target
+      button.style.display = 'flex'
+      positionButton()
+    }
+    const stopRecognition = () => {
+      if (recognition && listening) recognition.stop()
+    }
+    const appendTranscript = (transcript: string) => {
+      const target = activeTarget
+      if (!target || !document.contains(target) || !transcript.trim()) return
+      target.focus()
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        const start = target.selectionStart ?? target.value.length
+        const end = target.selectionEnd ?? start
+        const before = target.value.slice(0, start)
+        const after = target.value.slice(end)
+        const spacer = before && !/\\s$/.test(before) ? ' ' : ''
+        const value = before + spacer + transcript.trim() + after
+        const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target), 'value')?.set
+        setter?.call(target, value)
+        const cursor = (before + spacer + transcript.trim()).length
+        target.setSelectionRange(cursor, cursor)
+        target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: transcript }))
+      } else {
+        const selection = window.getSelection()
+        if (selection && selection.rangeCount) {
+          const range = selection.getRangeAt(0)
+          range.deleteContents()
+          const textNode = document.createTextNode((range.startOffset > 0 ? ' ' : '') + transcript.trim())
+          range.insertNode(textNode)
+          range.setStartAfter(textNode)
+          range.collapse(true)
+          selection.removeAllRanges()
+          selection.addRange(range)
+        } else {
+          target.append(document.createTextNode(transcript.trim()))
+        }
+        target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: transcript }))
+      }
+    }
+
+    button.addEventListener('click', () => {
+      if (!activeTarget || !document.contains(activeTarget)) return
+      if (!SpeechRecognitionCtor) {
+        window.alert('এই ব্রাউজারে ভয়েস টাইপিং সমর্থিত নয়। Android Chrome বা সমর্থিত Chrome browser ব্যবহার করুন।')
+        return
+      }
+      if (listening) {
+        stopRecognition()
+        return
+      }
+      try {
+        recognition = new SpeechRecognitionCtor()
+        recognition.continuous = true
+        recognition.interimResults = true
+        const language = localStorage.getItem('justice-ulm-site-language') || 'bn'
+        recognition.lang = language === 'bn' ? 'bn-BD' : 'en-US'
+        recognition.onresult = (event: any) => {
+          let finalText = ''
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) finalText += event.results[i][0].transcript
+          }
+          if (finalText) appendTranscript(finalText)
+        }
+        recognition.onerror = (event: any) => {
+          if (event.error !== 'no-speech' && event.error !== 'aborted') {
+            window.alert(event.error === 'not-allowed'
+              ? 'ভয়েস টাইপিংয়ের জন্য মাইক্রোফোন অনুমতি দিন।'
+              : 'ভয়েস টাইপিং চালু করা যায়নি। আবার চেষ্টা করুন।')
+          }
+        }
+        recognition.onend = () => {
+          listening = false
+          button.textContent = originalButtonLabel
+          button.setAttribute('aria-label', 'Start voice typing')
+          button.title = 'ভয়েস টাইপিং শুরু করুন'
+        }
+        recognition.start()
+        listening = true
+        originalButtonLabel = button.textContent
+        button.textContent = '■'
+        button.setAttribute('aria-label', 'Stop voice typing')
+        button.title = 'ভয়েস টাইপিং বন্ধ করুন'
+      } catch {
+        listening = false
+        window.alert('মাইক্রোফোন চালু করা যায়নি। HTTPS সংযোগ ও মাইক্রোফোন অনুমতি পরীক্ষা করুন।')
+      }
+    })
+
+    const handleFocus = (event: FocusEvent) => {
+      const target = event.target as Element | null
+      if (isEditableText(target)) showFor(target)
+      else if (target && target !== button && !button.contains(target)) button.style.display = 'none'
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      if (target && !button.contains(target) && !isEditableText(target)) {
+        button.style.display = 'none'
+        stopRecognition()
+      }
+    }
+    document.addEventListener('focusin', handleFocus, true)
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    window.visualViewport?.addEventListener('resize', positionButton)
+    window.visualViewport?.addEventListener('scroll', positionButton)
+    window.addEventListener('resize', positionButton)
+    return () => {
+      stopRecognition()
+      document.removeEventListener('focusin', handleFocus, true)
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      window.visualViewport?.removeEventListener('resize', positionButton)
+      window.visualViewport?.removeEventListener('scroll', positionButton)
+      window.removeEventListener('resize', positionButton)
+      button.remove()
+    }
+  }, [])
   const [session, setSession] = useState<any>(null)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
   const [kycStatus, setKycStatus] = useState<string | null>(null)
