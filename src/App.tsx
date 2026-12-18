@@ -339,6 +339,166 @@ export default function App() {
     document.addEventListener('click', handleGlobalTap, true)
     return () => document.removeEventListener('click', handleGlobalTap, true)
   }, [])
+  // One delegated voice-typing control serves every editable text field, including
+  // fields rendered later by modals, chat panels and lazy-loaded modules.
+  useEffect(() => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'justice-global-voice-typing'
+    button.textContent = '🎙'
+    button.setAttribute('aria-label', 'Start voice typing')
+    button.title = 'ভয়েস টাইপিং শুরু করুন'
+    Object.assign(button.style, {
+      position: 'fixed', right: '16px', top: 'auto', bottom: '24px',
+      zIndex: '10050', width: '48px', height: '48px', border: '0',
+      borderRadius: '50%', background: 'linear-gradient(145deg,#0f9f8f,#08756f)',
+      color: '#fff', fontSize: '22px', boxShadow: '0 5px 18px rgba(0,0,0,.28)',
+      cursor: 'pointer', display: 'none', alignItems: 'center', justifyContent: 'center'
+    })
+    document.body.appendChild(button)
+
+    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    let recognition: any = null
+    let activeTarget: HTMLElement | null = null
+    let listening = false
+    let originalButtonLabel = '🎙'
+
+    const isEditableText = (element: Element | null): element is HTMLElement => {
+      if (!element || !(element instanceof HTMLElement)) return false
+      if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly
+      if (element instanceof HTMLInputElement) {
+        const excluded = ['password','hidden','file','submit','button','reset','checkbox','radio','range','color','date','time','datetime-local','month','week','image','number']
+        return !element.disabled && !element.readOnly && !excluded.includes(element.type)
+      }
+      return element.isContentEditable || element.getAttribute('role') === 'textbox'
+    }
+
+    const positionButton = () => {
+      if (!activeTarget || !document.contains(activeTarget)) return
+      const viewport = window.visualViewport
+      if (viewport) {
+        button.style.top = Math.max(8, viewport.offsetTop + viewport.height - 62) + 'px'
+        button.style.bottom = 'auto'
+      }
+    }
+    const showFor = (target: HTMLElement) => {
+      activeTarget = target
+      button.style.display = 'flex'
+      positionButton()
+    }
+    const stopRecognition = () => {
+      if (recognition && listening) recognition.stop()
+    }
+    const appendTranscript = (transcript: string) => {
+      const target = activeTarget
+      if (!target || !document.contains(target) || !transcript.trim()) return
+      target.focus()
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        let start = target.value.length
+        let end = start
+        try { start = target.selectionStart ?? start; end = target.selectionEnd ?? start } catch { /* Some input types do not expose a text selection. */ }
+        const before = target.value.slice(0, start)
+        const after = target.value.slice(end)
+        const spacer = before && !/\\s$/.test(before) ? ' ' : ''
+        const value = before + spacer + transcript.trim() + after
+        const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target), 'value')?.set
+        setter?.call(target, value)
+        const cursor = (before + spacer + transcript.trim()).length
+        try { target.setSelectionRange(cursor, cursor) } catch { /* Selection APIs are unavailable for some input types. */ }
+        target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: transcript }))
+      } else {
+        const selection = window.getSelection()
+        if (selection && selection.rangeCount) {
+          const range = selection.getRangeAt(0)
+          range.deleteContents()
+          const textNode = document.createTextNode((range.startOffset > 0 ? ' ' : '') + transcript.trim())
+          range.insertNode(textNode)
+          range.setStartAfter(textNode)
+          range.collapse(true)
+          selection.removeAllRanges()
+          selection.addRange(range)
+        } else {
+          target.append(document.createTextNode(transcript.trim()))
+        }
+        target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: transcript }))
+      }
+    }
+
+    button.addEventListener('click', () => {
+      if (!activeTarget || !document.contains(activeTarget)) return
+      if (!SpeechRecognitionCtor) {
+        window.alert('এই ব্রাউজারে ভয়েস টাইপিং সমর্থিত নয়। Android Chrome বা সমর্থিত Chrome browser ব্যবহার করুন।')
+        return
+      }
+      if (listening) {
+        stopRecognition()
+        return
+      }
+      try {
+        recognition = new SpeechRecognitionCtor()
+        recognition.continuous = true
+        recognition.interimResults = true
+        const language = localStorage.getItem('justice-ulm-site-language') || 'bn'
+        recognition.lang = language === 'bn' ? 'bn-BD' : 'en-US'
+        recognition.onresult = (event: any) => {
+          let finalText = ''
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) finalText += event.results[i][0].transcript
+          }
+          if (finalText) appendTranscript(finalText)
+        }
+        recognition.onerror = (event: any) => {
+          if (event.error !== 'no-speech' && event.error !== 'aborted') {
+            window.alert(event.error === 'not-allowed'
+              ? 'ভয়েস টাইপিংয়ের জন্য মাইক্রোফোন অনুমতি দিন।'
+              : 'ভয়েস টাইপিং চালু করা যায়নি। আবার চেষ্টা করুন।')
+          }
+        }
+        recognition.onend = () => {
+          listening = false
+          button.textContent = originalButtonLabel
+          button.setAttribute('aria-label', 'Start voice typing')
+          button.title = 'ভয়েস টাইপিং শুরু করুন'
+        }
+        recognition.start()
+        listening = true
+        originalButtonLabel = button.textContent || '🎙'
+        button.textContent = '■'
+        button.setAttribute('aria-label', 'Stop voice typing')
+        button.title = 'ভয়েস টাইপিং বন্ধ করুন'
+      } catch {
+        listening = false
+        window.alert('মাইক্রোফোন চালু করা যায়নি। HTTPS সংযোগ ও মাইক্রোফোন অনুমতি পরীক্ষা করুন।')
+      }
+    })
+
+    const handleFocus = (event: FocusEvent) => {
+      const target = event.target as Element | null
+      if (isEditableText(target)) showFor(target)
+      else if (target && target !== button && !button.contains(target)) button.style.display = 'none'
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      if (target && !button.contains(target) && !isEditableText(target)) {
+        button.style.display = 'none'
+        stopRecognition()
+      }
+    }
+    document.addEventListener('focusin', handleFocus, true)
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    window.visualViewport?.addEventListener('resize', positionButton)
+    window.visualViewport?.addEventListener('scroll', positionButton)
+    window.addEventListener('resize', positionButton)
+    return () => {
+      stopRecognition()
+      document.removeEventListener('focusin', handleFocus, true)
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      window.visualViewport?.removeEventListener('resize', positionButton)
+      window.visualViewport?.removeEventListener('scroll', positionButton)
+      window.removeEventListener('resize', positionButton)
+      button.remove()
+    }
+  }, [])
   const [session, setSession] = useState<any>(null)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
   const [kycStatus, setKycStatus] = useState<string | null>(null)
@@ -378,6 +538,25 @@ export default function App() {
   const reactionInFlightPostIds = useRef<Set<string>>(new Set())
   const [authInitialized, setAuthInitialized] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
+  const [showIntroCover, setShowIntroCover] = useState(true)
+  const [introCoverLeaving, setIntroCoverLeaving] = useState(false)
+  useEffect(() => {
+    if (!authInitialized || initialLoading) return
+    const leaveTimer = window.setTimeout(() => setIntroCoverLeaving(true), 850)
+    const removeTimer = window.setTimeout(() => setShowIntroCover(false), 1450)
+    return () => { window.clearTimeout(leaveTimer); window.clearTimeout(removeTimer) }
+  }, [authInitialized, initialLoading])
+  useEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    const resetHomeScroll = () => {
+      if (!getRouteSection() && !window.location.hash && !window.location.pathname.endsWith('/profile')) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+    }
+    resetHomeScroll()
+    const frame = window.requestAnimationFrame(resetHomeScroll)
+    window.addEventListener('pageshow', resetHomeScroll)
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('pageshow', resetHomeScroll); window.history.scrollRestoration = previous }
+  }, [])
   useEffect(() => { if (!homeNavigating) return; const timer = window.setTimeout(() => setHomeNavigating(false), 380); return () => window.clearTimeout(timer) }, [homeNavigating])
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
@@ -409,12 +588,20 @@ export default function App() {
   const [profileLoading, setProfileLoading] = useState(false)
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
   const [activePrimaryNav, setActivePrimaryNav] = useState(() => getRouteSection() || ('News Feed'))
+  useEffect(() => {
+    if (initialLoading || activeSocialSection || viewedProfile) return
+    const frame = window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [initialLoading, activeSocialSection, viewedProfile])
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [socialNotifications, setSocialNotifications] = useState<any[]>([])
   const [socialNotificationActors, setSocialNotificationActors] = useState<Record<string, any>>({})
-  const [notificationFilter, setNotificationFilter] = useState<'all'|'unread'>('all')
+  const [notificationFilter, setNotificationFilter] = useState<'all'|'unread'|'read'>('all')
   const [unreadSocialNotificationCount, setUnreadSocialNotificationCount] = useState(0)
   const [showSocialNotifications, setShowSocialNotifications] = useState(false)
+  const [showNotificationsPage, setShowNotificationsPage] = useState(false)
+  const [notificationSearch, setNotificationSearch] = useState('')
+  const [notificationTypeFilter, setNotificationTypeFilter] = useState('all')
   const [showHelpSupport, setShowHelpSupport] = useState(false)
   const [showAddAccount, setShowAddAccount] = useState(false)
   const [showKycPanel, setShowKycPanel] = useState(false)
@@ -860,6 +1047,60 @@ export default function App() {
     finally { setGlobalSearchLoading(false) }
   }
 
+  // Android/browser Back: always retain an in-app history buffer and close one UI layer at a time.
+  useEffect(() => {
+    const pushBackGuards = () => {
+      // Two entries ensure a second rapid Back press cannot fall through to the previous website.
+      window.history.pushState({ justiceUlmBackGuard: true, level: 1 }, '', window.location.href)
+      window.history.pushState({ justiceUlmBackGuard: true, level: 2 }, '', window.location.href)
+    }
+    pushBackGuards()
+    const handleAppBack = () => {
+      if (showNotificationsPage) setShowNotificationsPage(false)
+      else if (showGlobalSearch) setShowGlobalSearch(false)
+      else if (confirmDialog) setConfirmDialog(null)
+      else if (editDialog) setEditDialog(null)
+      else if (reportPostTarget) setReportPostTarget(null)
+      else if (lawLibraryOpen) setLawLibraryOpen(false)
+      else if (showSocialNotifications) setShowSocialNotifications(false)
+      else if (showKycPanel) setShowKycPanel(false)
+      else if (showAddAccount) setShowAddAccount(false)
+      else if (showHelpSupport) setShowHelpSupport(false)
+      else if (showSecuritySettings) { setShowSecuritySettings(false); setShowProfileSettings(false) }
+      else if (showProfileManagementCenter) setShowProfileManagementCenter(false)
+      else if (showProfileSettings) setShowProfileSettings(false)
+      else if (showSettings) setShowSettings(false)
+      else if (showMainMenu) setShowMainMenu(false)
+      else if (privacyEditorPostId) setPrivacyEditorPostId(null)
+      else if (commentPanelPostId) setCommentPanelPostId(null)
+      else if (shareMenuPostId) setShareMenuPostId(null)
+      else if (reactionDetailsPostId) setReactionDetailsPostId(null)
+      else if (protestPanelPostId) setProtestPanelPostId(null)
+      else if (viewedProfile) { setViewedProfile(null); setActivePrimaryNav('News Feed') }
+      else if (activeSocialSection) closeSocialSection()
+      else goHome()
+      // Refill the history buffer after every Back event, including at the home page.
+      pushBackGuards()
+    }
+    window.addEventListener('popstate', handleAppBack)
+    return () => window.removeEventListener('popstate', handleAppBack)
+  }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
+
+  // A full-screen page owns the scroll gesture; freeze the document behind it.
+  useEffect(() => {
+    if (!showNotificationsPage) return
+    const html = document.documentElement
+    const body = document.body
+    const previousHtmlOverflow = html.style.overflow
+    const previousBodyOverflow = body.style.overflow
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = previousHtmlOverflow
+      body.style.overflow = previousBodyOverflow
+    }
+  }, [showNotificationsPage])
+
   useEffect(() => {
     if (!showGlobalSearch) return
     const query=globalSearchQuery.trim()
@@ -1067,7 +1308,7 @@ export default function App() {
     if (!userId || !supabase) { setSocialNotifications([]); setUnreadSocialNotificationCount(0); return }
     let active = true
     const refreshSocialNotifications = async () => {
-      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(50)
+      const { data, error } = await supabase!.from('social_notifications').select('id,actor_id,notification_type,entity_id,message,is_read,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(200)
       if (error || !active) return
       setSocialNotifications(data || [])
       setUnreadSocialNotificationCount((data || []).filter((item:any)=>!item.is_read).length)
@@ -1101,9 +1342,24 @@ export default function App() {
     setUnreadSocialNotificationCount(0)
   }
 
+  async function deleteSocialNotification(id:string) {
+    if (!supabase || !session?.user?.id) return
+    const { error } = await supabase.from('social_notifications').delete().eq('id',id).eq('user_id',session.user.id)
+    if (error) { setNotice(error.message); return }
+    const wasUnread = socialNotifications.some(item => item.id === id && !item.is_read)
+    setSocialNotifications(current => current.filter(item => item.id !== id))
+    if (wasUnread) setUnreadSocialNotificationCount(current => Math.max(0,current-1))
+  }
+  async function clearAllSocialNotifications() {
+    if (!supabase || !session?.user?.id || !socialNotifications.length) return
+    const { error } = await supabase.from('social_notifications').delete().eq('user_id',session.user.id)
+    if (error) { setNotice(error.message); return }
+    setSocialNotifications([]); setUnreadSocialNotificationCount(0)
+  }
   async function openSocialNotification(item:any) {
     await markSocialNotificationRead(item.id)
     setShowSocialNotifications(false)
+    setShowNotificationsPage(false)
     const type = String(item.notification_type || '')
     if (['follow','friend_request','friend_request_accepted'].includes(type) && item.actor_id) {
       await openUserProfile(item.actor_id)
@@ -1434,12 +1690,36 @@ export default function App() {
         localStorage.setItem('justice-ulm-device-id', deviceId)
       }
       const { data, error } = await supabase.functions.invoke('register-account', {
-        body: { email, password, deviceId },
+        body: { email: email.trim().toLowerCase(), password, deviceId },
       })
-      setBusy(false)
-      if (error) setNotice(error.message)
-      else if (!data?.success) setNotice(data?.error || 'Account creation could not be completed.')
-      else setNotice(data.message || 'Your sign-up request was successful. Please verify your email if required.')
+      if (error) {
+        setBusy(false)
+        setNotice(error.message)
+      } else if (!data?.success) {
+        setBusy(false)
+        setNotice(data?.error || 'Account creation could not be completed.')
+      } else {
+        // If email confirmation is disabled, sign the member in immediately.
+        // If confirmation is enabled, keep the account and explain the one-time email check.
+        const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        })
+        setBusy(false)
+        if (!signInError && signedIn.session) {
+          setSession(signedIn.session)
+          setAuthInitialized(true)
+          setShowSettings(false)
+          setShowProfileSettings(false)
+          setEmail('')
+          setPassword('')
+          setNotice('অ্যাকাউন্ট তৈরি হয়েছে। Justice ULM-এ স্বাগতম!')
+        } else if (signInError?.message?.toLowerCase().includes('email not confirmed')) {
+          setNotice('অ্যাকাউন্ট তৈরি হয়েছে। Gmail ইনবক্সে Justice ULM-এর যাচাইকরণ লিংক এলে একবার খুলুন। Google দিয়ে লগইন করার দরকার নেই।')
+        } else {
+          setNotice(data.message || 'অ্যাকাউন্ট তৈরির অনুরোধ সফল হয়েছে।')
+        }
+      }
       return
     }
     try {
@@ -1957,6 +2237,24 @@ export default function App() {
   return <div className={`app-shell ${activeSocialSection ? "route-only-mode" : ""}`}>
     <style>{`
       .app-shell.route-only-mode{min-height:100vh;display:block;padding:0;margin:0;background:var(--page,#f5f7fb)}
+      html,body,#root{overflow-anchor:none}
+      .app-shell{overflow-anchor:none;overscroll-behavior-y:contain}
+      .app-shell .socialhub-content,.app-shell .chat-messages,.app-shell .message-settings-panel,.app-shell .messages-friends-panel,.app-shell .settings-modal,.app-shell .profile-tab-panel,.app-shell .feature-route-page,.app-shell .friends-hub-content,.app-shell .post-collection-tabs{overscroll-behavior:contain;overflow-anchor:none;}
+      .app-shell.route-only-mode{overscroll-behavior-y:contain;}
+      .justice-intro-cover{position:fixed;inset:0;z-index:200000;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 32%,#193d64 0%,#0b1c32 48%,#050b16 100%);color:#fff;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease;}
+      .justice-intro-cover.leaving{opacity:0;visibility:hidden;pointer-events:none}
+      .justice-intro-inner{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;animation:justiceIntroRise .8s cubic-bezier(.2,.8,.2,1) both}
+      .justice-intro-emblem{width:104px;height:104px;display:grid;place-items:center;border:1px solid rgba(170,220,255,.38);border-radius:32px;background:linear-gradient(145deg,rgba(20,184,166,.24),rgba(37,99,235,.28));box-shadow:0 0 0 10px rgba(148,190,255,.045),0 18px 70px rgba(0,0,0,.35);animation:justiceEmblemPulse 2.1s ease-in-out infinite}
+      .justice-intro-emblem svg{filter:drop-shadow(0 0 14px rgba(125,211,252,.45));animation:justiceEmblemFloat 2.8s ease-in-out infinite}
+      .justice-intro-title{font-size:clamp(28px,7vw,42px);font-weight:900;letter-spacing:.035em}.justice-intro-title b{color:#5eead4}
+      .justice-intro-tagline{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#b8c9df}
+      .justice-intro-loader{width:176px;height:3px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.18);margin-top:12px}
+      .justice-intro-loader i{display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#5eead4,#60a5fa);animation:justiceIntroLoad 1.15s ease-in-out infinite}
+      @keyframes justiceIntroRise{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+      @keyframes justiceEmblemPulse{0%,100%{box-shadow:0 0 0 8px rgba(148,190,255,.04),0 18px 70px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 16px rgba(148,190,255,.075),0 18px 80px rgba(20,184,166,.17)}}
+      @keyframes justiceEmblemFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}
+      @keyframes justiceIntroLoad{from{transform:translateX(-130%)}to{transform:translateX(270%)}}
+      @media(prefers-reduced-motion:reduce){.justice-intro-inner,.justice-intro-emblem,.justice-intro-emblem svg,.justice-intro-loader i{animation:none!important}.justice-intro-cover{transition:none}}
       .app-shell.route-only-mode>.topbar,.app-shell.route-only-mode>.layout,.app-shell.route-only-mode>footer{display:none!important}
       .app-shell.route-only-mode>.feature-route-page,.app-shell.route-only-mode>.admin-access-denied{min-height:100vh;margin:0;}
       .app-shell.route-only-mode>main:not(.layout){max-width:none!important;margin:0!important;min-height:100vh;padding:clamp(12px,2vw,24px)!important;}
@@ -2016,6 +2314,7 @@ export default function App() {
       .post-actions .post-protest-action small{min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.7);font-size:10px}
       @media(max-width:520px){.post-actions{gap:7px}.post-actions button{min-height:40px;padding:7px 9px;font-size:10px}.protest-vote-heading>span{display:none}.protest-vote-buttons{gap:7px}.protest-vote-buttons button{font-size:10px;padding:7px 4px}.protest-vote-counts{font-size:9px}}
     `}</style>
+    {showIntroCover && <div className={`justice-intro-cover ${introCoverLeaving ? 'leaving' : ''}`} role="status" aria-label="Justice ULM loading"><div className="justice-intro-inner"><div className="justice-intro-emblem"><Scale size={54} strokeWidth={1.7}/></div><div className="justice-intro-title">Justice <b>ULM</b></div><div className="justice-intro-tagline">Your Voice · Your Rights · Your Justice</div><div className="justice-intro-loader"><i/></div></div></div>}
     <ContentEnforcementNotice userId={session?.user?.id || null} />
 
     <header className="topbar">
@@ -2023,8 +2322,20 @@ export default function App() {
         <button type="button" className="brand-mark brand-library-button" onClick={() => { setLawLibraryOpen(true); setLawSearch(''); window.history.pushState({ justicePage: 'legal-library' }, '', '#legal-library'); window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }} aria-label="Open Justice ULM Legal Library" title="Justice Library"><Scale size={23}/></button>
         <button type="button" className="brand-home-button" onClick={goHome} aria-label="Go to Justice ULM home page" title="Home"><span>Justice <b>ULM</b></span><small>Your Voice. Your Rights. Your Justice.</small></button>
       </div>
-      <div className="top-actions">{session && <><button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button><div className="top-notification-wrap"><button type="button" className={"icon-btn notification-trigger "+(showSocialNotifications?"active":"")} aria-label={unreadSocialNotificationCount ? "Notifications, "+unreadSocialNotificationCount+" unread" : "Notifications"} title="Notifications" aria-expanded={showSocialNotifications} onClick={()=>setShowSocialNotifications(value=>!value)}><Bell size={19}/>{unreadSocialNotificationCount>0&&<span className="top-notification-badge">{unreadSocialNotificationCount>99?"99+":unreadSocialNotificationCount}</span>}</button>{showSocialNotifications && <section className="social-notification-panel" aria-label="Notifications"><header className="social-notification-heading"><div><strong>Notifications</strong><small>{unreadSocialNotificationCount ? unreadSocialNotificationCount+' unread' : 'You are all caught up'}</small></div><div className="social-notification-header-actions"><button type="button" onClick={()=>void markAllSocialNotificationsRead()} disabled={!unreadSocialNotificationCount}>Mark all as read</button><button type="button" onClick={()=>setShowSocialNotifications(false)} aria-label="Close notifications"><X size={16}/></button></div></header><nav className="social-notification-filters" aria-label="Notification filters"><button type="button" className={notificationFilter==='all'?'active':''} onClick={()=>setNotificationFilter('all')}>All</button><button type="button" className={notificationFilter==='unread'?'active':''} onClick={()=>setNotificationFilter('unread')}>Unread{unreadSocialNotificationCount>0?' ('+unreadSocialNotificationCount+')':''}</button></nav>{(notificationFilter==='unread'?socialNotifications.filter((item:any)=>!item.is_read):socialNotifications).length ? (notificationFilter==='unread'?socialNotifications.filter((item:any)=>!item.is_read):socialNotifications).map((item:any)=>{const actor=socialNotificationActors[item.actor_id]||{};const type=String(item.notification_type||'');const symbol=type==='like'?'♥':type==='comment'||type==='comment_reply'?'▤':type==='follow'?'＋':type==='share'?'↗':'•';return <button type="button" key={item.id} className={"social-notification-item "+(!item.is_read?"unread":"")} onClick={()=>void openSocialNotification(item)}><span className="social-notification-avatar">{actor.avatar_url?<img src={actor.avatar_url} alt=""/>:<span>{(actor.display_name||actor.username||'U').slice(0,1).toUpperCase()}</span>}<i>{symbol}</i></span><span className="social-notification-copy"><b>{actor.display_name||actor.username||'A Justice ULM member'} <span>{item.message}</span></b><small>{new Date(item.created_at).toLocaleString()}</small></span>{!item.is_read&&<span className="social-notification-unread-dot"/>}</button>}) : <div className="social-notification-empty"><Bell size={25}/><b>{notificationFilter==='unread'?'No unread notifications':'No notifications yet'}</b><span>Likes, comments, follows and shares will appear here.</span></div>}</section>}</div></>}<label className="language-switcher" style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid var(--border,#d0d5dd)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text,#172033)",fontSize:12,fontWeight:750}}><span aria-hidden="true">🌐</span><select aria-label="Website language" value={preferredLanguage} onChange={e=>{const next=e.target.value as "bn"|"en";setPreferredLanguage(next);localStorage.setItem("justice-ulm-site-language",next)}} style={{maxWidth:86,border:0,outline:0,background:"transparent",color:"inherit",font:"inherit"}}><option value="bn">বাংলা</option><option value="en">English</option></select></label><button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
+      <div className="top-actions">{session && <><button type="button" className="icon-btn search-trigger" aria-label="Search" title="সবকিছু সার্চ করুন" onClick={() => { setShowGlobalSearch(true); setGlobalSearchQuery(""); setGlobalSearchResults([]); setGlobalSearchError(""); }}><Search size={19}/><span>Search</span></button><div className="top-notification-wrap"><button type="button" className={"icon-btn notification-trigger "+(showNotificationsPage?"active":"")} aria-label={unreadSocialNotificationCount ? "Notifications, "+unreadSocialNotificationCount+" unread" : "Notifications"} title="Notifications" aria-expanded={showSocialNotifications} onClick={()=>{setShowSocialNotifications(false);setShowNotificationsPage(true);window.history.pushState({justicePage:"notifications"},"","#notifications")}}><Bell size={19}/>{unreadSocialNotificationCount>0&&<span className="top-notification-badge">{unreadSocialNotificationCount>99?"99+":unreadSocialNotificationCount}</span>}</button></div></>}<label className="language-switcher" style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 9px",border:"1px solid var(--border,#d0d5dd)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text,#172033)",fontSize:12,fontWeight:750}}><span aria-hidden="true">🌐</span><select aria-label="Website language" value={preferredLanguage} onChange={e=>{const next=e.target.value as "bn"|"en";setPreferredLanguage(next);localStorage.setItem("justice-ulm-site-language",next)}} style={{maxWidth:86,border:0,outline:0,background:"transparent",color:"inherit",font:"inherit"}}><option value="bn">বাংলা</option><option value="en">English</option></select></label><button type="button" className="icon-btn settings-trigger" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}><Settings size={19}/><span>Settings</span></button></div>
     </header>
+    {showNotificationsPage && session && <div className="notifications-page-shell"><style>{".notifications-page-shell{position:fixed;inset:0;z-index:1200;overflow-y:auto;background:var(--page-bg,#f3f6fb);color:var(--text,#172033);padding:0 16px 36px}.notifications-page-inner{width:min(100%,920px);margin:0 auto;padding:18px 0 40px}.notifications-page-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.notifications-page-back,.notifications-page-tool{border:1px solid var(--border,#dbe2ea);background:var(--surface,#fff);color:inherit;border-radius:12px;padding:10px 13px;display:inline-flex;align-items:center;gap:8px;font-weight:750;cursor:pointer}.notifications-page-heading{display:flex;align-items:center;gap:12px;margin:8px 0 18px}.notifications-page-heading h1{font-size:clamp(24px,4vw,34px);margin:0}.notifications-page-heading p{margin:4px 0 0;color:var(--muted,#64748b);font-size:13px}.notifications-page-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}.notifications-page-stat{padding:15px;border:1px solid var(--border,#dbe2ea);border-radius:16px;background:var(--surface,#fff)}.notifications-page-stat b{display:block;font-size:24px}.notifications-page-stat span{color:var(--muted,#64748b);font-size:12px}.notifications-page-controls{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:10px;margin-bottom:12px}.notifications-page-search,.notifications-page-controls select{width:100%;min-width:0;border:1px solid var(--border,#dbe2ea);border-radius:12px;padding:12px;background:var(--surface,#fff);color:inherit;font:inherit}.notifications-page-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}.notifications-page-tabs button{white-space:nowrap;border:1px solid var(--border,#dbe2ea);border-radius:999px;padding:8px 14px;background:var(--surface,#fff);color:inherit;font-weight:700}.notifications-page-tabs button.active{background:#172554;color:white;border-color:#172554}.notifications-page-list{display:grid;gap:10px}.notifications-page-item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:15px;border:1px solid var(--border,#dbe2ea);border-radius:16px;background:var(--surface,#fff);min-width:0}.notifications-page-item.unread{border-color:#93c5fd}.notifications-page-avatar{width:44px;height:44px;border-radius:50%;overflow:hidden;background:#e2e8f0;display:grid;place-items:center;font-weight:800}.notifications-page-avatar img{width:100%;height:100%;object-fit:cover}.notifications-page-content{min-width:0}.notifications-page-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px}.notifications-page-time{display:block;margin-top:5px;color:var(--muted,#64748b);font-size:11px}.notifications-page-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.notifications-page-actions button{border:1px solid var(--border,#dbe2ea);border-radius:9px;background:var(--surface,#fff);color:inherit;padding:7px 10px;font-size:12px;font-weight:700}.notifications-page-actions button.primary{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.notifications-page-empty{text-align:center;padding:44px 16px;border:1px dashed var(--border,#cbd5e1);border-radius:16px;background:var(--surface,#fff)}.notifications-page-bulk{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}@media(max-width:560px){.notifications-page-shell{padding:0 11px 28px}.notifications-page-controls{grid-template-columns:1fr}.notifications-page-item{padding:12px;gap:9px}.notifications-page-avatar{width:38px;height:38px}.notifications-page-summary{gap:8px}.notifications-page-stat{padding:12px}}"}</style>
+      <div className="notifications-page-inner">
+        <div className="notifications-page-top"><button type="button" className="notifications-page-back" onClick={()=>{setShowNotificationsPage(false);window.history.replaceState(null,'',window.location.pathname+window.location.search)}}>‹ Back</button><button type="button" className="notifications-page-tool" onClick={()=>void markAllSocialNotificationsRead()} disabled={!unreadSocialNotificationCount}>Mark all read</button></div>
+        <div className="notifications-page-heading"><Bell size={28}/><div><h1>Notifications</h1><p>সব নোটিফিকেশন দেখুন এবং এখান থেকেই পরিচালনা করুন।</p></div></div>
+        <div className="notifications-page-summary"><div className="notifications-page-stat"><b>{socialNotifications.length}</b><span>Loaded notifications</span></div><div className="notifications-page-stat"><b>{unreadSocialNotificationCount}</b><span>Unread notifications</span></div></div>
+        <div className="notifications-page-controls"><input className="notifications-page-search" value={notificationSearch} onChange={e=>setNotificationSearch(e.target.value)} placeholder="নোটিফিকেশন খুঁজুন..."/><select value={notificationTypeFilter} onChange={e=>setNotificationTypeFilter(e.target.value)}><option value="all">সব ধরনের নোটিফিকেশন</option><option value="like">Likes / Reactions</option><option value="comment">Comments / Replies</option><option value="follow">Follows</option><option value="friend">Friend requests</option><option value="share">Shares</option></select></div>
+        <nav className="notifications-page-tabs"><button type="button" className={notificationFilter==='all'?'active':''} onClick={()=>setNotificationFilter('all')}>All</button><button type="button" className={notificationFilter==='unread'?'active':''} onClick={()=>setNotificationFilter('unread')}>Unread ({unreadSocialNotificationCount})</button><button type="button" className={notificationFilter==='read'?'active':''} onClick={()=>setNotificationFilter('read')}>Read</button></nav>
+        <div className="notifications-page-bulk"><button type="button" className="notifications-page-tool" onClick={()=>void markAllSocialNotificationsRead()} disabled={!unreadSocialNotificationCount}>Mark all read</button><button type="button" className="notifications-page-tool" onClick={()=>void clearAllSocialNotifications()} disabled={!socialNotifications.length}>Clear all</button></div>
+        <div className="notifications-page-list">{socialNotifications.filter((item:any)=>notificationFilter==='unread'?!item.is_read:notificationFilter==='read'?item.is_read:true).filter((item:any)=>notificationTypeFilter==='all'?true:notificationTypeFilter==='like'?['like','reaction'].includes(String(item.notification_type)):notificationTypeFilter==='comment'?['comment','comment_reply'].includes(String(item.notification_type)):notificationTypeFilter==='follow'?String(item.notification_type)==='follow':notificationTypeFilter==='friend'?String(item.notification_type).startsWith('friend_request'):String(item.notification_type)==='share').filter((item:any)=>{const actor=socialNotificationActors[item.actor_id]||{};return (String(item.message||'')+' '+String(actor.display_name||'')+' '+String(actor.username||'')).toLowerCase().includes(notificationSearch.toLowerCase())}).map((item:any)=>{const actor=socialNotificationActors[item.actor_id]||{};return <article className={'notifications-page-item '+(!item.is_read?'unread':'')} key={item.id}><div className="notifications-page-avatar">{actor.avatar_url?<img src={actor.avatar_url} alt=""/>:(actor.display_name||actor.username||'U').slice(0,1).toUpperCase()}</div><div className="notifications-page-content"><div className="notifications-page-message"><b>{actor.display_name||actor.username||'Justice ULM member'}</b>{item.message?' '+item.message:' sent you a notification.'}</div><time className="notifications-page-time">{new Date(item.created_at).toLocaleString()}</time><div className="notifications-page-actions"><button type="button" className="primary" onClick={()=>void openSocialNotification(item)}>Open related content</button>{!item.is_read?<button type="button" onClick={()=>void markSocialNotificationRead(item.id)}>Mark read</button>:<button type="button" onClick={()=>{void supabase?.from('social_notifications').update({is_read:false}).eq('id',item.id).eq('user_id',session.user.id).then(({error})=>{if(error)setNotice(error.message);else{setSocialNotifications(current=>current.map(n=>n.id===item.id?{...n,is_read:false}:n));setUnreadSocialNotificationCount(n=>n+1)}})}}>Mark unread</button>}<button type="button" onClick={()=>void deleteSocialNotification(item.id)}>Delete</button></div></div></article>})}</div>
+        {!socialNotifications.length && <div className="notifications-page-empty"><Bell size={30}/><p>এখনো কোনো নোটিফিকেশন নেই।</p></div>}
+        <p className="notifications-page-time">সর্বশেষ ২০০টি নোটিফিকেশন দেখানো হচ্ছে। নতুন নোটিফিকেশন এলে তালিকা স্বয়ংক্রিয়ভাবে আপডেট হবে।</p>
+      </div></div>}
     {session ? (!activeSocialSection ? <main className="layout">
       <aside className="left-panel">
         <div className="welcome compact-welcome"><div className="avatar big">{session && avatarUrl ? <img src={avatarUrl} alt="আপনার প্রোফাইল ছবি"/> : 'J'}</div></div>
@@ -2090,16 +2401,15 @@ export default function App() {
         <div className="auth-card settings-auth-card">
           <span className="auth-form-kicker">{authMode === 'login' ? 'WELCOME BACK' : 'JOIN OUR COMMUNITY'}</span>
           <div className="section-title"><h2>{authMode === 'login' ? 'Log in to your account' : 'Create a new account'}</h2></div>
-          <p className="auth-form-description">{authMode === 'login' ? 'Enter your email and password to access Justice ULM.' : 'Enter the details below to join the Justice ULM community.'}</p>
+          <p className="auth-form-description">{authMode === 'login' ? 'Enter your email and password to access Justice ULM.' : 'Use your Gmail address and create a separate Justice ULM password. You do not need to sign in to Google.'}</p>
           <form onSubmit={authenticate}>
-            <label className="auth-field"><span>Email address</span><input type="email" autoComplete="email" required placeholder="Enter your email address" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-            <label className="auth-field"><span>Password</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="At least 6 characters" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+            <label className="auth-field"><span>{authMode === 'signup' ? 'Gmail / Email address' : 'Email address'}</span><input type="email" autoComplete="email" required placeholder="name@gmail.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+            <label className="auth-field"><span>{authMode === 'signup' ? 'Create a Justice ULM password' : 'Password'}</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="Choose a password (6+ characters)" value={password} onChange={e=>setPassword(e.target.value)}/></label>
             <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'} <span>→</span></button>
           </form>
           <div className="auth-or-divider"><span>OR CONTINUE WITH</span></div>
           <button type="button" className="google-auth-btn" onClick={signInWithGoogle} disabled={!isSupabaseConfigured || busy}>
-            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.01 13.22l7.98 6.19C12.13 13.72 17.56 9.5 24 9.5z" transform="translate(0 5)"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.16 7.14-17.56z" transform="translate(0 -1)"/><path fill="#FBBC05" d="M9.99 28.41A14.4 14.4 0 0 1 9.22 24c0-1.53.27-3.01.76-4.41L2.01 13.4A23.9 23.9 0 0 0 0 24c0 3.86.92 7.5 2.54 10.7l7.45-6.29z" transform="translate(0 0)"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.78l-7.62-5.91c-2.12 1.43-4.84 2.28-8.29 2.28-6.44 0-11.88-4.22-13.85-9.91l-7.98 6.19C6.65 42.62 14.68 48 24 48z" transform="translate(0 -4)"/></svg>
-            <span>{busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
+            <span>{authMode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}</span>
           </button>
           {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
           {!isSupabaseConfigured && <p className="auth-inline-notice">Server connection is not ready. Please try again later.</p>}
