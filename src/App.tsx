@@ -27,6 +27,7 @@ import PostViewTracker from './PostViewTracker'
 const Memories = lazy(() => import('./Memories'))
 const AdminControlPanel = lazy(() => import('./AdminControlPanel'))
 const PremiumMembershipCenter = lazy(() => import('./PremiumMembershipCenter'))
+const AdminProfileCodeCover = lazy(() => import('./AdminProfileCodeCover'))
 
 const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Live Streaming","Calls & Sessions","Post Scheduler","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account","Premium Membership"]
 const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn,Sparkles]
@@ -2351,7 +2352,28 @@ export default function App() {
         
       </aside>
       <section className="feed" id="feed">
-        <div className="hero"><div><button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={goHome}>JUSTICE ULM</button><h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1>{isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}</div><div className="hero-icon"><Scale size={66}/></div></div>
+        <section className="hero hero-premium" aria-label="Justice ULM welcome">
+          <div className="hero-ambient hero-ambient-one" aria-hidden="true"/>
+          <div className="hero-ambient hero-ambient-two" aria-hidden="true"/>
+          <div className="hero-orbit hero-orbit-one" aria-hidden="true"/>
+          <div className="hero-orbit hero-orbit-two" aria-hidden="true"/>
+          <div className="hero-content">
+            <span className="hero-kicker"><span className="hero-live-dot"/> A COMMUNITY FOR JUSTICE & IDEAS</span>
+            <button type="button" className="eyebrow hero-home-link" aria-label="হোম পেজে ফিরে যান" onClick={goHome}>JUSTICE ULM</button>
+            <h1>আপনার কথা বলুন।<br/><em>ন্যায়ের পাশে থাকুন।</em></h1>
+            <p className="hero-description">একটি নিরাপদ ডিজিটাল কমিউনিটি, যেখানে আপনার কণ্ঠ, সৃজনশীলতা ও মতামত গুরুত্বপূর্ণ।</p>
+            <div className="hero-feature-pills"><span><ShieldCheck size={14}/> নিরাপদ কমিউনিটি</span><span><UsersRound size={14}/> একসাথে এগিয়ে চলুন</span><span><Sparkles size={14}/> সৃজনশীলতার জায়গা</span></div>
+            {isPlatformAdmin && <button type="button" className="admin-home-action" onClick={() => handleSettingsMenuItem('Admin Control')}><ShieldCheck size={19}/> Admin Control Panel <span aria-hidden="true">→</span></button>}
+          </div>
+          <div className="hero-visual" aria-hidden="true">
+            <div className="hero-visual-glow"/>
+            <div className="hero-orbit-core"><Scale size={58}/></div>
+            <span className="hero-orbit-label hero-orbit-label-top">JUSTICE</span>
+            <span className="hero-orbit-label hero-orbit-label-bottom">UNITY · VOICE · TRUST</span>
+            <span className="hero-spark hero-spark-one"/><span className="hero-spark hero-spark-two"/><span className="hero-spark hero-spark-three"/>
+          </div>
+          <span className="hero-bottom-mark" aria-hidden="true">JUSTICE ULM <i/> DIGITAL COMMUNITY</span>
+        </section>
         {!isSupabaseConfigured && <div className="notice warning">Supabase সংযোগের তথ্য সেট করা হয়নি। `.env.example` কপি করে `.env.local` তৈরি করুন এবং আপনার Publishable Key বসান।</div>}
         {notice && <div className="notice">{notice}</div>}
 
@@ -2479,7 +2501,7 @@ export default function App() {
     {viewedProfile && <div className="profile-page-shell">
       <div className="profile-page-topbar"><button type="button" className="profile-page-back" onClick={() => { setViewedProfile(null); setActivePrimaryNav('News Feed'); window.history.replaceState(null,'',window.location.pathname+window.location.search); window.scrollTo({top:0,behavior:'smooth'}); }}>‹ <span>Back to News Feed</span></button><span className="profile-page-brand">JUSTICE ULM · PROFILE</span><button type="button" className="profile-page-close" onClick={() => { setViewedProfile(null); setActivePrimaryNav("News Feed"); }} aria-label="Close profile"><X size={18}/></button></div>
       <main className="profile-page-card">
-        <div className="profile-cover-art"><div className="profile-cover-glow"/><span className="profile-cover-wordmark">JUSTICE ULM</span><span className="profile-cover-caption">Your voice. Your story. Your community.</span></div>
+        <Suspense fallback={<div className="profile-cover-art"><span className="profile-cover-wordmark">JUSTICE ULM</span></div>}><AdminProfileCodeCover profileId={viewedProfile.id} isAdmin={!!isPlatformAdmin && viewedProfile.id === session?.user?.id}/></Suspense>
         <section className="profile-page-identity">
           <div className="profile-page-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="Profile photo"/> : <span>{(viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</span>}</div>
           <div className="profile-page-person">
@@ -2496,7 +2518,7 @@ export default function App() {
             </>}
             {viewedProfile.id !== session?.user?.id && <><button type="button" className="profile-utility-button" onClick={()=>void reportViewedProfile()} disabled={profileActionBusy}>⚑ Report</button><button type="button" className="profile-utility-button" onClick={()=>void toggleProfileBlock()} disabled={profileActionBusy}>{profileIsBlocked?'Unblock user':'Block user'}</button></>}
             </>}
-            <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
+            <details style={{position:'relative',display:'inline-block'}}><summary className="profile-utility-button" aria-label="More profile tools" style={{listStyle:'none',cursor:'pointer'}}><MoreVertical size={17}/> More tools</summary><div style={{position:'absolute',right:0,top:'calc(100% + 7px)',zIndex:80,minWidth:210,padding:7,background:'var(--surface,#fff)',border:'1px solid var(--border,#d0d5dd)',borderRadius:13,boxShadow:'0 14px 36px rgba(15,23,42,.18)',display:'grid',gap:4}}>{viewedProfile.id===session?.user?.id ? <><button type="button" className="profile-utility-button" onClick={()=>{setViewedProfile(null);setActiveProfileSettingsTab('Profile');setShowSettings(false);setShowProfileSettings(true)}}><Pencil size={15}/> Edit profile</button><button type="button" className="profile-utility-button" onClick={()=>setShowProfileManagementCenter(true)}><Settings size={15}/> Profile tools & settings</button><button type="button" className="profile-utility-button" onClick={()=>setActiveProfileTab('About')}><UserRound size={15}/> About section</button><button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share profile</button><button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy profile link</button></> : <><button type="button" className="profile-utility-button" onClick={()=>void toggleViewedProfileSaved()}><Bookmark size={15}/> {viewedProfileSaved?'Remove saved profile':'Save profile'}</button><button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share profile</button><button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy profile link</button><button type="button" className="profile-utility-button" onClick={()=>void reportViewedProfile()}><ShieldCheck size={15}/> Report profile</button><button type="button" className="profile-utility-button" onClick={()=>void toggleProfileBlock()}><LockKeyhole size={15}/> {profileIsBlocked?'Unblock':'Block'} user</button></>}</div></details><button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share</button>
             <button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy</button>
             <button type="button" className="profile-utility-button" onClick={()=>void openUserProfile(viewedProfile.id)} disabled={profileLoading}><RotateCcw size={15}/> Refresh</button>
           </div>
