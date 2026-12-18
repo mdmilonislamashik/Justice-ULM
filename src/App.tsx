@@ -557,11 +557,6 @@ export default function App() {
     window.addEventListener('pageshow', resetHomeScroll)
     return () => { window.cancelAnimationFrame(frame); window.removeEventListener('pageshow', resetHomeScroll); window.history.scrollRestoration = previous }
   }, [])
-  useEffect(() => {
-    if (initialLoading || activeSocialSection || viewedProfile) return
-    const frame = window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }))
-    return () => window.cancelAnimationFrame(frame)
-  }, [initialLoading, activeSocialSection, viewedProfile])
   useEffect(() => { if (!homeNavigating) return; const timer = window.setTimeout(() => setHomeNavigating(false), 380); return () => window.clearTimeout(timer) }, [homeNavigating])
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
   const [email, setEmail] = useState('')
@@ -593,6 +588,11 @@ export default function App() {
   const [profileLoading, setProfileLoading] = useState(false)
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
   const [activePrimaryNav, setActivePrimaryNav] = useState(() => getRouteSection() || ('News Feed'))
+  useEffect(() => {
+    if (initialLoading || activeSocialSection || viewedProfile) return
+    const frame = window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [initialLoading, activeSocialSection, viewedProfile])
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [socialNotifications, setSocialNotifications] = useState<any[]>([])
   const [socialNotificationActors, setSocialNotificationActors] = useState<Record<string, any>>({})
