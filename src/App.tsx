@@ -26,9 +26,10 @@ const JusticeLegalLibrary = lazy(() => import('./JusticeLegalLibrary'))
 import PostViewTracker from './PostViewTracker'
 const Memories = lazy(() => import('./Memories'))
 const AdminControlPanel = lazy(() => import('./AdminControlPanel'))
+const PremiumMembershipCenter = lazy(() => import('./PremiumMembershipCenter'))
 
-const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Live Streaming","Calls & Sessions","Post Scheduler","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account"]
-const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn]
+const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Live Streaming","Calls & Sessions","Post Scheduler","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account","Premium Membership"]
+const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn,Sparkles]
 const PROFILE_DIVISIONS=['Barishal','Chattogram','Dhaka','Khulna','Mymensingh','Rajshahi','Rangpur','Sylhet']
 const PROFILE_DISTRICTS:Record<string,string[]>={Barishal:['Barguna','Barishal','Bhola','Jhalokati','Patuakhali','Pirojpur'],Chattogram:['Bandarban','Brahmanbaria','Chandpur','Chattogram','Cumilla','Cox’s Bazar','Feni','Khagrachhari','Lakshmipur','Noakhali','Rangamati'],Dhaka:['Dhaka','Faridpur','Gazipur','Gopalganj','Kishoreganj','Madaripur','Manikganj','Munshiganj','Narayanganj','Narsingdi','Rajbari','Shariatpur','Tangail'],Khulna:['Bagerhat','Chuadanga','Jashore','Jhenaidah','Khulna','Kushtia','Magura','Meherpur','Narail','Satkhira'],Mymensingh:['Jamalpur','Mymensingh','Netrokona','Sherpur'],Rajshahi:['Bogura','Joypurhat','Naogaon','Natore','Chapainawabganj','Pabna','Rajshahi','Sirajganj'],Rangpur:['Dinajpur','Gaibandha','Kurigram','Lalmonirhat','Nilphamari','Panchagarh','Rangpur','Thakurgaon'],Sylhet:['Habiganj','Moulvibazar','Sunamganj','Sylhet']}
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -2530,6 +2531,7 @@ export default function App() {
     {(activeSocialSection === 'Pages' || activeSocialSection === 'Saved' || activeSocialSection === 'Birthdays' || activeSocialSection === 'Events') && session && <CommunityModules section={activeSocialSection as 'Pages'|'Saved'|'Birthdays'|'Events'} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Memories' && session && <Memories userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Creator Dashboard' && session && <CreatorDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
+    {activeSocialSection === 'Premium Membership' && session && <PremiumMembershipCenter userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Marketplace' && session && <Marketplace userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} />}
     {activeSocialSection === 'Ad Center' && session && <AdCenter userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
     {activeSocialSection === 'Ad Approval' && session && <AdApprovalDashboard userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} />}
