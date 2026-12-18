@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal } from 'lucide-react'
+import { Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Props = { userId: string; initialSettings: Record<string, boolean>; initialMetadata: Record<string, unknown>; onClose: () => void; onNotice: (message: string) => void }
@@ -33,6 +33,21 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   const [query,setQuery]=useState('')
   const [saving,setSaving]=useState(false)
   const [dirty,setDirty]=useState(false)
+  const [assistantOpen,setAssistantOpen]=useState(false)
+  const [assistantTask,setAssistantTask]=useState<'bio'|'profile_review'|'privacy_advice'|'recommendations'|'chat'>('bio')
+  const [assistantInput,setAssistantInput]=useState('')
+  const [assistantAnswer,setAssistantAnswer]=useState('')
+  const [assistantLoading,setAssistantLoading]=useState(false)
+  const runAssistant=async()=>{
+    if(!supabase){onNotice('AI assistant requires an active Supabase connection.');return}
+    setAssistantLoading(true);setAssistantAnswer('')
+    const safeProfile={display_name:initialMetadata.display_name,username:initialMetadata.username,bio:initialMetadata.bio,country:initialMetadata.country,division:initialMetadata.division,district:initialMetadata.district,website:initialMetadata.website,interests:initialMetadata.interests}
+    const {data,error}=await supabase.functions.invoke('ai-profile-assistant',{body:{task:assistantTask,input:assistantInput,profile:safeProfile}})
+    setAssistantLoading(false)
+    if(error){setAssistantAnswer(error.message||'AI request failed.');return}
+    if(!data?.success){setAssistantAnswer(data?.error||'AI assistant is not configured yet.');return}
+    setAssistantAnswer(String(data.answer||''))
+  }
   const activeGroup=GROUPS.find(g=>g[0]===active) || GROUPS[0]
   const filtered=useMemo(()=>GROUPS.flatMap(([name,Icon,items])=>items.filter(label=>!query || (label+' '+name).toLowerCase().includes(query.toLowerCase())).map(label=>({name,label,Icon}))),[query])
   const toggle=(label:string)=>{setSettings(old=>({...old,[label]:!(old[label] ?? true)}));setDirty(true)}
@@ -59,6 +74,19 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
         </aside>
         <main style={{minWidth:0,flex:1,overflowY:'auto',padding:'3px 5px 10px'}}>
           <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,marginBottom:14}}><div><small style={{fontWeight:900,letterSpacing:'.12em',color:'#64748b'}}>SETTINGS CONTROL PANEL</small><h3 style={{margin:'4px 0',fontSize:20}}>{query?'Search results':activeGroup[0]}</h3><small style={{color:'#64748b'}}>{query?filtered.length+' matching settings':activeGroup[2].length+' settings in this category'}</small></div><span style={{padding:'7px 10px',borderRadius:12,background:'#e0f2fe',color:'#075985',fontSize:11,fontWeight:850}}>{enabledCount} enabled</span></div>
+          <section style={{marginBottom:16,padding:14,borderRadius:16,border:'1px solid #c7d2fe',background:'linear-gradient(120deg,#eef2ff,#fff 70%,#f5f3ff)',boxShadow:'0 4px 12px rgba(79,70,229,.08)'}}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><div style={{display:'flex',alignItems:'center',gap:9,color:'#312e81',fontWeight:900}}><Sparkles size={18}/> AI Profile Assistant</div><button type="button" onClick={()=>setAssistantOpen(v=>!v)} aria-expanded={assistantOpen} style={{padding:'8px 12px',border:0,borderRadius:10,background:'#4338ca',color:'#fff',fontWeight:800}}>{assistantOpen?'Close assistant':'Open assistant'}</button></div>
+            {assistantOpen&&<div style={{marginTop:12,display:'grid',gap:9}}>
+              <label style={{fontSize:12,fontWeight:800,color:'#334155'}}>What should AI help with?</label>
+              <select value={assistantTask} onChange={e=>setAssistantTask(e.target.value as typeof assistantTask)} style={{width:'100%',padding:10,borderRadius:10,border:'1px solid #cbd5e1',background:'#fff',color:'#172033'}}>
+                <option value="bio">Create or improve my Bio</option><option value="profile_review">Find incomplete profile details</option><option value="privacy_advice">Profile privacy and security advice</option><option value="recommendations">Profile and post recommendations</option><option value="chat">Ask the AI assistant a question</option>
+              </select>
+              <textarea value={assistantInput} onChange={e=>setAssistantInput(e.target.value)} rows={3} maxLength={6000} placeholder={assistantTask==='chat'?'Ask a question…':assistantTask==='bio'?'Describe yourself, your work, interests, or preferred tone…':'Add any context or question (optional)…'} style={{width:'100%',boxSizing:'border-box',padding:11,borderRadius:10,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',resize:'vertical'}}/>
+              <div style={{display:'flex',justifyContent:'flex-end'}}><button type="button" disabled={assistantLoading||(assistantTask==='chat'&&!assistantInput.trim())} onClick={()=>void runAssistant()} style={{padding:'10px 14px',border:0,borderRadius:10,background:'#4338ca',color:'#fff',fontWeight:850,opacity:assistantLoading?0.6:1}}>{assistantLoading?'Thinking…':'Generate with AI'}</button></div>
+              {assistantAnswer&&<div role="status" aria-live="polite" style={{whiteSpace:'pre-wrap',padding:12,borderRadius:10,background:'#fff',border:'1px solid #c7d2fe',color:'#1e293b',fontSize:13,lineHeight:1.6}}>{assistantAnswer}</div>}
+              <small style={{color:'#64748b'}}>AI suggestions do not change your profile or privacy settings automatically. Your API key stays on the server.</small>
+            </div>}
+          </section>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,250px),1fr))',gap:10}}>
             {(query?filtered.filter(x=>x.label.toLowerCase().includes(query.toLowerCase())||x.name.toLowerCase().includes(query.toLowerCase())):activeGroup[2].map(label=>({name:active,label,Icon:activeGroup[1]}))).map(item=><button key={item.name+item.label} type="button" onClick={()=>toggle(item.label)} aria-pressed={settings[item.label]??true} style={{display:'flex',alignItems:'center',gap:11,textAlign:'left',padding:'13px 14px',minHeight:68,borderRadius:15,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e8eef7)',boxShadow:'5px 6px 12px rgba(100,116,139,.22),-3px -3px 8px rgba(255,255,255,.9)',color:'#1e293b',cursor:'pointer'}}>
               <span style={{width:34,height:34,flex:'0 0 34px',display:'grid',placeItems:'center',borderRadius:11,background:'linear-gradient(145deg,#334155,#64748b)',color:'#fff'}}><item.Icon size={16}/></span><span style={{flex:1,fontSize:12,fontWeight:800,lineHeight:1.35}}>{item.label}</span><span style={{width:36,height:21,borderRadius:20,padding:2,boxSizing:'border-box',background:(settings[item.label]??true)?'linear-gradient(90deg,#0f766e,#22c55e)':'#94a3b8',display:'flex',justifyContent:(settings[item.label]??true)?'flex-end':'flex-start',alignItems:'center'}}><i style={{width:17,height:17,borderRadius:'50%',background:'#fff',boxShadow:'0 1px 4px #475569'}}/></span>
