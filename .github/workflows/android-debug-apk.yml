@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/admin-english-only
+      - feature/profile-3d-experience-ai-readiness
     paths:
       - 'package.json'
       - 'src/**'
