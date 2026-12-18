@@ -1594,12 +1594,36 @@ export default function App() {
         localStorage.setItem('justice-ulm-device-id', deviceId)
       }
       const { data, error } = await supabase.functions.invoke('register-account', {
-        body: { email, password, deviceId },
+        body: { email: email.trim().toLowerCase(), password, deviceId },
       })
-      setBusy(false)
-      if (error) setNotice(error.message)
-      else if (!data?.success) setNotice(data?.error || 'Account creation could not be completed.')
-      else setNotice(data.message || 'Your sign-up request was successful. Please verify your email if required.')
+      if (error) {
+        setBusy(false)
+        setNotice(error.message)
+      } else if (!data?.success) {
+        setBusy(false)
+        setNotice(data?.error || 'Account creation could not be completed.')
+      } else {
+        // If email confirmation is disabled, sign the member in immediately.
+        // If confirmation is enabled, keep the account and explain the one-time email check.
+        const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        })
+        setBusy(false)
+        if (!signInError && signedIn.session) {
+          setSession(signedIn.session)
+          setAuthInitialized(true)
+          setShowSettings(false)
+          setShowProfileSettings(false)
+          setEmail('')
+          setPassword('')
+          setNotice('অ্যাকাউন্ট তৈরি হয়েছে। Justice ULM-এ স্বাগতম!')
+        } else if (signInError?.message?.toLowerCase().includes('email not confirmed')) {
+          setNotice('অ্যাকাউন্ট তৈরি হয়েছে। Gmail ইনবক্সে Justice ULM-এর যাচাইকরণ লিংক এলে একবার খুলুন। Google দিয়ে লগইন করার দরকার নেই।')
+        } else {
+          setNotice(data.message || 'অ্যাকাউন্ট তৈরির অনুরোধ সফল হয়েছে।')
+        }
+      }
       return
     }
     try {
@@ -2250,17 +2274,18 @@ export default function App() {
         <div className="auth-card settings-auth-card">
           <span className="auth-form-kicker">{authMode === 'login' ? 'WELCOME BACK' : 'JOIN OUR COMMUNITY'}</span>
           <div className="section-title"><h2>{authMode === 'login' ? 'Log in to your account' : 'Create a new account'}</h2></div>
-          <p className="auth-form-description">{authMode === 'login' ? 'Enter your email and password to access Justice ULM.' : 'Enter the details below to join the Justice ULM community.'}</p>
+          <p className="auth-form-description">{authMode === 'login' ? 'Enter your email and password to access Justice ULM.' : 'Use your Gmail address and create a separate Justice ULM password. You do not need to sign in to Google.'}</p>
           <form onSubmit={authenticate}>
-            <label className="auth-field"><span>Email address</span><input type="email" autoComplete="email" required placeholder="Enter your email address" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-            <label className="auth-field"><span>Password</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="At least 6 characters" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+            <label className="auth-field"><span>{authMode === 'signup' ? 'Gmail / Email address' : 'Email address'}</span><input type="email" autoComplete="email" required placeholder="name@gmail.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+            <label className="auth-field"><span>{authMode === 'signup' ? 'Create a Justice ULM password' : 'Password'}</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="Choose a password (6+ characters)" value={password} onChange={e=>setPassword(e.target.value)}/></label>
             <button className="primary auth-submit-btn" disabled={!isSupabaseConfigured || busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'} <span>→</span></button>
           </form>
-          <div className="auth-or-divider"><span>OR CONTINUE WITH</span></div>
-          <button type="button" className="google-auth-btn" onClick={signInWithGoogle} disabled={!isSupabaseConfigured || busy}>
-            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.01 13.22l7.98 6.19C12.13 13.72 17.56 9.5 24 9.5z" transform="translate(0 5)"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.16 7.14-17.56z" transform="translate(0 -1)"/><path fill="#FBBC05" d="M9.99 28.41A14.4 14.4 0 0 1 9.22 24c0-1.53.27-3.01.76-4.41L2.01 13.4A23.9 23.9 0 0 0 0 24c0 3.86.92 7.5 2.54 10.7l7.45-6.29z" transform="translate(0 0)"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.78l-7.62-5.91c-2.12 1.43-4.84 2.28-8.29 2.28-6.44 0-11.88-4.22-13.85-9.91l-7.98 6.19C6.65 42.62 14.68 48 24 48z" transform="translate(0 -4)"/></svg>
-            <span>{busy ? 'Connecting to Google…' : 'Continue with Google'}</span>
-          </button>
+          {authMode === 'login' && <>
+            <div className="auth-or-divider"><span>OR CONTINUE WITH</span></div>
+            <button type="button" className="google-auth-btn" onClick={signInWithGoogle} disabled={!isSupabaseConfigured || busy}>
+              <span>Continue with Google</span>
+            </button>
+          </>}
           {authMode === 'login' && <button type="button" className="forgot-password-link" onClick={() => requestPasswordReset()} disabled={busy}>Forgot password?</button>}
           {!isSupabaseConfigured && <p className="auth-inline-notice">Server connection is not ready. Please try again later.</p>}
           {notice && <p className="notice">{notice}</p>}
