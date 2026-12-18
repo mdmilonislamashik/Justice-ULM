@@ -3682,3 +3682,35 @@ html, body, #root { min-height: 100%; }
   z-index: 1200;
 }
 .notifications-page-inner { min-height: 100%; }
+
+
+/* Freeze the document whenever a full-screen layer is open; let only that layer scroll. */
+html:has(.modal-backdrop),
+body:has(.modal-backdrop),
+html:has(.profile-page-shell),
+body:has(.profile-page-shell),
+html:has(.profile-settings-center-backdrop),
+body:has(.profile-settings-center-backdrop),
+html:has(.market-modal-wrap),
+body:has(.market-modal-wrap),
+html:has(.reels-modal-backdrop),
+body:has(.reels-modal-backdrop) {
+  overflow: hidden !important;
+}
+.modal-backdrop {
+  max-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal-backdrop > * { overscroll-behavior: contain; }
+.settings-modal,
+.profile-view-modal,
+.profile-settings-page,
+.market-modal,
+.reels-modal {
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
