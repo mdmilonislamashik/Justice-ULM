@@ -2480,7 +2480,7 @@ export default function App() {
     {viewedProfile && <div className="profile-page-shell">
       <div className="profile-page-topbar"><button type="button" className="profile-page-back" onClick={() => { setViewedProfile(null); setActivePrimaryNav('News Feed'); window.history.replaceState(null,'',window.location.pathname+window.location.search); window.scrollTo({top:0,behavior:'smooth'}); }}>‹ <span>Back to News Feed</span></button><span className="profile-page-brand">JUSTICE ULM · PROFILE</span><button type="button" className="profile-page-close" onClick={() => { setViewedProfile(null); setActivePrimaryNav("News Feed"); }} aria-label="Close profile"><X size={18}/></button></div>
       <main className="profile-page-card">
-        <Suspense fallback={<div className="profile-cover-art"><span className="profile-cover-wordmark">JUSTICE ULM</span></div>}><AdminProfileCodeCover isAdmin={!!isPlatformAdmin && viewedProfile.id === session?.user?.id}/></Suspense>
+        <Suspense fallback={<div className="profile-cover-art"><span className="profile-cover-wordmark">JUSTICE ULM</span></div>}><AdminProfileCodeCover profileId={viewedProfile.id} isAdmin={!!isPlatformAdmin && viewedProfile.id === session?.user?.id}/></Suspense>
         <section className="profile-page-identity">
           <div className="profile-page-avatar">{viewedProfile.avatar_url ? <img src={viewedProfile.avatar_url} alt="Profile photo"/> : <span>{(viewedProfile.display_name || viewedProfile.username || "J")[0].toUpperCase()}</span>}</div>
           <div className="profile-page-person">
