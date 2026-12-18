@@ -76,7 +76,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
       </header>
       <div style={{padding:'14px 16px 0'}}>
         <section className="ulm-profile-hub" style={{borderRadius:20,overflow:'hidden',border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#edf3fb)',boxShadow:'0 8px 20px rgba(15,23,42,.12)'}}>
-          <div style={{height:118,position:'relative',background:profileCover?\x60linear-gradient(90deg,rgba(15,23,42,.18),rgba(15,23,42,.05)),url(\x22\x24{profileCover}\x22) center/cover\x60:'linear-gradient(120deg,#12233c,#315b82 58%,#8a9fc1)'}}>
+          <div style={{height:118,position:'relative',background:profileCover ? 'linear-gradient(90deg,rgba(15,23,42,.18),rgba(15,23,42,.05)), url('+profileCover+') center/cover' : 'linear-gradient(120deg,#12233c,#315b82 58%,#8a9fc1)'}}>
             <span style={{position:'absolute',left:16,bottom:12,color:'#fff',fontSize:10,fontWeight:900,letterSpacing:'.16em',textShadow:'0 2px 5px #0f172a'}}>JUSTICE ULM · MEMBER PROFILE</span>
           </div>
           <div style={{padding:'0 16px 13px'}}>
