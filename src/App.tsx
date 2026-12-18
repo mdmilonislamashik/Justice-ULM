@@ -367,7 +367,7 @@ export default function App() {
       if (!element || !(element instanceof HTMLElement)) return false
       if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly
       if (element instanceof HTMLInputElement) {
-        const excluded = ['password','hidden','file','submit','button','reset','checkbox','radio','range','color','date','time','datetime-local','month','week','image']
+        const excluded = ['password','hidden','file','submit','button','reset','checkbox','radio','range','color','date','time','datetime-local','month','week','image','number']
         return !element.disabled && !element.readOnly && !excluded.includes(element.type)
       }
       return element.isContentEditable || element.getAttribute('role') === 'textbox'
@@ -394,8 +394,9 @@ export default function App() {
       if (!target || !document.contains(target) || !transcript.trim()) return
       target.focus()
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-        const start = target.selectionStart ?? target.value.length
-        const end = target.selectionEnd ?? start
+        let start = target.value.length
+        let end = start
+        try { start = target.selectionStart ?? start; end = target.selectionEnd ?? start } catch { /* Some input types do not expose a text selection. */ }
         const before = target.value.slice(0, start)
         const after = target.value.slice(end)
         const spacer = before && !/\\s$/.test(before) ? ' ' : ''
@@ -403,7 +404,7 @@ export default function App() {
         const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target), 'value')?.set
         setter?.call(target, value)
         const cursor = (before + spacer + transcript.trim()).length
-        target.setSelectionRange(cursor, cursor)
+        try { target.setSelectionRange(cursor, cursor) } catch { /* Selection APIs are unavailable for some input types. */ }
         target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: transcript }))
       } else {
         const selection = window.getSelection()
