@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BadgeCheck, Crown, Sparkles, ShieldCheck, ChartNoAxesCombined, Palette, HardDrive, Headset, Radio, Users, Megaphone } from 'lucide-react'
+import { BadgeCheck, Crown, Sparkles, ShieldCheck, BarChart3, Palette, HardDrive, Headset, Radio, Users, Megaphone } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type MembershipStatus = {
