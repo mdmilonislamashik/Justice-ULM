@@ -1047,12 +1047,14 @@ export default function App() {
     finally { setGlobalSearchLoading(false) }
   }
 
-  // Android/browser Back: close the deepest open UI layer before leaving the app.
+  // Android/browser Back: always retain an in-app history buffer and close one UI layer at a time.
   useEffect(() => {
-    const pushBackGuard = () => {
-      window.history.pushState({ justiceUlmBackGuard: true }, '', window.location.href)
+    const pushBackGuards = () => {
+      // Two entries ensure a second rapid Back press cannot fall through to the previous website.
+      window.history.pushState({ justiceUlmBackGuard: true, level: 1 }, '', window.location.href)
+      window.history.pushState({ justiceUlmBackGuard: true, level: 2 }, '', window.location.href)
     }
-    pushBackGuard()
+    pushBackGuards()
     const handleAppBack = () => {
       if (showNotificationsPage) setShowNotificationsPage(false)
       else if (showGlobalSearch) setShowGlobalSearch(false)
@@ -1076,13 +1078,28 @@ export default function App() {
       else if (protestPanelPostId) setProtestPanelPostId(null)
       else if (viewedProfile) { setViewedProfile(null); setActivePrimaryNav('News Feed') }
       else if (activeSocialSection) closeSocialSection()
-      else setActiveSocialSection(null)
-      // Keep a fresh in-app history entry so repeated Back presses never leave the site.
-      pushBackGuard()
+      else goHome()
+      // Refill the history buffer after every Back event, including at the home page.
+      pushBackGuards()
     }
     window.addEventListener('popstate', handleAppBack)
     return () => window.removeEventListener('popstate', handleAppBack)
   }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
+
+  // A full-screen page owns the scroll gesture; freeze the document behind it.
+  useEffect(() => {
+    if (!showNotificationsPage) return
+    const html = document.documentElement
+    const body = document.body
+    const previousHtmlOverflow = html.style.overflow
+    const previousBodyOverflow = body.style.overflow
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = previousHtmlOverflow
+      body.style.overflow = previousBodyOverflow
+    }
+  }, [showNotificationsPage])
 
   useEffect(() => {
     if (!showGlobalSearch) return
