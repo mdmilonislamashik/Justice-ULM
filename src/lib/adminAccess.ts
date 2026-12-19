@@ -10,7 +10,7 @@ export function getCachedAdminStatus(client: SupabaseClient, userId: string, ttl
   const cached = adminStatusCache.get(userId)
   if (cached && cached.expiresAt > Date.now()) return cached.value
 
-  const value = client.rpc('is_ad_center_admin')
+  const value = Promise.resolve(client.rpc('is_ad_center_admin'))
     .then(({ data, error }) => !error && data === true)
     .catch(() => false)
 
