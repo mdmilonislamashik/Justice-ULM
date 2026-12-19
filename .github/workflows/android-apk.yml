@@ -73,8 +73,8 @@ jobs:
           p = Path('android/app/build.gradle')
           s = p.read_text()
           import re
-          s, n1 = re.subn(r'versionCode\s+\d+', 'versionCode 10', s, count=1)
-          s, n2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "10.0.0"', s, count=1)
+          s, n1 = re.subn(r'versionCode\s+\d+', 'versionCode 12', s, count=1)
+          s, n2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "12.0.0"', s, count=1)
           if n1 != 1 or n2 != 1:
               raise SystemExit(f'Could not safely set version: versionCode={n1}, versionName={n2}')
           signing = """
@@ -96,7 +96,7 @@ jobs:
               if n4 != 1:
                   raise SystemExit('Could not locate release buildType')
           p.write_text(s)
-          print('Configured versionCode=10, versionName=10.0.0 and release signing')
+          print('Configured versionCode=12, versionName=12.0.0 and release signing')
           PY
 
       - name: Set up Java
@@ -129,7 +129,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v6
         with:
-          name: justice-ulm-signed-release-v10
+          name: justice-ulm-signed-release-v12
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 90
