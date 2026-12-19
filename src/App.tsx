@@ -1464,17 +1464,8 @@ export default function App() {
           driveFileId = parsed.searchParams.get("id") || (fileIndex >= 0 ? pathParts[fileIndex + 1] || "" : "");
         } catch { /* Keep malformed URLs unresolved. */ }
       } else if (source.includes("/storage/v1/object/public/post-media/")) {
-        // Legacy Supabase media is served only through a viewer-bound ticket.
-        // The storage object relationship was backfilled after verifying the exact object path.
-        const { data: linked, error: linkedError } = await client.from("storage_file_objects")
-          .select("id")
-          .eq("related_entity_type", "post")
-          .eq("related_entity_id", item.id)
-          .eq("provider", "supabase")
-          .eq("upload_status", "complete")
-          .maybeSingle();
-        if (linkedError || !linked?.id) return { ...item, media_url: null };
-        fileObjectId = linked.id;
+        // Legacy Supabase media is resolved server-side by drive-storage.
+        // Keep storage_file_objects private; the Edge Function checks the viewer's access.
       } else return item;
       const body: Record<string, string> = { action: "media_ticket", post_id: item.id };
       if (fileObjectId) body.file_object_id = fileObjectId;
