@@ -90,7 +90,7 @@ export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,o
  </section></>}
  <p style={{fontSize:9,color:'#8292a4',marginTop:17,lineHeight:1.5}}>100 tools across 10 collections. Preferences are stored in your signed-in account. Some tools require additional feature integrations before they can affect public profile behaviour.</p>
  </main>
- <footer className="pmt-footer"><small style={{fontSize:10,color:'#718398'}}>{dirty?'Unsaved preference changes':'Profile studio ready'} · {all.length} tools</small><button className="pmt-primary" type="button" onClick={()=>void save()} disabled={!dirty||saving} style={{opacity:!dirty||saving?.55:1}}>{saving?<LoaderCircle size={15}/>:<Save size={15}/>} {saving?'Saving…':'Save preferences'}</button></footer>
+ <footer className="pmt-footer"><small style={{fontSize:10,color:'#718398'}}>{dirty?'Unsaved preference changes':'Profile studio ready'} · {all.length} tools</small><button className="pmt-primary" type="button" onClick={()=>void save()} disabled={!dirty||saving} style={{opacity:(!dirty||saving)?0.55:1}}>{saving?<LoaderCircle size={15}/>:<Save size={15}/>} {saving?'Saving…':'Save preferences'}</button></footer>
  </>}
  </div>
 }
