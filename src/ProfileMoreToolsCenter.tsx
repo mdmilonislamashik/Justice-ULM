@@ -26,7 +26,7 @@ const GROUPS:ToolGroup[] = [
  {name:'Creator, payments & support',subtitle:'Membership, payments, integrations and help',Icon:Crown,items:[
   {label:'Monetization status',Icon:BarChart3},{label:'Payment method summary',Icon:Wallet},{label:'Earnings overview',Icon:Wallet},{label:'Ad units / sponsor slots',Icon:MegaphoneIcon},{label:'Affiliate dashboard',Icon:Link2},{label:'Membership tier',Icon:Crown},{label:'API keys & webhooks',Icon:KeyRound},{label:'Custom domain badge',Icon:Globe},{label:'Version & changelog',Icon:FileText},{label:'Help & support shortcut',Icon:HelpCircle,kind:'action',action:'about'}]}
 ]
-const NAME_STYLES=[
+const NAME_STYLES: {id:string;label:string;sample:string;font:string;weight:number;spacing:string;italic?:boolean}[]=[
  {id:'default',label:'Classic',sample:'Milon Islam',font:'inherit',weight:800,spacing:'0'},
  {id:'elegant',label:'Elegant Serif',sample:'Milon Islam',font:'Georgia,serif',weight:700,spacing:'-.5px'},
  {id:'modern',label:'Modern Bold',sample:'MILON ISLAM',font:'Arial,sans-serif',weight:900,spacing:'1.2px'},
@@ -37,7 +37,7 @@ const NAME_STYLES=[
  {id:'spaced',label:'Wide Letter',sample:'M I L O N  I S L A M',font:'Arial,sans-serif',weight:750,spacing:'1.5px'},
  {id:'serif',label:'Classic Serif',sample:'Milon Islam',font:'Times New Roman,serif',weight:700,spacing:'0'},
  {id:'script',label:'Script Style',sample:'Milon Islam',font:'cursive',weight:700,spacing:'0',italic:true}
-] as const
+]
 function AtSignIcon({size=18}:any){return <span style={{fontSize:size,fontWeight:900,lineHeight:1}}>@</span>}
 function BookIcon({size=18}:any){return <FileText size={size}/>}
 function MegaphoneIcon({size=18}:any){return <Radio size={size}/>}
