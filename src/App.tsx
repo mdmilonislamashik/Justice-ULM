@@ -727,7 +727,7 @@ export default function App() {
     setProfileFollowerCount(0)
     setProfileFollowingCount(0)
     try {
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,username,avatar_url,bio,profile_locked,is_active,admin_deleted_at,admin_banned_until,country,division,district,upazila,union_name,village,birthday_date,birthday_visibility,created_at').eq('id', userId).maybeSingle()
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('id,display_name,display_name_style,username,avatar_url,bio,profile_locked,is_active,admin_deleted_at,admin_banned_until,country,division,district,upazila,union_name,village,birthday_date,birthday_visibility,created_at').eq('id', userId).maybeSingle()
       if (profileError) throw profileError
       if (!profile) { setNotice('This user profile could not be found.'); return }
       const profileBanned = profile.admin_banned_until && new Date(profile.admin_banned_until).getTime() > Date.now()
