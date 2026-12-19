@@ -20,6 +20,7 @@ import ContentEnforcementNotice from './ContentEnforcementNotice'
 const SupportCenter = lazy(() => import('./SupportCenter'))
 const AccountSettingsCenter = lazy(() => import('./AccountSettingsCenter'))
 const ProfileSettingsCenter = lazy(() => import('./ProfileSettingsCenter'))
+const ProfileMoreToolsCenter = lazy(() => import('./ProfileMoreToolsCenter'))
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
 import ConfirmActionDialog from './ConfirmActionDialog'
 const JusticeLegalLibrary = lazy(() => import('./JusticeLegalLibrary'))
@@ -575,6 +576,7 @@ export default function App() {
   const [globalSearchError, setGlobalSearchError] = useState('')
   const [showProfileSettings, setShowProfileSettings] = useState(false)
   const [showProfileManagementCenter, setShowProfileManagementCenter] = useState(false)
+  const [showProfileMoreTools, setShowProfileMoreTools] = useState(false)
   const [activeProfileSettingsTab, setActiveProfileSettingsTab] = useState<'Profile'|'Privacy'|'Notifications'|'Appearance'|'Security'>('Profile')
   const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null; profile_locked?: boolean }) | null>(null)
   const [activeProfileTab, setActiveProfileTab] = useState<'Posts'|'About'|'Photos'|'Videos'|'Friends'|'Documents'>('Posts')
@@ -1069,6 +1071,7 @@ export default function App() {
       else if (showAddAccount) setShowAddAccount(false)
       else if (showHelpSupport) setShowHelpSupport(false)
       else if (showSecuritySettings) { setShowSecuritySettings(false); setShowProfileSettings(false) }
+      else if (showProfileMoreTools) setShowProfileMoreTools(false)
       else if (showProfileManagementCenter) setShowProfileManagementCenter(false)
       else if (showProfileSettings) setShowProfileSettings(false)
       else if (showSettings) setShowSettings(false)
@@ -1086,7 +1089,7 @@ export default function App() {
     }
     window.addEventListener('popstate', handleAppBack)
     return () => window.removeEventListener('popstate', handleAppBack)
-  }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
+  }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileMoreTools, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
 
   // A full-screen page owns the scroll gesture; freeze the document behind it.
   useEffect(() => {
@@ -1137,6 +1140,7 @@ export default function App() {
     setShowSettings(false)
     setShowProfileSettings(false)
     setShowProfileManagementCenter(false)
+    setShowProfileMoreTools(false)
     setShowSecuritySettings(false)
     setShowHelpSupport(false)
     setShowAddAccount(false)
@@ -2495,6 +2499,7 @@ export default function App() {
       </div>
     </section></div>}
     {showProfileManagementCenter && session && <Suspense fallback={<JusticeLoading label="Loading"/>}><ProfileSettingsCenter userId={session.user.id} initialSettings={session.user.user_metadata?.justice_ulm_settings || {}} initialMetadata={session.user.user_metadata || {}} onClose={() => setShowProfileManagementCenter(false)} onNotice={setNotice}/></Suspense>}
+    {showProfileMoreTools && session && viewedProfile?.id===session.user.id && <Suspense fallback={<JusticeLoading label="Loading More Tools"/>}><ProfileMoreToolsCenter userId={session.user.id} initialMetadata={session.user.user_metadata || {}} onClose={()=>setShowProfileMoreTools(false)} onEditProfile={()=>{setShowProfileMoreTools(false);setViewedProfile(null);setActiveProfileSettingsTab('Profile');setShowProfileSettings(true)}} onOpenProfileSettings={()=>{setShowProfileMoreTools(false);setShowProfileManagementCenter(true)}} onOpenAbout={()=>{setShowProfileMoreTools(false);setActiveProfileTab('About')}} onShare={()=>{setShowProfileMoreTools(false);void shareViewedProfile()}} onCopy={()=>{setShowProfileMoreTools(false);void copyViewedProfile()}} onRefresh={()=>{setShowProfileMoreTools(false);void openUserProfile(session.user.id)}} onNotice={setNotice}/></Suspense>}
     {showKycPanel && session && <div className="modal-backdrop" onClick={() => setShowKycPanel(false)}><section className="settings-modal kyc-home-modal" role="dialog" aria-modal="true" aria-label="KYC পরিচয় যাচাই" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM SECURITY</span><h2><ShieldCheck size={20}/> KYC পরিচয় যাচাই</h2></div><button type="button" className="close-btn" onClick={() => setShowKycPanel(false)} aria-label="Close"><X size={20}/></button></div><Suspense fallback={<JusticeLoading label="Loading"/>}><KYCVerification userId={session.user.id} onVerified={() => { setKycStatus("approved"); setShowKycPanel(false) }} onLogout={async () => { setShowKycPanel(false); await supabase?.auth.signOut() }}/></Suspense></section></div>}
     {showHelpSupport && <Suspense fallback={<JusticeLoading label="Loading"/>}><SupportCenter userId={session?.user?.id || null} onClose={() => setShowHelpSupport(false)} /></Suspense>}
     {showAddAccount && <div className="modal-backdrop" onClick={() => setShowAddAccount(false)}><section className="settings-modal add-account-modal" role="dialog" aria-modal="true" aria-labelledby="add-account-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="add-account-title"><UserRound size={20}/> Add account</h2></div><button className="close-btn" onClick={() => setShowAddAccount(false)} aria-label="Close"><X size={20}/></button></div><div className="add-account-intro"><b>Sign in to another account</b><p>Enter the email and password for another Justice ULM account. After signing in, the new account will replace your current session.</p></div><form className="auth-card add-account-form" onSubmit={async (e: FormEvent) => { e.preventDefault(); if (!supabase) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) { setNotice(error.message); return } setShowAddAccount(false); setEmail(''); setPassword(''); setNotice('Successfully signed in to the other account.'); }}><label className="auth-field"><span>Account email</span><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address"/></label><label className="auth-field"><span>Password</span><input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password"/></label><button className="primary auth-submit-btn" disabled={busy || !isSupabaseConfigured}>{busy?'Please wait…':'Log in to another account'} <span>→</span></button><button type="button" className="forgot-password-link" onClick={() => { setShowAddAccount(false); setShowSettings(true); setAuthMode('login') }}>Forgot password?</button>{notice && <p className="notice">{notice}</p>}</form></section></div>}
@@ -2521,7 +2526,7 @@ export default function App() {
               <summary className="profile-utility-button" aria-label="More profile tools"><MoreVertical size={17}/> More tools</summary>
               <div className="profile-more-menu-panel">
                 {viewedProfile.id===session?.user?.id ? <>
-                  <button type="button" className="profile-utility-button" onClick={()=>setShowProfileManagementCenter(true)}><Settings size={15}/> Profile tools & settings</button>
+                  <button type="button" className="profile-utility-button" onClick={()=>setShowProfileMoreTools(true)}><MoreVertical size={15}/> Open More Tools</button><button type="button" className="profile-utility-button" onClick={()=>setShowProfileManagementCenter(true)}><Settings size={15}/> Profile settings & controls</button>
                   <button type="button" className="profile-utility-button" onClick={()=>void shareViewedProfile()}><Share2 size={15}/> Share profile</button>
                   <button type="button" className="profile-utility-button" onClick={()=>void copyViewedProfile()}><Copy size={15}/> Copy profile link</button>
                   <button type="button" className="profile-utility-button" onClick={()=>void openUserProfile(viewedProfile.id)} disabled={profileLoading}><RotateCcw size={15}/> Refresh profile</button>
