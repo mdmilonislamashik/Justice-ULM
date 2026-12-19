@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Search, Settings2, ShieldCheck, UserRound, Bell, LockKeyhole, Eye, Globe2, Palette, Video, Image, MessageCircle, Users, Store, Megaphone, CreditCard, Database, Smartphone, X, Save, SlidersHorizontal, Sparkles, ArrowLeft, ChevronRight, CheckCircle2, CircleHelp, Shield, LoaderCircle } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Props = { userId: string; initialSettings: Record<string, boolean>; initialMetadata: Record<string, unknown>; onClose: () => void; onNotice: (message: string) => void }
@@ -26,26 +25,62 @@ const GROUPS = [
   ['Help & wellbeing', Settings2, ['Break reminders','Screen time reminders','Quiet hours','Weekly activity summary','Community safety notices','Blocked interaction notices','Report status updates','Support reply notifications','Policy update notices','Account health reminders']],
   ['Advanced preferences', SlidersHorizontal, ['Personalization preference','Search history preference','Activity history preference','Recommendation history','Profile discoverability','Cross-device sync preference','Content ranking preference','Accessibility shortcuts','Experimental feature notices','Product update notifications']]
 ] as const
-const TOTAL = GROUPS.reduce((n,g)=>n+g[2].length,0)
+const TOTAL = GROUPS.reduce((n, group) => n + group[2].length, 0)
+const LIVE_SETTINGS = new Set(['Profile lock'])
+const getDescription = (label: string, group: string) => {
+  if (label === 'Profile lock') return 'When enabled, your profile and eligible content are restricted according to Justice ULM profile privacy rules. This control is connected to the profiles table and enforced by database access policies.'
+  if (group === 'Security & login') return 'This is a saved account preference or reminder. It does not independently change authentication, password policy, active sessions, or two-step verification.'
+  if (group === 'Privacy & audience') return 'This preference is saved to your account. Unless marked as a live control, it does not yet change what other members can view.'
+  if (group === 'Notifications') return 'This preference is saved for your account. Actual delivery filtering requires the corresponding notification channel to read and enforce it.'
+  if (group === 'Data & permissions') return 'This records your preference. It does not grant device permissions or automatically export/delete personal data.'
+  return 'This setting is saved in your Justice ULM account preferences. The related platform feature must be connected to this preference before it changes live behaviour.'
+}
 export default function ProfileSettingsCenter({userId,initialSettings,initialMetadata,onClose,onNotice}:Props) {
   const [settings,setSettings]=useState<Record<string,boolean>>(initialSettings || {})
   const [active,setActive]=useState<string>(GROUPS[0][0])
   const [query,setQuery]=useState('')
+  const [selected,setSelected]=useState<{name:string;label:string;Icon:typeof UserRound}|null>(null)
   const [saving,setSaving]=useState(false)
   const [dirty,setDirty]=useState(false)
+  const [profileLocked,setProfileLocked]=useState(false)
+  const [profileLockLoaded,setProfileLockLoaded]=useState(false)
   const [assistantOpen,setAssistantOpen]=useState(false)
   const [assistantTask,setAssistantTask]=useState<'bio'|'profile_review'|'privacy_advice'|'recommendations'|'chat'>('bio')
   const [assistantInput,setAssistantInput]=useState('')
   const [assistantAnswer,setAssistantAnswer]=useState('')
   const [assistantLoading,setAssistantLoading]=useState(false)
-  const [showProfileMenu,setShowProfileMenu]=useState(false)
-  const [profileTab,setProfileTab]=useState('Posts')
-  const profileName=String(initialMetadata.display_name||initialMetadata.full_name||initialMetadata.username||'Justice ULM Member')
-  const profileUsername=String(initialMetadata.username||'')
-  const profileAvatar=typeof initialMetadata.avatar_url==='string'?initialMetadata.avatar_url:''
-  const profileCover=typeof initialMetadata.cover_url==='string'?initialMetadata.cover_url:''
-  const profileTabs=[['Posts','Feed & content'],['About','Account & identity'],['Friends','Friends & followers'],['Photos','Photos & media'],['Videos','Video & Reels'],['Privacy','Privacy & audience'],['Security','Security & login'],['More','Advanced preferences']] as const
-  const profileMenuGroups=[['Profile & identity','Account & identity'],['Privacy & audience','Privacy & audience'],['Friends & followers','Friends & followers'],['Photos & albums','Photos & media'],['Videos & Reels','Video & Reels'],['Messages & calls','Messages & calls'],['Groups & communities','Groups & communities'],['Notifications','Notifications']]
+  const [mobileCategories,setMobileCategories]=useState(false)
+  const all=useMemo(()=>GROUPS.flatMap(([name,Icon,items])=>items.map(label=>({name,label,Icon}))),[])
+  const filtered=useMemo(()=>all.filter(item=>!query||(item.label+' '+item.name).toLowerCase().includes(query.toLowerCase())),[all,query])
+  const activeGroup=GROUPS.find(group=>group[0]===active)||GROUPS[0]
+  const enabledCount=all.filter(item=>item.label==='Profile lock'?profileLocked:(settings[item.label]??true)).length
+  useEffect(()=>{
+    let alive=true
+    const load=async()=>{
+      if(!supabase){if(alive)setProfileLockLoaded(true);return}
+      const {data,error}=await supabase.from('profiles').select('profile_locked').eq('id',userId).maybeSingle()
+      if(alive){if(!error&&data)setProfileLocked(Boolean(data.profile_locked));setProfileLockLoaded(true)}
+    }
+    void load()
+    return()=>{alive=false}
+  },[userId])
+  const toggle=(label:string)=>{
+    if(label==='Profile lock')setProfileLocked(value=>!value)
+    else setSettings(old=>({...old,[label]:!(old[label]??true)}))
+    setDirty(true)
+  }
+  const save=async()=>{
+    if(!supabase){onNotice('Account connection is unavailable.');return}
+    setSaving(true)
+    if(profileLockLoaded){
+      const {data,error}=await supabase.from('profiles').update({profile_locked:profileLocked}).eq('id',userId).select('id').maybeSingle()
+      if(error||!data){setSaving(false);onNotice('Profile privacy could not be updated. Please refresh and try again.');return}
+    }
+    const {error}=await supabase.auth.updateUser({data:{...initialMetadata,justice_ulm_settings:settings}})
+    setSaving(false)
+    if(error){onNotice(profileLockLoaded?'Profile privacy was updated, but other preferences could not be saved: '+error.message:'Could not save settings: '+error.message);return}
+    setDirty(false);onNotice('Your profile privacy and account preferences have been saved.')
+  }
   const runAssistant=async()=>{
     if(!supabase){onNotice('AI assistant requires an active Supabase connection.');return}
     setAssistantLoading(true);setAssistantAnswer('')
@@ -56,82 +91,72 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
     if(!data?.success){setAssistantAnswer(data?.error||'AI assistant is not configured yet.');return}
     setAssistantAnswer(String(data.answer||''))
   }
-  const activeGroup=GROUPS.find(g=>g[0]===active) || GROUPS[0]
-  const filtered=useMemo(()=>GROUPS.flatMap(([name,Icon,items])=>items.filter(label=>!query || (label+' '+name).toLowerCase().includes(query.toLowerCase())).map(label=>({name,label,Icon}))),[query])
-  const toggle=(label:string)=>{setSettings(old=>({...old,[label]:!(old[label] ?? true)}));setDirty(true)}
-  const save=async()=>{
-    setSaving(true)
-    const {error}=await supabase!.auth.updateUser({data:{...initialMetadata,justice_ulm_settings:settings}})
-    setSaving(false)
-    if(error){onNotice('Could not save settings: '+error.message);return}
-    setDirty(false);onNotice('Profile settings saved to your account.')
-  }
-  const enabledCount=Object.values(settings).filter(v=>v!==false).length
-  const panel:CSSProperties={background:'linear-gradient(145deg,#f8fbff,#e8eef8)',border:'1px solid rgba(148,163,184,.5)',borderRadius:24,boxShadow:'14px 16px 35px rgba(15,23,42,.16),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}
-  return <div className="modal-backdrop profile-settings-center-backdrop" onClick={onClose}>
-    <section role="dialog" aria-modal="true" aria-labelledby="profile-center-title" onClick={e=>e.stopPropagation()} style={{...panel,width:'min(1180px,96vw)',height:'min(92vh,920px)',display:'flex',flexDirection:'column',overflow:'hidden'}}>
-      <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'17px 20px',borderBottom:'1px solid #d7dfeb',background:'linear-gradient(120deg,#e8f1ff,#fff 55%,#e9e5ff)'}}>
-        <div style={{display:'flex',alignItems:'center',gap:12,minWidth:0}}><span style={{width:44,height:44,display:'grid',placeItems:'center',borderRadius:15,background:'linear-gradient(145deg,#334155,#64748b)',color:'white',boxShadow:'5px 6px 12px #94a3b8'}}><Settings2 size={22}/></span><div><small style={{fontSize:10,fontWeight:900,letterSpacing:'.16em',color:'#64748b'}}>JUSTICE ULM · ACCOUNT CENTER</small><h2 id="profile-center-title" style={{margin:'3px 0 0',fontSize:22}}>Profile Settings</h2></div></div>
-        <button type="button" onClick={onClose} aria-label="Close settings" style={{border:0,borderRadius:12,width:40,height:40,background:'linear-gradient(145deg,#fff,#dce4f0)',boxShadow:'4px 5px 10px #b7c2d2,-3px -3px 8px white',color:'#334155'}}><X size={19}/></button>
-      </header>
-      <div style={{padding:'14px 16px 0'}}>
-        <section className="ulm-profile-hub" style={{borderRadius:20,overflow:'hidden',border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#edf3fb)',boxShadow:'0 8px 20px rgba(15,23,42,.12)'}}>
-          <div style={{height:118,position:'relative',background:profileCover ? 'linear-gradient(90deg,rgba(15,23,42,.18),rgba(15,23,42,.05)), url('+profileCover+') center/cover' : 'linear-gradient(120deg,#12233c,#315b82 58%,#8a9fc1)'}}>
-            <span style={{position:'absolute',left:16,bottom:12,color:'#fff',fontSize:10,fontWeight:900,letterSpacing:'.16em',textShadow:'0 2px 5px #0f172a'}}>JUSTICE ULM · MEMBER PROFILE</span>
-          </div>
-          <div style={{padding:'0 16px 13px'}}>
-            <div style={{display:'flex',alignItems:'end',gap:12,marginTop:-35,position:'relative',flexWrap:'wrap'}}>
-              <div style={{width:82,height:82,borderRadius:'50%',padding:4,background:'linear-gradient(145deg,#fff,#cbd5e1)',boxShadow:'0 5px 14px #64748b66',flex:'0 0 82px'}}>
-                {profileAvatar?<img src={profileAvatar} alt={profileName+' profile'} style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:'50%',border:'3px solid white'}}/>:<div style={{width:'100%',height:'100%',display:'grid',placeItems:'center',borderRadius:'50%',background:'linear-gradient(145deg,#243b5a,#647c9c)',color:'#fff',fontSize:27,fontWeight:900,border:'3px solid white'}}>{profileName.slice(0,1).toUpperCase()}</div>}
-              </div>
-              <div style={{flex:1,minWidth:160,paddingBottom:5,color:'#172033'}}>
-                <div style={{fontSize:19,fontWeight:900,lineHeight:1.2}}>{profileName}</div>
-                <small style={{color:'#64748b'}}>{profileUsername?'@'+profileUsername:'Complete your username'} · Justice ULM</small>
-              </div>
-              <div style={{display:'flex',gap:7,flexWrap:'wrap',paddingBottom:5}}>
-                <button type="button" onClick={()=>{setActive('Account & identity');setProfileTab('About');setQuery('')}} style={{padding:'9px 12px',border:0,borderRadius:11,background:'linear-gradient(135deg,#1d4ed8,#4f46e5)',color:'#fff',fontWeight:850,boxShadow:'0 3px 0 #273c91,0 6px 12px #64748b55'}}>Edit profile</button>
-                <button type="button" onClick={()=>setShowProfileMenu(v=>!v)} aria-expanded={showProfileMenu} style={{padding:'9px 12px',border:'1px solid #cbd5e1',borderRadius:11,background:'linear-gradient(145deg,#fff,#dce6f2)',color:'#243247',fontWeight:850,boxShadow:'0 3px 0 #a8b7c9,0 6px 12px #64748b33'}}>☰ Profile menu</button>
-              </div>
-            </div>
-            <nav aria-label="Profile sections" style={{display:'flex',gap:5,overflowX:'auto',marginTop:13,paddingTop:9,borderTop:'1px solid #dbe3ed'}}>
-              {profileTabs.map(([label,group])=><button key={label} type="button" onClick={()=>{setProfileTab(label);setActive(group);setQuery('')}} aria-current={profileTab===label?'page':undefined} style={{whiteSpace:'nowrap',padding:'8px 12px',border:0,borderRadius:10,background:profileTab===label?'linear-gradient(135deg,#dbeafe,#fff)':'transparent',color:profileTab===label?'#1d4ed8':'#53657d',fontWeight:850,fontSize:12,boxShadow:profileTab===label?'inset 0 -3px 0 #2563eb':'none'}}>{label}</button>)}
-            </nav>
-            {showProfileMenu&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(165px,1fr))',gap:7,paddingTop:11}}>
-              {profileMenuGroups.map(([label,group])=><button key={label} type="button" onClick={()=>{setActive(group);setProfileTab(profileTabs.find(t=>t[1]===group)?.[0]||'More');setQuery('');setShowProfileMenu(false)}} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,padding:'10px 11px',border:'1px solid #d6e0ec',borderRadius:11,background:'linear-gradient(145deg,#fff,#e7eef7)',color:'#263c55',fontSize:11,fontWeight:850,boxShadow:'0 2px 0 #b8c7d8,0 4px 8px #64748b22',textAlign:'left'}}>{label}<span>›</span></button>)}
-            </div>}
-          </div>
+  const isEnabled=(label:string)=>label==='Profile lock'?profileLocked:(settings[label]??true)
+  const openItem=(item:{name:string;label:string;Icon:typeof UserRound})=>setSelected(item)
+  return <div className="jus-profile-settings" role="dialog" aria-modal="true" aria-labelledby="jus-profile-settings-title">
+    <style>{`
+      .jus-profile-settings{position:fixed;inset:0;z-index:1600;display:flex;flex-direction:column;overflow:hidden;background:#f3f6fb;color:#15263d;font-family:inherit}
+      .jus-ps-header{display:flex;align-items:center;gap:12px;padding:13px max(16px,calc((100vw - 1240px)/2));background:linear-gradient(115deg,#0d1b30,#173b5b 58%,#126071);color:#fff;box-shadow:0 8px 24px #102b4930;z-index:2}
+      .jus-ps-brand{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#ffffff2b,#ffffff12);border:1px solid #ffffff30;color:#d9f4ff}
+      .jus-ps-header small{font-size:9px;letter-spacing:1.5px;color:#b9d9e8;font-weight:900}.jus-ps-header h2{font-size:20px;margin:3px 0 0;font-weight:900;letter-spacing:-.5px}
+      .jus-ps-close{margin-left:auto;width:40px;height:40px;border:1px solid #ffffff2b;border-radius:12px;background:#ffffff13;color:#fff;display:grid;place-items:center}
+      .jus-ps-layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;width:min(1240px,100%);margin:0 auto;padding:16px;min-height:0;flex:1}
+      .jus-ps-side,.jus-ps-main{min-height:0;overflow:auto;scrollbar-width:thin}
+      .jus-ps-side{display:flex;flex-direction:column;gap:8px;padding-right:3px}
+      .jus-ps-hero{padding:18px;border-radius:20px;background:radial-gradient(circle at 95% 5%,#3b82f655,transparent 40%),linear-gradient(130deg,#10213a,#1b4c68);color:#fff;box-shadow:0 12px 28px #17334b22}
+      .jus-ps-hero small{font-size:9px;letter-spacing:1.5px;color:#bcd9e8;font-weight:900}.jus-ps-hero strong{display:block;font-size:31px;line-height:1.1;margin:8px 0 5px}.jus-ps-hero span{font-size:10px;color:#d0e4ef}
+      .jus-ps-search{position:relative}.jus-ps-search svg{position:absolute;left:13px;top:15px;color:#74879d}.jus-ps-search input{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px 10px 39px;border:1px solid #d9e3ee;border-radius:14px;background:#fff;color:#172b43;outline:none}
+      .jus-ps-category{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #e0e8f0;border-radius:14px;background:#fff;color:#30465e;text-align:left;box-shadow:0 3px 10px #18324d08;cursor:pointer}
+      .jus-ps-category[aria-current=true]{border-color:#9bc3d7;background:linear-gradient(115deg,#e9f6fa,#fff);box-shadow:inset 3px 0 #0f8791,0 5px 12px #18324d0b;color:#0b5864}
+      .jus-ps-category svg{flex:none;color:#39748a}.jus-ps-category span{flex:1;font-size:11px;font-weight:850}.jus-ps-category small{font-size:10px;color:#8192a4}
+      .jus-ps-main{display:flex;flex-direction:column;gap:13px}
+      .jus-ps-profile{display:flex;align-items:center;gap:13px;padding:15px;border:1px solid #e0e8f0;border-radius:19px;background:linear-gradient(120deg,#fff,#f5f9fd);box-shadow:0 5px 16px #18324d08}
+      .jus-ps-avatar{width:58px;height:58px;flex:none;border-radius:18px;object-fit:cover;background:linear-gradient(140deg,#173b5b,#398394);display:grid;place-items:center;color:#fff;font-size:22px;font-weight:900}
+      .jus-ps-profile h3{margin:0 0 4px;font-size:16px;color:#19334d}.jus-ps-profile p{margin:0;color:#718398;font-size:11px}
+      .jus-ps-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+      .jus-ps-metric{padding:11px 13px;border:1px solid #e2eaf1;border-radius:14px;background:#fff}.jus-ps-metric b{display:block;font-size:17px;color:#1b5367}.jus-ps-metric span{font-size:9px;letter-spacing:.5px;color:#7c8da0;font-weight:850}
+      .jus-ps-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.jus-ps-section-head h3{margin:0;font-size:18px;color:#1b3048}.jus-ps-section-head p{margin:4px 0 0;font-size:11px;color:#7b8da0}
+      .jus-ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .jus-ps-setting{display:flex;align-items:center;gap:10px;min-height:72px;padding:12px;border:1px solid #e0e8f0;border-radius:16px;background:linear-gradient(145deg,#fff,#f8fbfe);color:#253d56;text-align:left;box-shadow:0 4px 12px #17334b08;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
+      .jus-ps-setting:hover{transform:translateY(-2px);border-color:#b8d1dc;box-shadow:0 9px 20px #17334b13}
+      .jus-ps-setting-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#edf5f9;color:#27657b}
+      .jus-ps-setting-copy{min-width:0;flex:1}.jus-ps-setting-copy b{display:block;font-size:11px;line-height:1.4}.jus-ps-setting-copy small{display:block;margin-top:4px;font-size:9px;color:#8293a6}
+      .jus-ps-switch{width:35px;height:20px;flex:none;padding:2px;border-radius:20px;display:flex;align-items:center;box-sizing:border-box;transition:background .15s}.jus-ps-switch i{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #20344a55}
+      .jus-ps-detail{padding:18px;border:1px solid #dbe6ef;border-radius:20px;background:#fff;box-shadow:0 10px 28px #17334b0d}
+      .jus-ps-detail h3{margin:10px 0 5px;font-size:19px}.jus-ps-detail p{font-size:12px;line-height:1.65;color:#6d8094}
+      .jus-ps-detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:15px;padding:14px;border:1px solid #e2eaf1;border-radius:15px;background:#f8fbfd}
+      .jus-ps-assistant{padding:15px;border:1px solid #d9e6ef;border-radius:18px;background:linear-gradient(120deg,#f1f7ff,#fff 65%,#eefafa)}
+      .jus-ps-assistant-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.jus-ps-assistant-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900;color:#21546a}
+      .jus-ps-assistant button,.jus-ps-footer button{cursor:pointer;font:inherit}
+      .jus-ps-assistant input,.jus-ps-assistant textarea,.jus-ps-assistant select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d5e1eb;border-radius:11px;background:#fff;color:#20364d}
+      .jus-ps-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,calc((100vw - 1240px)/2));border-top:1px solid #dce5ee;background:#fff;box-shadow:0 -5px 20px #17334b08}
+      .jus-ps-footer small{font-size:10px;color:#718398}.jus-ps-primary{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(120deg,#155e75,#0f766e);color:#fff;font-size:12px;font-weight:900;box-shadow:0 5px 13px #0f766e30}
+      .jus-ps-secondary{padding:9px 13px;border:1px solid #dbe5ed;border-radius:11px;background:#f7fafc;color:#3b5269;font-size:11px;font-weight:850}
+      .jus-ps-live{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#e8f7ef;color:#13734b;font-size:9px;font-weight:900;letter-spacing:.3px}
+      .jus-ps-preference{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.3px}
+      @media(max-width:760px){.jus-ps-layout{display:flex;flex-direction:column;padding:11px;gap:11px}.jus-ps-side{overflow:visible}.jus-ps-category-list{display:none}.jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.jus-ps-grid{grid-template-columns:1fr}.jus-ps-profile{padding:12px}.jus-ps-metrics{gap:6px}.jus-ps-metric{padding:9px}.jus-ps-footer{padding:10px 12px}.jus-ps-section-head h3{font-size:16px}}
+      @media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
+    `}</style>
+    <header className="jus-ps-header"><span className="jus-ps-brand"><Settings2 size={21}/></span><div><small>JUSTICE ULM · PERSONAL CONTROL CENTER</small><h2 id="jus-profile-settings-title">Profile & Account Management</h2></div><button className="jus-ps-close" type="button" onClick={onClose} aria-label="Close settings"><X size={19}/></button></header>
+    <div className="jus-ps-layout">
+      <aside className="jus-ps-side">
+        <section className="jus-ps-hero"><small>SMART SETTINGS LIBRARY</small><strong>{TOTAL}</strong><span>Controls across {GROUPS.length} organized categories</span></section>
+        <div className="jus-ps-search"><Search size={16}/><input value={query} onChange={e=>{setQuery(e.target.value);setSelected(null)}} placeholder="Search all 200 settings…" aria-label="Search settings"/></div>
+        <button className="jus-ps-secondary" type="button" onClick={()=>setMobileCategories(v=>!v)}>{mobileCategories?'Hide categories':'Browse categories'} · {GROUPS.length}</button>
+        <nav className={'jus-ps-category-list'+(mobileCategories?' open':'')} aria-label="Settings categories">
+          {GROUPS.map(([name,Icon,items])=><button className="jus-ps-category" type="button" key={name} aria-current={!query&&active===name} onClick={()=>{setActive(name);setQuery('');setSelected(null);setMobileCategories(false)}}><Icon size={16}/><span>{name}</span><small>{items.length}</small></button>)}
+        </nav>
+      </aside>
+      <main className="jus-ps-main">
+        <section className="jus-ps-profile"><div className="jus-ps-avatar">{typeof initialMetadata.avatar_url==='string'&&initialMetadata.avatar_url?<img src={String(initialMetadata.avatar_url)} alt="Profile" style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:18}}/>:String(initialMetadata.display_name||initialMetadata.username||'J').slice(0,1).toUpperCase()}</div><div style={{minWidth:0,flex:1}}><h3>{String(initialMetadata.display_name||initialMetadata.full_name||initialMetadata.username||'Justice ULM Member')}</h3><p>{initialMetadata.username?'@'+String(initialMetadata.username):'Complete your username'} · Account preferences and privacy</p></div><span className="jus-ps-live"><ShieldCheck size={12}/> PRIVATE CENTER</span></section>
+        <section className="jus-ps-metrics"><div className="jus-ps-metric"><b>{TOTAL}</b><span>TOTAL CONTROLS</span></div><div className="jus-ps-metric"><b>{GROUPS.length}</b><span>CATEGORIES</span></div><div className="jus-ps-metric"><b>{enabledCount}</b><span>ENABLED / ON</span></div></section>
+        <section className="jus-ps-assistant"><div className="jus-ps-assistant-top"><div className="jus-ps-assistant-title"><Sparkles size={17}/> AI Profile Assistant</div><button className="jus-ps-secondary" type="button" onClick={()=>setAssistantOpen(v=>!v)}>{assistantOpen?'Close assistant':'Open assistant'}</button></div>
+          {assistantOpen&&<div style={{display:'grid',gap:9,marginTop:12}}><label style={{fontSize:11,fontWeight:850}}>What should AI help with?</label><select value={assistantTask} onChange={e=>setAssistantTask(e.target.value as typeof assistantTask)}><option value="bio">Create or improve my Bio</option><option value="profile_review">Find incomplete profile details</option><option value="privacy_advice">Profile privacy and security advice</option><option value="recommendations">Profile and post recommendations</option><option value="chat">Ask the AI assistant a question</option></select><textarea rows={3} maxLength={6000} value={assistantInput} onChange={e=>setAssistantInput(e.target.value)} placeholder={assistantTask==='chat'?'Ask a question…':assistantTask==='bio'?'Describe yourself, your work, interests, or preferred tone…':'Add context or a question (optional)…'}/><div style={{display:'flex',justifyContent:'flex-end'}}><button className="jus-ps-primary" type="button" disabled={assistantLoading||(assistantTask==='chat'&&!assistantInput.trim())} onClick={()=>void runAssistant()}>{assistantLoading?<LoaderCircle size={15}/> : <Sparkles size={15}/>}Generate with AI</button></div>{assistantAnswer&&<div role="status" aria-live="polite" style={{padding:12,border:'1px solid #d6e4ef',borderRadius:12,background:'#fff',fontSize:12,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{assistantAnswer}</div>}<small style={{fontSize:10,color:'#718398'}}>AI suggestions never change profile settings automatically. Server-side assistant handles the request.</small></div>}
         </section>
-      </div>
-      <div style={{display:'flex',gap:14,padding:16,minHeight:0,flex:1}}>
-        <aside style={{width:260,flex:'0 0 260px',display:'flex',flexDirection:'column',gap:8,overflowY:'auto',paddingRight:4}}>
-          <div style={{padding:14,borderRadius:17,background:'linear-gradient(135deg,#172554,#334155)',color:'white',boxShadow:'6px 7px 15px #b7c2d2'}}><small style={{opacity:.75}}>SETTINGS LIBRARY</small><div style={{fontSize:26,fontWeight:900,marginTop:4}}>{TOTAL} <small style={{fontSize:12}}>controls</small></div><small style={{opacity:.8}}>{GROUPS.length} categories · account synced</small></div>
-          <div style={{position:'relative'}}><Search size={16} style={{position:'absolute',left:11,top:12,color:'#64748b'}}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search settings…" style={{width:'100%',boxSizing:'border-box',padding:'11px 12px 11px 34px',borderRadius:12,border:'1px solid #cbd5e1',background:'#f8fafc',color:'#172033',outline:'none'}}/></div>
-          {GROUPS.map(([name,Icon,items])=><button key={name} type="button" onClick={()=>{setActive(name);setQuery('')}} style={{display:'flex',alignItems:'center',gap:9,padding:'10px 11px',borderRadius:12,border:active===name?'1px solid #64748b':'1px solid #dbe3ef',background:active===name?'linear-gradient(145deg,#dbeafe,#fff)':'linear-gradient(145deg,#fff,#e9eef6)',boxShadow:active===name?'inset 2px 2px 5px #cbd5e1, -2px -2px 5px white':'3px 4px 8px #cbd5e1',color:'#243247',textAlign:'left',fontWeight:750,fontSize:12}}><Icon size={16}/><span style={{flex:1}}>{name}</span><small>{items.length}</small></button>)}
-        </aside>
-        <main style={{minWidth:0,flex:1,overflowY:'auto',padding:'3px 5px 10px'}}>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,marginBottom:14}}><div><small style={{fontWeight:900,letterSpacing:'.12em',color:'#64748b'}}>SETTINGS CONTROL PANEL</small><h3 style={{margin:'4px 0',fontSize:20}}>{query?'Search results':activeGroup[0]}</h3><small style={{color:'#64748b'}}>{query?filtered.length+' matching settings':activeGroup[2].length+' settings in this category'}</small></div><span style={{padding:'7px 10px',borderRadius:12,background:'#e0f2fe',color:'#075985',fontSize:11,fontWeight:850}}>{enabledCount} enabled</span></div>
-          <section style={{marginBottom:16,padding:14,borderRadius:16,border:'1px solid #c7d2fe',background:'linear-gradient(120deg,#eef2ff,#fff 70%,#f5f3ff)',boxShadow:'0 4px 12px rgba(79,70,229,.08)'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><div style={{display:'flex',alignItems:'center',gap:9,color:'#312e81',fontWeight:900}}><Sparkles size={18}/> AI Profile Assistant</div><button type="button" onClick={()=>setAssistantOpen(v=>!v)} aria-expanded={assistantOpen} style={{padding:'8px 12px',border:0,borderRadius:10,background:'#4338ca',color:'#fff',fontWeight:800}}>{assistantOpen?'Close assistant':'Open assistant'}</button></div>
-            {assistantOpen&&<div style={{marginTop:12,display:'grid',gap:9}}>
-              <label style={{fontSize:12,fontWeight:800,color:'#334155'}}>What should AI help with?</label>
-              <select value={assistantTask} onChange={e=>setAssistantTask(e.target.value as typeof assistantTask)} style={{width:'100%',padding:10,borderRadius:10,border:'1px solid #cbd5e1',background:'#fff',color:'#172033'}}>
-                <option value="bio">Create or improve my Bio</option><option value="profile_review">Find incomplete profile details</option><option value="privacy_advice">Profile privacy and security advice</option><option value="recommendations">Profile and post recommendations</option><option value="chat">Ask the AI assistant a question</option>
-              </select>
-              <textarea value={assistantInput} onChange={e=>setAssistantInput(e.target.value)} rows={3} maxLength={6000} placeholder={assistantTask==='chat'?'Ask a question…':assistantTask==='bio'?'Describe yourself, your work, interests, or preferred tone…':'Add any context or question (optional)…'} style={{width:'100%',boxSizing:'border-box',padding:11,borderRadius:10,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',resize:'vertical'}}/>
-              <div style={{display:'flex',justifyContent:'flex-end'}}><button type="button" disabled={assistantLoading||(assistantTask==='chat'&&!assistantInput.trim())} onClick={()=>void runAssistant()} style={{padding:'10px 14px',border:0,borderRadius:10,background:'#4338ca',color:'#fff',fontWeight:850,opacity:assistantLoading?0.6:1}}>{assistantLoading?'Thinking…':'Generate with AI'}</button></div>
-              {assistantAnswer&&<div role="status" aria-live="polite" style={{whiteSpace:'pre-wrap',padding:12,borderRadius:10,background:'#fff',border:'1px solid #c7d2fe',color:'#1e293b',fontSize:13,lineHeight:1.6}}>{assistantAnswer}</div>}
-              <small style={{color:'#64748b'}}>AI suggestions do not change your profile or privacy settings automatically. Your API key stays on the server.</small>
-            </div>}
-          </section>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,250px),1fr))',gap:10}}>
-            {(query?filtered.filter(x=>x.label.toLowerCase().includes(query.toLowerCase())||x.name.toLowerCase().includes(query.toLowerCase())):activeGroup[2].map(label=>({name:active,label,Icon:activeGroup[1]}))).map(item=><button key={item.name+item.label} type="button" onClick={()=>toggle(item.label)} aria-pressed={settings[item.label]??true} style={{display:'flex',alignItems:'center',gap:11,textAlign:'left',padding:'13px 14px',minHeight:68,borderRadius:15,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e8eef7)',boxShadow:'5px 6px 12px rgba(100,116,139,.22),-3px -3px 8px rgba(255,255,255,.9)',color:'#1e293b',cursor:'pointer'}}>
-              <span style={{width:34,height:34,flex:'0 0 34px',display:'grid',placeItems:'center',borderRadius:11,background:'linear-gradient(145deg,#334155,#64748b)',color:'#fff'}}><item.Icon size={16}/></span><span style={{flex:1,fontSize:12,fontWeight:800,lineHeight:1.35}}>{item.label}</span><span style={{width:36,height:21,borderRadius:20,padding:2,boxSizing:'border-box',background:(settings[item.label]??true)?'linear-gradient(90deg,#0f766e,#22c55e)':'#94a3b8',display:'flex',justifyContent:(settings[item.label]??true)?'flex-end':'flex-start',alignItems:'center'}}><i style={{width:17,height:17,borderRadius:'50%',background:'#fff',boxShadow:'0 1px 4px #475569'}}/></span>
-            </button>)}
-          </div>
-          <p style={{fontSize:11,color:'#64748b',lineHeight:1.5,marginTop:15}}>These account preferences are saved to your signed-in Justice ULM account. A preference only changes a live platform feature where that feature is connected to this setting.</p>
-        </main>
-      </div>
-      <footer style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'13px 18px',borderTop:'1px solid #d7dfeb',background:'linear-gradient(120deg,#edf2fa,#fff)'}}><span style={{fontSize:11,color:'#64748b'}}>{dirty?'Unsaved changes':'All changes saved'} · User {userId.slice(0,8)}</span><div style={{display:'flex',gap:9}}><button type="button" onClick={onClose} style={{padding:'10px 15px',borderRadius:12,border:'1px solid #cbd5e1',background:'linear-gradient(145deg,#fff,#e2e8f0)',color:'#334155',fontWeight:800}}>Close</button><button type="button" disabled={!dirty||saving} onClick={()=>void save()} style={{display:'flex',alignItems:'center',gap:8,padding:'10px 18px',border:0,borderRadius:12,background:'linear-gradient(135deg,#1d4ed8,#7c3aed)',color:'#fff',fontWeight:900,boxShadow:'5px 6px 13px rgba(49,46,129,.3)',opacity:!dirty||saving ? .55 : 1}}><Save size={16}/>{saving?'Saving…':'Save settings'}</button></div></footer>
-    </section>
+        {selected?<section className="jus-ps-detail"><button className="jus-ps-secondary" type="button" onClick={()=>setSelected(null)}><ArrowLeft size={13} style={{verticalAlign:'middle'}}/> Back to settings</button><div style={{display:'flex',alignItems:'center',gap:10,marginTop:17}}><span className="jus-ps-setting-icon" style={{width:42,height:42}}><selected.Icon size={20}/></span><div style={{minWidth:0,flex:1}}><h3>{selected.label}</h3><small style={{color:'#8293a6',fontSize:10}}>{selected.name}</small></div>{LIVE_SETTINGS.has(selected.label)?<span className="jus-ps-live">LIVE CONTROL</span>:<span className="jus-ps-preference">PREFERENCE</span>}</div><p>{getDescription(selected.label,selected.name)}</p><div className="jus-ps-detail-toggle"><div><b style={{fontSize:12}}>{isEnabled(selected.label)?'Enabled':'Disabled'}</b><small style={{display:'block',marginTop:4,color:'#7c8da0',fontSize:10}}>{LIVE_SETTINGS.has(selected.label)?'This setting is applied to your profile privacy record.':'This value is stored as an account preference.'}</small></div><button type="button" aria-label={'Toggle '+selected.label} aria-pressed={isEnabled(selected.label)} onClick={()=>toggle(selected.label)} className="jus-ps-switch" style={{border:0,background:isEnabled(selected.label)?'linear-gradient(90deg,#0f766e,#14b8a6)':'#9aa9b8',justifyContent:isEnabled(selected.label)?'flex-end':'flex-start'}}><i/></button></div></section>
+        :<><section className="jus-ps-section-head"><div><h3>{query?'Search results':activeGroup[0]}</h3><p>{query?filtered.length+' matching controls':activeGroup[2].length+' settings in this category'}</p></div><span className="jus-ps-live"><CheckCircle2 size={12}/> {dirty?'UNSAVED CHANGES':'READY'}</span></section><section className="jus-ps-grid">{(query?filtered:activeGroup[2].map(label=>({name:active,label,Icon:activeGroup[1]}))).map(item=><button className="jus-ps-setting" type="button" key={item.name+item.label} onClick={()=>openItem(item)}><span className="jus-ps-setting-icon"><item.Icon size={16}/></span><span className="jus-ps-setting-copy"><b>{item.label}</b><small>{LIVE_SETTINGS.has(item.label)?'Live platform control':'Saved preference'}</small></span><span className="jus-ps-setting-icon" style={{width:27,height:27,borderRadius:9,background:'#f1f5f9',color:'#6b8195'}}><ChevronRight size={15}/></span></button>)}</section></>}
+      </main>
+    </div>
+    <footer className="jus-ps-footer"><small>{dirty?'You have unsaved changes':'All changes saved'} · {userId.slice(0,8)} · Profile lock: {profileLockLoaded?(profileLocked?'On':'Off'):'Loading'}</small><div style={{display:'flex',gap:8}}><button className="jus-ps-secondary" type="button" onClick={onClose}>Close</button><button className="jus-ps-primary" type="button" disabled={!dirty||saving||!profileLockLoaded} onClick={()=>void save()} style={{opacity:!dirty||saving||!profileLockLoaded?.55:1}}>{saving?<LoaderCircle size={15}/>:<Save size={15}/>} {saving?'Saving…':'Save changes'}</button></div></footer>
   </div>
 }
