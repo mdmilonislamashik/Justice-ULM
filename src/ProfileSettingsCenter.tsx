@@ -44,6 +44,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   const [dirty,setDirty]=useState(false)
   const [profileLocked,setProfileLocked]=useState(false)
   const [profileLockLoaded,setProfileLockLoaded]=useState(false)
+  const [profileLockError,setProfileLockError]=useState(false)
   const [assistantOpen,setAssistantOpen]=useState(false)
   const [assistantTask,setAssistantTask]=useState<'bio'|'profile_review'|'privacy_advice'|'recommendations'|'chat'>('bio')
   const [assistantInput,setAssistantInput]=useState('')
@@ -59,7 +60,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
     const load=async()=>{
       if(!supabase){if(alive)setProfileLockLoaded(true);return}
       const {data,error}=await supabase.from('profiles').select('profile_locked').eq('id',userId).maybeSingle()
-      if(alive){if(!error&&data)setProfileLocked(Boolean(data.profile_locked));setProfileLockLoaded(true)}
+      if(alive){if(!error&&data){setProfileLocked(Boolean(data.profile_locked));setProfileLockLoaded(true);setProfileLockError(false)}else{setProfileLockError(true);onNotice('Profile privacy status could not be loaded. Refresh before saving settings to avoid changing your current privacy state.')}}
     }
     void load()
     return()=>{alive=false}
@@ -157,6 +158,6 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
         :<><section className="jus-ps-section-head"><div><h3>{query?'Search results':activeGroup[0]}</h3><p>{query?filtered.length+' matching controls':activeGroup[2].length+' settings in this category'}</p></div><span className="jus-ps-live"><CheckCircle2 size={12}/> {dirty?'UNSAVED CHANGES':'READY'}</span></section><section className="jus-ps-grid">{(query?filtered:activeGroup[2].map(label=>({name:active,label,Icon:activeGroup[1]}))).map(item=><button className="jus-ps-setting" type="button" key={item.name+item.label} onClick={()=>openItem(item)}><span className="jus-ps-setting-icon"><item.Icon size={16}/></span><span className="jus-ps-setting-copy"><b>{item.label}</b><small>{LIVE_SETTINGS.has(item.label)?'Live platform control':'Saved preference'}</small></span><span className="jus-ps-setting-icon" style={{width:27,height:27,borderRadius:9,background:'#f1f5f9',color:'#6b8195'}}><ChevronRight size={15}/></span></button>)}</section></>}
       </main>
     </div>
-    <footer className="jus-ps-footer"><small>{dirty?'You have unsaved changes':'All changes saved'} · {userId.slice(0,8)} · Profile lock: {profileLockLoaded?(profileLocked?'On':'Off'):'Loading'}</small><div style={{display:'flex',gap:8}}><button className="jus-ps-secondary" type="button" onClick={onClose}>Close</button><button className="jus-ps-primary" type="button" disabled={!dirty||saving||!profileLockLoaded} onClick={()=>void save()} style={{opacity:!dirty||saving||!profileLockLoaded ? .55 : 1}}>{saving?<LoaderCircle size={15}/>:<Save size={15}/>} {saving?'Saving…':'Save changes'}</button></div></footer>
+    <footer className="jus-ps-footer"><small>{dirty?'You have unsaved changes':'All changes saved'} · {userId.slice(0,8)} · Profile lock: {profileLockLoaded?(profileLocked?'On':'Off'):profileLockError?'Unavailable':'Loading'}</small><div style={{display:'flex',gap:8}}><button className="jus-ps-secondary" type="button" onClick={onClose}>Close</button><button className="jus-ps-primary" type="button" disabled={!dirty||saving||!profileLockLoaded} onClick={()=>void save()} style={{opacity:!dirty||saving||!profileLockLoaded ? .55 : 1}}>{saving?<LoaderCircle size={15}/>:<Save size={15}/>} {saving?'Saving…':'Save changes'}</button></div></footer>
   </div>
 }
