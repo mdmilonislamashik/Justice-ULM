@@ -7,6 +7,7 @@ type MembershipStatus = {
   membership: { id: string; tier: string; starts_at: string; expires_at: string; status: string } | null
   plan: { code: string; title: string; storage_quota_bytes: number; features: Record<string, boolean> } | null
 }
+const membershipStatusCache = new Map<string, { expiresAt: number; value: MembershipStatus }>()
 const benefits = [
   { icon: BadgeCheck, title: 'Premium Member Badge', description: 'প্রোফাইল ও পোস্টে দৃশ্যমান Premium ব্যাজ।', state: 'Coming soon' },
   { icon: Megaphone, title: 'Ad-free Feed', description: 'নিউজ ফিডে Justice ULM-এর স্পন্সরড বিজ্ঞাপন দেখানো হবে না।', state: 'Active' },
@@ -26,12 +27,24 @@ export default function PremiumMembershipCenter({ userId, onClose, onNotice }: {
   const [error, setError] = useState('')
   const load = useCallback(async () => {
     if (!supabase) { setError('Supabase সংযোগ পাওয়া যায়নি।'); setLoading(false); return }
+    const cached = membershipStatusCache.get(userId)
+    if (cached && cached.expiresAt > Date.now()) {
+      setStatus(cached.value)
+      setError('')
+      setLoading(false)
+      return
+    }
     setLoading(true)
     const { data, error: rpcError } = await supabase.rpc('get_my_premium_membership')
     if (rpcError) { setError(rpcError.message); setStatus(null) }
-    else { setStatus(data as MembershipStatus); setError('') }
+    else {
+      const value = data as MembershipStatus
+      membershipStatusCache.set(userId, { expiresAt: Date.now() + 30_000, value })
+      setStatus(value)
+      setError('')
+    }
     setLoading(false)
-  }, [])
+  }, [userId])
   useEffect(() => { void load() }, [load, userId])
   const active = Boolean(status?.is_premium && status.membership)
   return <main style={{ position: 'fixed', inset: 0, zIndex: 1000, overflowY: 'auto', background: 'var(--page-bg,#f4f6fb)', color: 'var(--text,#172033)', padding: 'max(14px,env(safe-area-inset-top)) 14px 30px' }}>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { X, ShieldCheck, Megaphone, CheckCircle2, XCircle, PauseCircle, PlayCircle, RefreshCw, ExternalLink, Clock3, BarChart3 } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { getCachedAdminStatus } from './lib/adminAccess'
 
 type Campaign = {
   id: string; advertiser_id: string; title: string; description: string
@@ -35,8 +36,8 @@ export default function AdApprovalDashboard({userId,onClose,onNotice}:{userId:st
   async function load() {
     if (!supabase) { setLoading(false); return }
     setLoading(true)
-    const {data:admin,error:adminError} = await supabase.rpc('is_ad_center_admin')
-    if (adminError || admin !== true) {
+    const isAdmin = await getCachedAdminStatus(supabase, userId)
+    if (!isAdmin) {
       setAuthorized(false); setCampaigns([]); setLoading(false); return
     }
     setAuthorized(true)
