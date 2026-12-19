@@ -85,8 +85,35 @@ export default function AccountSettingsCenter({userId,isAdmin,initialSettings,in
 @media(min-width:680px){.account-settings-3d .account-settings-sector-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.account-settings-3d .account-settings-setting-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:360px){.account-settings-3d .account-sector-card{gap:8px;padding:10px!important;min-height:84px!important}.account-settings-3d .account-sector-icon{width:36px;height:36px;flex-basis:36px;border-radius:12px}.account-settings-3d .account-sector-copy strong{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.account-settings-3d button,.account-settings-3d section{transition:none!important;animation:none!important}}
-`}
 /* V2 visual system: refined editorial cards, clearer hierarchy, calmer surfaces */
+.account-settings-3d{max-width:1120px;margin:0 auto!important;gap:16px!important;color:#14253b!important}
+.account-settings-3d .account-center-heading{padding:24px!important;min-height:132px;align-content:center;border-radius:24px!important;background:radial-gradient(ellipse at 85% 0%,rgba(87,167,255,.32),transparent 40%),linear-gradient(118deg,#101c32 0%,#173a5c 58%,#176078 100%)!important;box-shadow:0 18px 42px rgba(15,35,60,.18),inset 0 1px 0 rgba(255,255,255,.12)!important}
+.account-settings-3d .account-center-heading:after{width:230px;height:230px;right:-78px;top:-130px;border-color:rgba(191,219,254,.18);box-shadow:0 0 0 22px rgba(191,219,254,.045),0 0 0 48px rgba(191,219,254,.03)}
+.account-settings-3d .account-center-heading h2{font-size:clamp(22px,4vw,29px)!important;font-weight:850!important;letter-spacing:-.8px!important}
+.account-settings-3d .account-center-heading p{font-size:12px!important;line-height:1.65!important;max-width:520px!important}
+.account-settings-3d .account-center-heading>b{width:64px;height:64px;border-radius:20px;font-size:25px}
+.account-settings-3d .account-center-heading>span{font-size:9px!important;letter-spacing:1.35px!important}
+.account-settings-3d input{min-height:50px!important;padding-top:11px!important;padding-bottom:11px!important;border-radius:15px!important;border-color:#d8e2ee!important;background:#fff!important;box-shadow:0 5px 18px rgba(24,48,78,.055)!important;font-size:13px!important}
+.account-settings-3d .account-settings-sector-grid{gap:13px!important}
+.account-settings-3d .account-sector-card{min-height:112px!important;padding:16px!important;gap:13px!important;border:1px solid #e2eaf3!important;border-radius:20px!important;background:linear-gradient(145deg,#fff 0%,#fbfdff 72%,#f1f6fc 100%)!important;box-shadow:0 3px 8px rgba(20,45,75,.035),0 12px 26px rgba(20,45,75,.055),inset 0 1px 0 #fff!important;position:relative;overflow:hidden}
+.account-settings-3d .account-sector-card:before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,#3b82f6,#14b8a6);opacity:.75}
+.account-settings-3d .account-sector-card:hover{transform:translateY(-4px)!important;border-color:#b9cee4!important;box-shadow:0 8px 16px rgba(20,45,75,.075),0 18px 32px rgba(20,45,75,.09)!important}
+.account-settings-3d .account-sector-icon{width:48px!important;height:48px!important;flex-basis:48px!important;border-radius:16px!important;background:linear-gradient(145deg,#edf5ff,#e0edfc)!important;color:#1d5689!important;box-shadow:inset 0 1px 0 #fff,0 5px 12px rgba(35,78,125,.09)!important}
+.account-settings-3d .account-sector-copy{gap:7px!important}
+.account-settings-3d .account-sector-copy strong{font-size:12px!important;line-height:1.4!important;font-weight:850!important;color:#1b3049!important}
+.account-settings-3d .account-sector-copy small{font-size:9px!important;letter-spacing:.8px!important;color:#7a8da4!important}
+.account-settings-3d .account-sector-arrow{width:27px!important;height:27px!important;flex-basis:27px!important;border-radius:9px!important;background:#edf4fb!important;color:#47739c!important}
+.account-settings-3d .account-settings-setting-grid{gap:10px!important}
+.account-settings-3d .account-setting-card{min-height:72px!important;padding:13px!important;border-radius:16px!important;background:#fff!important;border-color:#e1e9f2!important;box-shadow:0 4px 12px rgba(24,48,78,.045)!important;font-size:12px!important;line-height:1.45!important}
+.account-settings-3d .account-setting-card:hover{transform:translateY(-2px)!important;border-color:#b9cee4!important;box-shadow:0 10px 20px rgba(24,48,78,.08)!important}
+.account-settings-3d .account-settings-back{padding:10px 14px!important;border-radius:12px!important;background:#f5f9fd!important;border-color:#dce7f2!important}
+.account-settings-3d section{padding:16px!important;border-radius:20px!important;box-shadow:0 8px 24px rgba(20,45,75,.055)!important}
+.account-settings-3d section h3{font-size:18px!important;letter-spacing:-.35px!important}
+@media(min-width:680px){.account-settings-3d .account-settings-sector-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}.account-settings-3d .account-settings-setting-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:420px){.account-settings-3d .account-sector-card{min-height:102px!important;padding:12px!important;gap:9px!important}.account-settings-3d .account-sector-icon{width:40px!important;height:40px!important;flex-basis:40px!important;border-radius:13px!important}.account-settings-3d .account-sector-copy strong{font-size:11px!important}.account-settings-3d .account-sector-arrow{width:22px!important;height:22px!important;flex-basis:22px!important}}
+@media(prefers-reduced-motion:reduce){.account-settings-3d button,.account-settings-3d section{transition:none!important;animation:none!important}}
+`}
+ refined editorial cards, clearer hierarchy, calmer surfaces */
 .account-settings-3d{max-width:1120px;margin:0 auto!important;gap:16px!important;color:#14253b!important}
 .account-settings-3d .account-center-heading{padding:24px!important;min-height:132px;align-content:center;border-radius:24px!important;background:radial-gradient(ellipse at 85% 0%,rgba(87,167,255,.32),transparent 40%),linear-gradient(118deg,#101c32 0%,#173a5c 58%,#176078 100%)!important;box-shadow:0 18px 42px rgba(15,35,60,.18),inset 0 1px 0 rgba(255,255,255,.12)!important}
 .account-settings-3d .account-center-heading:after{width:230px;height:230px;right:-78px;top:-130px;border-color:rgba(191,219,254,.18);box-shadow:0 0 0 22px rgba(191,219,254,.045),0 0 0 48px rgba(191,219,254,.03)}
