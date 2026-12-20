@@ -9,7 +9,7 @@ type Campaign = {
   description: string
   creative_url: string | null
   destination_url: string
-  placement: 'feed' | 'sidebar' | 'stories'
+  placement: 'feed' | 'sidebar' | 'stories' | 'reels' | 'video'
   audience_location: string
   daily_budget: number
   total_budget: number
@@ -137,7 +137,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
         <label>বিজ্ঞাপনের বিবরণ<textarea required minLength={10} maxLength={1000} value={description} onChange={e => setDescription(e.target.value)} placeholder="বিজ্ঞাপন সম্পর্কে সংক্ষেপে লিখুন"/></label>
         <label>ছবির URL (ঐচ্ছিক)<input type="url" value={creativeUrl} onChange={e => setCreativeUrl(e.target.value)} placeholder="https://example.com/ad-image.jpg"/></label>
         <label>গন্তব্য লিংক<input type="url" required value={destinationUrl} onChange={e => setDestinationUrl(e.target.value)} placeholder="https://example.com"/></label>
-        <div className="adcenter-form-grid"><label>বিজ্ঞাপনের স্থান<select value={placement} onChange={e => setPlacement(e.target.value as typeof placement)}><option value="feed">News Feed</option><option value="stories">Stories</option><option value="sidebar">Sidebar</option></select></label><label>টার্গেট লোকেশন<select value={audienceLocation} onChange={e => setAudienceLocation(e.target.value)}><option>Bangladesh</option><option>Dhaka</option><option>Chattogram</option><option>Khulna</option><option>Rajshahi</option><option>Sylhet</option><option>Global</option></select></label></div>
+        <div className="adcenter-form-grid"><label>বিজ্ঞাপনের স্থান<select value={placement} onChange={e => setPlacement(e.target.value as typeof placement)}><option value="feed">News Feed</option><option value="stories">Stories</option><option value="reels">Reels (শুধু Monetized Creator)</option><option value="video">Video (শুধু Monetized Creator)</option><option value="sidebar">Sidebar</option></select></label><label>টার্গেট লোকেশন<select value={audienceLocation} onChange={e => setAudienceLocation(e.target.value)}><option>Bangladesh</option><option>Dhaka</option><option>Chattogram</option><option>Khulna</option><option>Rajshahi</option><option>Sylhet</option><option>Global</option></select></label></div>
         <div className="adcenter-form-grid"><label>প্রতিদিনের নির্ধারিত বাজেট (BDT)<input type="number" min="50" step="0.01" required value={dailyBudget} onChange={e => setDailyBudget(e.target.value)}/></label><label>ক্যাম্পেইনের মোট অগ্রিম বাজেট (BDT)<input type="number" min="50" step="0.01" required value={totalBudget} onChange={e => setTotalBudget(e.target.value)}/></label></div>
         <p className="adcenter-budget-note">Fixed Daily Charge: প্রতিদিন একবার দৈনিক বাজেট সংরক্ষিত হবে। শেষ দিনে অবশিষ্ট মোট বাজেট কম থাকলে শুধু অবশিষ্ট অংশ চার্জ হবে।</p>
         <div className="adcenter-form-grid"><label>শুরুর তারিখ<input type="date" min={today} required value={startDate} onChange={e => setStartDate(e.target.value)}/></label><label>শেষের তারিখ<input type="date" min={startDate} required value={endDate} onChange={e => setEndDate(e.target.value)}/></label></div>
