@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BadgeCheck, Crown, Sparkles, ShieldCheck, BarChart3, Palette, HardDrive, Headset, Radio, Users, Megaphone } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { PremiumManualPaymentUser } from './PremiumManualPayments'
 
 type MembershipStatus = {
   is_premium: boolean
@@ -69,7 +70,7 @@ export default function PremiumMembershipCenter({ userId, onClose, onNotice }: {
           <div style={{ border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, background: 'linear-gradient(145deg,#eef2ff,#fff)' }}><b>Monthly</b><div style={{ fontSize: 28, fontWeight: 900, color: '#3730a3' }}>৳99</div><small>30 days</small></div>
           <div style={{ border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, background: 'linear-gradient(145deg,#eef2ff,#fff)' }}><b>Yearly</b><div style={{ fontSize: 28, fontWeight: 900, color: '#3730a3' }}>৳999</div><small>365 days · save ৳189</small></div>
         </div>
-        <p style={{ margin: '13px 0 0', fontSize: 13, color: 'var(--muted,#64748b)' }}>পেমেন্ট checkout এখনো চালু নয়। বর্তমানে অ্যাডমিন প্যানেল থেকে সদস্যপদ দেওয়া যায়।</p>
+        <p style={{ margin: '13px 0 0', fontSize: 13, color: 'var(--muted,#64748b)' }}>ম্যানুয়াল পেমেন্ট চালু আছে। টাকা পাঠিয়ে Transaction ID জমা দিন, অ্যাডমিন যাচাই করে অনুমোদন দিলে সদস্যপদ চালু হবে।</p>
       </section>
       <section style={card}>
         <h2 style={{ margin: '0 0 13px', fontSize: 20 }}>Premium সুবিধাসমূহ</h2>
@@ -77,6 +78,7 @@ export default function PremiumMembershipCenter({ userId, onClose, onNotice }: {
           {benefits.map(item => { const Icon = item.icon; const live = ['Active','Available','Included'].includes(item.state); return <article key={item.title} style={{ border: '1px solid var(--border,#e5e7eb)', borderRadius: 13, padding: 13, display: 'flex', gap: 11, alignItems: 'flex-start' }}><Icon size={22} color={live ? '#4f46e5' : '#94a3b8'} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 800 }}>{item.title}</div><p style={{ margin: '4px 0 7px', fontSize: 13, lineHeight: 1.5, color: 'var(--muted,#64748b)' }}>{item.description}</p><small style={{ fontWeight: 800, color: live ? '#4f46e5' : '#64748b' }}>{item.state}</small></div></article> }) }
         </div>
       </section>
+      <PremiumManualPaymentUser onNotice={onNotice} />
       <section style={{ ...card, display: 'flex', alignItems: 'center', gap: 10 }}><ShieldCheck size={22} color="#4f46e5" /><div style={{ flex: 1 }}><b>সদস্যপদ ব্যবস্থাপনা</b><p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted,#64748b)' }}>Premium অ্যাক্সেস অ্যাডমিন অনুমোদনের মাধ্যমে দেওয়া হবে।</p></div>{active ? <BadgeCheck color="#4f46e5" /> : <Sparkles color="#64748b" />}</section>
     </div>
   </main>
