@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
 type Method = { id: string; provider: string; label: string; account_name?: string | null; account_number: string; instructions?: string | null; is_active?: boolean };
-type Submission = { id: string; user_id: string; plan_code: string; amount_bdt: number; sender_account: string; transaction_reference: string; receipt_url?: string | null; status: string; created_at: string; profile?: { display_name?: string; username?: string } | null; premium_manual_payment_methods?: { provider: string; label: string; account_number: string } | null };
+type Submission = { id: string; user_id?: string; plan_code: string; amount_bdt: number; sender_account: string; transaction_reference: string; receipt_url?: string | null; status: string; admin_note?: string | null; created_at: string; reviewed_at?: string | null; profile?: { display_name?: string; username?: string } | null; premium_manual_payment_methods?: { provider: string; label: string; account_number: string } | null };
 const panel: CSSProperties = { background: "var(--surface,#fff)", border: "1px solid var(--border,#e5e7eb)", borderRadius: 14, padding: 14, minWidth: 0 };
 const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: 10, border: "1px solid var(--border,#d0d5dd)", borderRadius: 9, background: "var(--surface,#fff)", color: "inherit" };
 const button: CSSProperties = { padding: "9px 12px", border: "1px solid var(--border,#d0d5dd)", borderRadius: 9, background: "var(--surface,#fff)", color: "inherit", fontWeight: 750, cursor: "pointer" };
