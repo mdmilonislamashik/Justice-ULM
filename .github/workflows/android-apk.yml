@@ -108,9 +108,22 @@ jobs:
       - name: Restore release keystore
         shell: bash
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/justice-ulm-release.jks"
-          test -s "$RUNNER_TEMP/justice-ulm-release.jks"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/justice-ulm-release.jks" >> "$GITHUB_ENV"
+          python - <<'PY'
+          import base64, os, re
+          encoded = re.sub(r'\\s+', '', os.environ['ANDROID_KEYSTORE_BASE64'])
+          try:
+              keystore = base64.b64decode(encoded, validate=True)
+          except Exception as exc:
+              raise SystemExit('ANDROID_KEYSTORE_BASE64 is not valid Base64. Re-encode the original .jks file as a single-line Base64 value and update the GitHub secret.') from exc
+          if not keystore:
+              raise SystemExit('Decoded Android keystore is empty.')
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'justice-ulm-release.jks')
+          with open(path, 'wb') as output:
+              output.write(keystore)
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f'ANDROID_KEYSTORE_FILE={path}\\n')
+          print('Keystore Base64 decoded. Validating keystore format and alias...')
+          PY
           keytool -list -keystore "$RUNNER_TEMP/justice-ulm-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
 
       - name: Build signed release APK
