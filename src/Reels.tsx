@@ -24,6 +24,8 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [audioTitle, setAudioTitle] = useState('')
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [video, setVideo] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [uploadError, setUploadError] = useState('')
   const [pendingUploadPath, setPendingUploadPath] = useState<string | null>(null)
   const [pendingUploadVisibility, setPendingUploadVisibility] = useState<'public' | 'followers' | 'private' | null>(null)
   const [duration, setDuration] = useState(0)
@@ -66,6 +68,13 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   }, [userId])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (!video) { setPreviewUrl(''); return }
+    const objectUrl = URL.createObjectURL(video)
+    setPreviewUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [video])
 
   useEffect(() => {
     localStorage.setItem('justice-ulm-video-muted', String(muted))
@@ -117,7 +126,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       el.src = url
     }).catch(() => 0)
     if (!seconds || seconds < 1 || seconds > 180) { onNotice('Reels ভিডিও ১ থেকে ১৮০ সেকেন্ডের মধ্যে হতে হবে।'); return }
-    setVideo(file); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(Math.ceil(seconds))
+    setVideo(file); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(Math.ceil(seconds)); setUploadError('')
   }
 
   async function uploadWithProgress(file: File): Promise<{ fileObjectId: string; visibility: 'public' | 'followers' | 'private' }> {
@@ -229,6 +238,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
+      setUploadError('')
       setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(0)
       if (data.reel?.id) {
         void supabase.functions.invoke('acrcloud-scan', { body: { action: 'scan_post', post_id: data.reel.id } })
@@ -237,7 +247,9 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       onNotice(data.message || 'Reel প্রকাশিত হয়েছে।')
       await load()
     } catch (err: any) {
-      onNotice(err?.message || 'ভিডিও আপলোড করা যায়নি।')
+      const message = err?.message || 'ভিডিও আপলোড করা যায়নি।'
+      setUploadError(message)
+      onNotice(message)
     } finally {
       setBusy(false)
       setUploadStage('')
@@ -333,12 +345,12 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       <div className="reels-layout">
         <section className="reels-stream" aria-label="Reels feed">
           {reels.length ? reels.map((reel,index) => <div className="reel-sequence" key={reel.id}><article className="reel-card" id={'reel-' + reel.id} data-reel-id={reel.id} key={reel.id} onMouseEnter={() => setActive(index)}>
-            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url || undefined} poster={reel.reel_cover_url || undefined} preload={index === active ? 'auto' : Math.abs(index - active) === 1 ? 'metadata' : 'none'} controls playsInline loop muted={muted} onVolumeChange={e => setMuted(e.currentTarget.muted)} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => void recordView(reel,e.currentTarget)} />
+            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url || undefined} poster={reel.reel_cover_url || undefined} preload={index === active ? 'auto' : Math.abs(index - active) === 1 ? 'metadata' : 'none'} controls playsInline muted={muted} onVolumeChange={e => setMuted(e.currentTarget.muted)} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => { void recordView(reel,e.currentTarget); const next = reels[index + 1]; if (next) { setActive(index + 1); document.getElementById('reel-' + next.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) } }} />
             <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
             <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>{reel.likes?.length || 0}</small><button onClick={() => void openComments(reel)} aria-label="Comments"><MessageCircle/></button><small>{reel.comments?.length || 0}</small><button onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute videos" : "Mute videos"} title={muted ? "Turn sound on" : "Mute sound"}>{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={async () => { const url = window.location.origin + '/#/reels?reel=' + reel.id; try { if (navigator.share) await navigator.share({ title: 'JUSTICE ULM Reel', url }); else { await navigator.clipboard.writeText(url); onNotice('Reel লিংক কপি হয়েছে।'); } } catch (err) { if (!(err instanceof Error && err.name === 'AbortError')) onNotice('Reel শেয়ার করা যায়নি।'); } }} aria-label="Share"><Share2/></button><small>Share</small></div>
           </article>{(index === 0 || (index + 1) % 4 === 0) && <SponsoredAdSlot userId={userId} placement="stories"/>}</div>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
         </section>
-        <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ২৫ MB</li><li>Public, Followers ও Private privacy</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
+        <aside className="reel-rail"><h3>Reels Studio</h3><p>আপনার ছোট ভিডিও কমিউনিটির সঙ্গে শেয়ার করুন।</p><ul><li>MP4 অথবা WebM</li><li>সর্বোচ্চ ১৮০ সেকেন্ড</li><li>সর্বোচ্চ ১ GB (Google Drive resumable upload)</li><li>Public, Followers ও Private privacy</li><li>প্রতি অ্যাকাউন্টে একটি view count</li></ul><button className="reels-action" style={{width:'100%',justifyContent:'center'}} onClick={() => setShowComposer(true)}><UploadCloud size={17}/> Upload a Reel</button></aside>
       </div>}
     {commentingReel && <div className="reels-modal-backdrop" onMouseDown={e => { if(e.target===e.currentTarget) setCommentingReel(null) }}><section className="reels-modal">
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Reel Comments</h2><button type="button" className="reels-action reels-muted" onClick={() => setCommentingReel(null)}><X size={18}/></button></div>
@@ -358,11 +370,11 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
         </div>
       </section> : <form className="reels-modal" onSubmit={publish}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}><h2>Create a Reel</h2><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}><X size={18}/></button></div>
-        <label className="reels-field"><span>Video file (MP4 / WebM)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's · ' + formatMB(video.size) + ' MB' : 'Choose a video up to 180 seconds'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => void chooseVideo(e.target.files?.[0])}/></label></label>
+        <label className="reels-field"><span>Video file (MP4 / WebM, up to 1 GB)</span><label className="reels-file"><UploadCloud size={24}/><p>{video ? video.name + ' · ' + duration + 's · ' + formatMB(video.size) + ' MB' : 'Choose a video up to 180 seconds and 1 GB'}</p><input hidden type="file" accept="video/mp4,video/webm" onChange={e => { const file = e.target.files?.[0]; e.currentTarget.value = ''; void chooseVideo(file) }}/></label></label>{previewUrl && <div className="reels-field"><span>Video Preview</span><video src={previewUrl} controls playsInline preload="metadata" style={{width:'100%',maxHeight:320,borderRadius:14,background:'#020617'}}/><small style={{color:'#b7c4dc'}}>ভিডিওটি দেখে নিন। Upload বন্ধ হলে একই ফাইল আবার নির্বাচন করলে আগের confirmed byte থেকে Resume হবে।</small></div>}{uploadError && <p role="alert" style={{color:'#fecaca',background:'#7f1d1d55',border:'1px solid #f8717180',borderRadius:12,padding:12}}>{uploadError} {pendingUploadPath ? 'আবার Publish চাপুন।' : 'একই ভিডিও আবার নির্বাচন করে Upload / Resume চাপুন।'}</p>}
         <label className="reels-field"><span>Caption</span><textarea rows={3} maxLength={3000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Write something about your Reel…"/></label>
         <label className="reels-field"><span>Audio title (optional)</span><input maxLength={120} value={audioTitle} onChange={e => setAudioTitle(e.target.value)} placeholder="Original audio"/></label>
         <label className="reels-field"><span>Visibility</span><select value={visibility} onChange={e => setVisibility(e.target.value as typeof visibility)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Only me</option></select><small>Public, Followers ও Private Reel Google Drive-এ সংরক্ষণ হবে। Followers ও Private ভিডিও শুধু অনুমোদিত দর্শক দেখতে পারবেন।</small></label>
-        <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video}>{'Publish Reel'}</button></div>
+        <div className="reels-modal-footer"><button type="button" className="reels-action reels-muted" onClick={() => setShowComposer(false)}>Cancel</button><button className="reels-action" type="submit" disabled={!video}>{uploadError ? (pendingUploadPath ? 'Retry Publish' : 'Retry / Resume Upload') : 'Publish Reel'}</button></div>
       </form>}
     </div>}
   </main>
