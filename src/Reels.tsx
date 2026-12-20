@@ -287,6 +287,19 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     else if (!watchSessionId.current && !watchStarting.current && !watchCompleting.current && !el.paused) await startCreatorWatchSession(reel, el)
   }
 
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        const postId = watchSessionPostId.current
+        const reel = postId ? reels.find(item => item.id === postId) : undefined
+        const videoEl = postId ? videoRefs.current[postId] : null
+        if (reel && videoEl) void completeCreatorWatchSession(reel, videoEl, false)
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [reels])
+
   useEffect(() => () => {
     const postId = watchSessionPostId.current
     const sessionId = watchSessionId.current
