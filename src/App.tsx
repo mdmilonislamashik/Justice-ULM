@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { App as CapacitorApp } from '@capacitor/app'
 import type { FormEvent } from 'react'
 import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
@@ -1105,7 +1106,23 @@ export default function App() {
       pushBackGuards()
     }
     window.addEventListener('popstate', handleAppBack)
-    return () => window.removeEventListener('popstate', handleAppBack)
+    // Capacitor's native Android Back button does not consistently emit browser popstate.
+    // Register the native event so Back closes one in-app layer instead of exiting the WebView.
+    let disposed = false
+    let nativeBackListener: { remove: () => Promise<void> } | undefined
+    void CapacitorApp.addListener('backButton', () => {
+      handleAppBack()
+    }).then(listener => {
+      if (disposed) void listener.remove()
+      else nativeBackListener = listener
+    }).catch(error => {
+      console.warn('Native Android Back listener could not be registered:', error)
+    })
+    return () => {
+      disposed = true
+      window.removeEventListener('popstate', handleAppBack)
+      if (nativeBackListener) void nativeBackListener.remove()
+    }
   }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileMoreTools, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
 
   // A full-screen page owns the scroll gesture; freeze the document behind it.
