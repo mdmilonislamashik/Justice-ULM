@@ -59,9 +59,34 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await caller.from("posts")
         .select("id,user_id,content,media_url,media_type,visibility,created_at,reel_duration_seconds,reel_cover_url,reel_audio_title,reel_media_path,profiles!posts_user_id_fkey(id,display_name,username,avatar_url),reel_stats(view_count),likes(user_id),comments(id)")
         .eq("is_reel", true).eq("moderation_hold", false)
-        .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(50);
+        .is("archived_at", null).is("trashed_at", null).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
-      const reels = await Promise.all((data || []).map(async (reel: Record<string, any>) => {
+      const { data: followedRows, error: followedError } = await caller.from("follows").select("following_id").eq("follower_id", actorId);
+      if (followedError) console.warn("Could not load followed creators for Reel ranking:", followedError.message);
+      const followedCreators = new Set((followedRows || []).map((row: Record<string, any>) => String(row.following_id)));
+      const candidates = (data || []).map((reel: Record<string, any>) => {
+        const stats = Array.isArray(reel.reel_stats) ? reel.reel_stats[0] : reel.reel_stats;
+        const views = Math.max(0, Number(stats?.view_count || 0));
+        const likes = Array.isArray(reel.likes) ? reel.likes.length : 0;
+        const comments = Array.isArray(reel.comments) ? reel.comments.length : 0;
+        const ageHours = Math.max(0, (Date.now() - Date.parse(String(reel.created_at))) / 3600000);
+        const freshness = 18 * Math.exp(-ageHours / 36);
+        const engagementRate = (likes * 2 + comments * 4) / (views + 5);
+        const followBoost = followedCreators.has(String(reel.user_id)) ? 12 : 0;
+        const score = freshness + Math.log1p(views) * 1.5 + Math.min(25, engagementRate * 10) + followBoost;
+        return { ...reel, _recommendationScore: score };
+      }).sort((a: Record<string, any>, b: Record<string, any>) => Number(b._recommendationScore) - Number(a._recommendationScore));
+      const rankedData: Record<string, any>[] = [];
+      const remaining = [...candidates];
+      while (remaining.length) {
+        const lastCreator = rankedData.length ? rankedData[rankedData.length - 1].user_id : null;
+        let nextIndex = remaining.findIndex((item: Record<string, any>) => item.user_id !== lastCreator);
+        if (nextIndex < 0) nextIndex = 0;
+        const next = remaining.splice(nextIndex, 1)[0];
+        const { _recommendationScore, ...cleanReel } = next;
+        rankedData.push(cleanReel);
+      }
+      const reels = await Promise.all(rankedData.map(async (reel: Record<string, any>) => {
         if (!reel.reel_media_path || String(reel.reel_media_path).includes("/drive/")) return reel; // Drive media URLs are resolved with viewer-bound tickets in the client.
         const { data: legacyObject, error: objectError } = await admin.from("storage_file_objects")
           .select("id").eq("related_entity_type", "reel").eq("related_entity_id", reel.id)
