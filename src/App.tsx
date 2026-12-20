@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
-import type { FormEvent } from 'react'
+import type { FormEvent, CSSProperties } from 'react'
 import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
 import { getCachedAdminStatus } from './lib/adminAccess'
@@ -338,8 +338,8 @@ function PublicInfoPage({ page }: { page: 'Privacy Policy' | 'Contact' }) {
   const isPrivacy = page === 'Privacy Policy'
   const email = 'mdmilonislamashik@gmail.com'
   const updated = '20 December 2026'
-  const sectionStyle: React.CSSProperties = { width: 'min(100%, 900px)', margin: '0 auto', padding: 'clamp(22px,5vw,52px)', borderRadius: 22, background: '#fff', color: '#172033', border: '1px solid #e2e8f0', boxShadow: '0 16px 48px rgba(15,23,42,.08)', lineHeight: 1.75 }
-  const headingStyle: React.CSSProperties = { color: '#102b46', margin: '26px 0 8px', fontSize: 19 }
+  const sectionStyle: CSSProperties = { width: 'min(100%, 900px)', margin: '0 auto', padding: 'clamp(22px,5vw,52px)', borderRadius: 22, background: '#fff', color: '#172033', border: '1px solid #e2e8f0', boxShadow: '0 16px 48px rgba(15,23,42,.08)', lineHeight: 1.75 }
+  const headingStyle: CSSProperties = { color: '#102b46', margin: '26px 0 8px', fontSize: 19 }
   return <main style={{ minHeight: '100vh', padding: 'clamp(14px,3vw,32px)', background: '#f3f6fb', color: '#172033' }}>
     <div style={{ width: 'min(100%, 900px)', margin: '0 auto 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
       <a href="/" style={{ color: '#123b5d', fontWeight: 900, textDecoration: 'none', letterSpacing: '.03em' }}>JUSTICE ULM</a>
