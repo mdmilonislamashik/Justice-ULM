@@ -38,11 +38,11 @@ Deno.serve(async (req: Request) => {
   try {
     if (action === "serve") {
       const placement = String(body.placement || "feed");
-      if (!["feed", "stories", "sidebar"].includes(placement)) return reply({ success: false, error: "বিজ্ঞাপনের স্থান সঠিক নয়।" }, 400);
+      if (!["feed", "stories", "sidebar", "reels", "video"].includes(placement)) return reply({ success: false, error: "বিজ্ঞাপনের স্থান সঠিক নয়।" }, 400);\n      const creatorId = String(body.creator_id || "");\n      if (["reels", "video"].includes(placement) && !uuid(creatorId)) return reply({ success: false, error: "এই বিজ্ঞাপনের জন্য Creator ID প্রয়োজন।" }, 400);
       const { data: membership, error: membershipError } = await caller.rpc("get_my_premium_membership");
       if (membershipError) throw membershipError;
       if (membership?.is_premium === true) return reply({ success: true, ads: [], premium_ad_free: true });
-      const { data, error } = await admin.rpc("service_get_live_ads", { p_viewer_id: userId, p_placement: placement });
+      const { data, error } = await admin.rpc("service_get_live_ads", { p_viewer_id: userId, p_placement: placement, p_creator_id: uuid(creatorId) ? creatorId : null });
       if (error) throw error;
       return reply(data || { success: true, ads: [] });
     }
