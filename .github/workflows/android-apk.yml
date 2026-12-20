@@ -42,7 +42,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install web dependencies
         run: npm install
@@ -110,7 +110,7 @@ jobs:
         run: |
           python - <<'PY'
           import base64, os, re
-          encoded = re.sub(r'\\s+', '', os.environ['ANDROID_KEYSTORE_BASE64'])
+          encoded = re.sub(r'\s+', '', os.environ['ANDROID_KEYSTORE_BASE64'])
           try:
               keystore = base64.b64decode(encoded, validate=True)
           except Exception as exc:
@@ -121,7 +121,7 @@ jobs:
           with open(path, 'wb') as output:
               output.write(keystore)
           with open(os.environ['GITHUB_ENV'], 'a') as env:
-              env.write(f'ANDROID_KEYSTORE_FILE={path}\\n')
+              env.write(f'ANDROID_KEYSTORE_FILE={path}\n')
           print('Keystore Base64 decoded. Validating keystore format and alias...')
           PY
           keytool -list -keystore "$RUNNER_TEMP/justice-ulm-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
