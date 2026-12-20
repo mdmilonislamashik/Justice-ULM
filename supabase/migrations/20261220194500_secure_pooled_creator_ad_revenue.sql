@@ -179,7 +179,7 @@ begin
     'source','verified_ad_campaign_daily_charges'
   );
 end;
-$function$
+$function$;
 
 revoke all on function public.service_distribute_creator_ad_revenue(uuid,date,date,numeric,numeric,text,text) from public, anon, authenticated;
 grant execute on function public.service_distribute_creator_ad_revenue(uuid,date,date,numeric,numeric,text,text) to service_role;
@@ -230,7 +230,7 @@ AS $function$
         )
     ),0)
   );
-$function$
+$function$;
 
 revoke all on function public.service_get_admin_creator_finance() from public, anon, authenticated;
 grant execute on function public.service_get_admin_creator_finance() to service_role;
