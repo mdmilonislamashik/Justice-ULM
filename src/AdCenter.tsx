@@ -44,7 +44,7 @@ export default function AdCenter({ userId, onClose, onNotice }: { userId: string
   const [description, setDescription] = useState('')
   const [creativeUrl, setCreativeUrl] = useState('')
   const [destinationUrl, setDestinationUrl] = useState('')
-  const [placement, setPlacement] = useState<'feed' | 'sidebar' | 'stories'>('feed')
+  const [placement, setPlacement] = useState<'feed' | 'sidebar' | 'stories' | 'reels' | 'video'>('feed')
   const [audienceLocation, setAudienceLocation] = useState('Bangladesh')
   const [dailyBudget, setDailyBudget] = useState('200')
   const [totalBudget, setTotalBudget] = useState('1000')
