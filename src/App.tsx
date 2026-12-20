@@ -41,6 +41,9 @@ function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
   if (slug === 'privacy-policy') return 'Privacy Policy'
   if (slug === 'contact') return 'Contact'
+  if (slug === 'terms-of-service') return 'Terms of Service'
+  if (slug === 'about') return 'About Us'
+  if (slug === 'community-guidelines') return 'Community Guidelines'
   if (slug === 'admin-control') return 'Admin Control'
   return MENU_ITEMS.filter(item => !['Feeds', 'Settings & privacy', 'Help & support', 'Add account'].includes(item)).find(item => routeSlug(item) === slug) || null
 }
@@ -334,8 +337,12 @@ function translate(value: string, language: 'bn'|'en') {
 }
 
 
-function PublicInfoPage({ page }: { page: 'Privacy Policy' | 'Contact' }) {
+function PublicInfoPage({ page }: { page: 'Privacy Policy' | 'Contact' | 'Terms of Service' | 'About Us' | 'Community Guidelines' }) {
   const isPrivacy = page === 'Privacy Policy'
+  const isContact = page === 'Contact'
+  const isTerms = page === 'Terms of Service'
+  const isAbout = page === 'About Us'
+  const isGuidelines = page === 'Community Guidelines'
   const email = 'mdmilonislamashik@gmail.com'
   const updated = '20 December 2026'
   const sectionStyle: CSSProperties = { width: 'min(100%, 900px)', margin: '0 auto', padding: 'clamp(22px,5vw,52px)', borderRadius: 22, background: '#fff', color: '#172033', border: '1px solid #e2e8f0', boxShadow: '0 16px 48px rgba(15,23,42,.08)', lineHeight: 1.75 }
@@ -344,14 +351,56 @@ function PublicInfoPage({ page }: { page: 'Privacy Policy' | 'Contact' }) {
     <div style={{ width: 'min(100%, 900px)', margin: '0 auto 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
       <a href="/" style={{ color: '#123b5d', fontWeight: 900, textDecoration: 'none', letterSpacing: '.03em' }}>JUSTICE ULM</a>
       <nav aria-label="Public pages" style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 14 }}>
-        <a href="#contact" style={{ color: '#175a80' }}>Contact</a><a href="#privacy-policy" style={{ color: '#175a80' }}>Privacy Policy</a>
+        <a href="#about" style={{ color: '#175a80' }}>About</a><a href="#contact" style={{ color: '#175a80' }}>Contact</a><a href="#terms-of-service" style={{ color: '#175a80' }}>Terms</a><a href="#community-guidelines" style={{ color: '#175a80' }}>Guidelines</a><a href="#privacy-policy" style={{ color: '#175a80' }}>Privacy</a>
       </nav>
     </div>
     <article style={sectionStyle}>
-      <span style={{ color: '#0f766e', fontSize: 11, fontWeight: 900, letterSpacing: '.14em' }}>JUSTICE ULM · {isPrivacy ? 'PRIVACY' : 'SUPPORT'}</span>
-      <h1 style={{ fontSize: 'clamp(28px,5vw,38px)', lineHeight: 1.2, margin: '8px 0 4px', color: '#102b46' }}>{isPrivacy ? 'Privacy Policy' : 'Contact Justice ULM'}</h1>
+      <span style={{ color: '#0f766e', fontSize: 11, fontWeight: 900, letterSpacing: '.14em' }}>JUSTICE ULM · {isPrivacy ? 'PRIVACY' : isContact ? 'SUPPORT' : isTerms ? 'TERMS' : isAbout ? 'ABOUT' : 'COMMUNITY'}</span>
+      <h1 style={{ fontSize: 'clamp(28px,5vw,38px)', lineHeight: 1.2, margin: '8px 0 4px', color: '#102b46' }}>{isPrivacy ? 'Privacy Policy' : isContact ? 'Contact Justice ULM' : page}</h1>
       <p style={{ color: '#64748b', fontSize: 13 }}>Last updated: {updated}</p>
-      {isPrivacy ? <>
+      {isAbout ? <>
+        <p>Justice ULM is a social and community platform designed to help people create profiles, share posts and media, communicate, discover communities, and participate in online discussions.</p>
+        <h2 style={headingStyle}>Our purpose</h2>
+        <p>Our goal is to provide a space for expression, community participation, and responsible sharing. The platform includes social features such as feeds, profiles, discussions, messaging, and creator-oriented tools as they become available.</p>
+        <h2 style={headingStyle}>Responsible participation</h2>
+        <p>Members are expected to respect other people, share content they have the right to use, protect personal information, and follow our Community Guidelines and Terms of Service.</p>
+        <h2 style={headingStyle}>Contact</h2>
+        <p>For general questions or feedback, email <a href={'mailto:' + email}>{email}</a>.</p>
+      </> : isTerms ? <>
+        <p>These Terms of Service apply when you access or use Justice ULM. By using the service, you agree to follow these terms and applicable laws. If you do not agree, do not use the service.</p>
+        <h2 style={headingStyle}>Accounts and security</h2>
+        <p>You are responsible for providing accurate account information, keeping your sign-in credentials confidential, and activity performed through your account. Notify us if you believe your account has been compromised. Do not share passwords or verification codes.</p>
+        <h2 style={headingStyle}>User content and permissions</h2>
+        <p>You retain responsibility for content you submit. You must own it or have all permissions required to upload, publish, display, and share it. By submitting content, you allow Justice ULM to host, store, process, and display it as needed to operate the features you choose. This limited operational permission does not transfer ownership of your content to the platform.</p>
+        <h2 style={headingStyle}>Prohibited conduct</h2>
+        <p>You must not use the service for fraud, spam, harassment, threats, hate, unlawful activity, privacy violations, intellectual-property infringement, malware distribution, artificial engagement, or attempts to disrupt, probe, or bypass platform security.</p>
+        <h2 style={headingStyle}>Moderation and enforcement</h2>
+        <p>We may review reported content and take reasonable action where permitted by law and platform capabilities, including restricting content or access, suspending accounts, or referring serious matters to appropriate authorities. Reports are allegations and may require review.</p>
+        <h2 style={headingStyle}>Third-party services and advertisements</h2>
+        <p>Some features may rely on third-party services. Their terms and policies may apply. Advertisements may be displayed where enabled. The presence of an advertisement does not mean Justice ULM endorses the advertiser or its claims.</p>
+        <h2 style={headingStyle}>Availability and changes</h2>
+        <p>Features may change, be unavailable, or be discontinued. We aim to maintain the service but do not guarantee uninterrupted or error-free availability. We may update these terms and publish the latest version on this page.</p>
+        <h2 style={headingStyle}>Disclaimer and liability</h2>
+        <p>To the extent permitted by applicable law, the service is provided on an “as available” basis. Nothing in these terms excludes rights or liabilities that cannot lawfully be excluded.</p>
+        <h2 style={headingStyle}>Contact</h2>
+        <p>Questions about these terms can be sent to <a href={'mailto:' + email}>{email}</a>.</p>
+      </> : isGuidelines ? <>
+        <p>These Community Guidelines help keep Justice ULM useful, respectful, and safer for everyone. They apply to posts, comments, profiles, messages, groups, media, and other community interactions.</p>
+        <h2 style={headingStyle}>Be respectful</h2>
+        <p>Do not harass, bully, threaten, intimidate, or target people with hateful or abusive conduct. Respect disagreement and avoid personal attacks.</p>
+        <h2 style={headingStyle}>Share lawful and authentic content</h2>
+        <p>Do not publish scams, impersonation, misleading schemes, spam, manipulated engagement, or content that violates another person's copyright, privacy, or other rights. Clearly identify content that could otherwise mislead viewers.</p>
+        <h2 style={headingStyle}>Protect privacy</h2>
+        <p>Do not expose another person's private information, credentials, intimate material, or documents without lawful authority and consent. Never post passwords, verification codes, or financial account details.</p>
+        <h2 style={headingStyle}>No harmful or illegal activity</h2>
+        <p>Do not use Justice ULM to promote violence, exploitation, illegal goods or services, malware, or other dangerous or unlawful activity.</p>
+        <h2 style={headingStyle}>Report concerns</h2>
+        <p>Use available reporting tools to flag content you believe violates these guidelines. Provide accurate information and do not submit knowingly false or abusive reports.</p>
+        <h2 style={headingStyle}>Enforcement</h2>
+        <p>Violations may lead to content removal, feature restrictions, account suspension, or other appropriate action, depending on severity and applicable law.</p>
+        <h2 style={headingStyle}>Contact</h2>
+        <p>For safety concerns or questions, email <a href={'mailto:' + email}>{email}</a>.</p>
+      </> : isPrivacy ? <>
         <p>Justice ULM respects your privacy. This policy explains, in general terms, how information may be handled when you visit or use the Justice ULM website and its social and community features.</p>
         <h2 style={headingStyle}>Information you provide</h2>
         <p>Depending on the features you use, you may provide account details such as your name, email address, profile information, posts, comments, messages, photos, videos, documents, and information submitted for account verification or support.</p>
@@ -2695,7 +2744,10 @@ export default function App() {
     {activeSocialSection && ['Messages','Groups','Friends'].includes(activeSocialSection) && session && <SocialHub section={activeSocialSection} userId={session.user.id} onClose={closeSocialSection} onNotice={setNotice} onRequireKyc={ensureKycForPublishing} onOpenProfile={openUserProfile} />}
     {activeSocialSection === 'Privacy Policy' && <PublicInfoPage page="Privacy Policy"/>}
     {activeSocialSection === 'Contact' && <PublicInfoPage page="Contact"/>}
-    {activeSocialSection && !['Privacy Policy','Contact','Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends','Reels','Live Streaming','Calls & Sessions','Post Scheduler','Pages','Saved','Birthdays','Events'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
+    {activeSocialSection === 'Terms of Service' && <PublicInfoPage page="Terms of Service"/>}
+    {activeSocialSection === 'About Us' && <PublicInfoPage page="About Us"/>}
+    {activeSocialSection === 'Community Guidelines' && <PublicInfoPage page="Community Guidelines"/>}
+    {activeSocialSection && !['Privacy Policy','Contact','Terms of Service','About Us','Community Guidelines','Creator Dashboard','Ad Center','Ad Approval','Admin Control','Marketplace','Memories','Messages','Groups','Friends','Reels','Live Streaming','Calls & Sessions','Post Scheduler','Pages','Saved','Birthdays','Events'].includes(activeSocialSection) && session && <section className="feature-route-page" role="region" aria-labelledby="feature-route-title"><header><button type="button" onClick={closeSocialSection}>← ফিরে যান</button><span>JUSTICE ULM</span></header><div className="feature-route-card"><div className="feature-route-symbol">◇</div><h2 id="feature-route-title">{activeSocialSection}</h2><p>এই পেজের নেভিগেশন সক্রিয়। ফিচারটির মূল কার্যকারিতা পরবর্তী উন্নয়ন ধাপে যুক্ত করা হবে।</p><small>পেজটি খোলার জন্য আর Loading-এ আটকে থাকতে হবে না।</small><button type="button" onClick={closeSocialSection}>নিউজ ফিডে ফিরুন</button></div></section>}
     </Suspense>
     {(initialLoading || busy || homeNavigating || globalSearchLoading) && <JusticeLoading label="Loading"/>}
     {showGlobalSearch && <div className="modal-backdrop global-search-backdrop" onClick={()=>setShowGlobalSearch(false)}><section role="dialog" aria-modal="true" aria-label="Global Search" onClick={e=>e.stopPropagation()} style={{width:"min(680px,94vw)",maxHeight:"86vh",overflow:"hidden",display:"flex",flexDirection:"column",background:"var(--surface,#fff)",color:"var(--text,#172033)",borderRadius:20,border:"1px solid var(--border,#e5e7eb)",boxShadow:"0 24px 80px rgba(0,0,0,.28)"}}>
@@ -2706,6 +2758,6 @@ export default function App() {
     {editDialog && <div className="modal-backdrop" onClick={()=>setEditDialog(null)}><section role="dialog" aria-modal="true" aria-labelledby="edit-post-title" onClick={e=>e.stopPropagation()} style={{width:'min(94vw,650px)',maxHeight:'88vh',overflow:'auto',padding:20,borderRadius:24,background:'linear-gradient(145deg,#fff,#e9f0fb)',border:'1px solid rgba(148,163,184,.42)',boxShadow:'16px 20px 42px rgba(15,23,42,.3),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}}><header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:15}}><div><small style={{fontSize:10,letterSpacing:'.14em',color:'#64748b',fontWeight:900}}>JUSTICE ULM · POST EDITOR</small><h2 id="edit-post-title" style={{fontSize:22,margin:'4px 0 0'}}>{editDialog.codeMode ? 'Edit code' : 'Edit post'}</h2></div><button type="button" className="close-btn" onClick={()=>setEditDialog(null)} aria-label="Close">×</button></header><textarea autoFocus value={editDialog.value} onChange={e=>setEditDialog(current=>current?{...current,value:e.target.value}:current)} rows={editDialog.codeMode?14:7} spellCheck={!editDialog.codeMode} style={{display:'block',width:'100%',minHeight:150,resize:'vertical',padding:15,border:'1px solid #cbd5e1',borderRadius:16,background:'linear-gradient(145deg,#f8fbff,#edf3fb)',color:'#172033',font:'inherit',lineHeight:1.6,boxShadow:'inset 4px 4px 9px rgba(15,23,42,.08),inset -3px -3px 8px #fff',outline:'none'}}/><div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:16}}><button type="button" className="cancel-btn" onClick={()=>setEditDialog(null)}>Cancel</button><button type="button" className="primary" disabled={busy || !editDialog.value.trim()} onClick={()=>void saveEditDialog()}>{busy ? 'Saving…' : 'Save changes'}</button></div></section></div>}
     {reportPostTarget && <div className="modal-backdrop" onClick={()=>setReportPostTarget(null)}><section role="dialog" aria-modal="true" aria-labelledby="post-report-title" onClick={e=>e.stopPropagation()} style={{width:'min(94vw,520px)',maxHeight:'88vh',overflowY:'auto',padding:22,borderRadius:24,background:'linear-gradient(145deg,#fff,#e8eef8)',border:'1px solid rgba(148,163,184,.45)',boxShadow:'16px 20px 44px rgba(15,23,42,.3),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}}><header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:8}}><div><small style={{fontSize:10,letterSpacing:'.14em',fontWeight:900,color:'#64748b'}}>JUSTICE ULM · COMMUNITY SAFETY</small><h2 id="post-report-title" style={{margin:'5px 0',fontSize:22}}>{preferredLanguage==='bn'?'পোস্ট রিপোর্ট করুন':'Report post'}</h2><p style={{margin:0,fontSize:13,color:'#64748b'}}>{preferredLanguage==='bn'?'কোন কারণে এই পোস্টটি রিপোর্ট করছেন?':'Why are you reporting this post?'}</p></div><button type="button" className="close-btn" onClick={()=>setReportPostTarget(null)} aria-label={preferredLanguage==='bn'?'রিপোর্ট বন্ধ করুন':'Close report'}>×</button></header><div style={{display:'grid',gap:9,marginTop:18}}>{[{value:'spam',label:preferredLanguage==='bn'?'স্প্যাম বা প্রতারণা':'Spam or scam',desc:preferredLanguage==='bn'?'ভুয়া প্রচারণা, প্রতারণা বা বিরক্তিকর পোস্ট':'Fraudulent promotions, scams, or repetitive unwanted content'},{value:'harassment',label:preferredLanguage==='bn'?'হয়রানি বা বুলিং':'Harassment or bullying',desc:preferredLanguage==='bn'?'কাউকে অপমান, ভয় দেখানো বা লক্ষ্য করে আক্রমণ':'Insults, intimidation, or targeted abuse'},{value:'hate',label:preferredLanguage==='bn'?'ঘৃণামূলক বক্তব্য':'Hateful conduct',desc:preferredLanguage==='bn'?'পরিচয় বা গোষ্ঠীকে লক্ষ্য করে বিদ্বেষ':'Content attacking people based on identity or group'},{value:'violence',label:preferredLanguage==='bn'?'সহিংসতা বা বিপজ্জনক কাজ':'Violence or dangerous acts',desc:preferredLanguage==='bn'?'হুমকি, সহিংসতা বা ক্ষতি করার আহ্বান':'Threats, violent content, or calls to cause harm'},{value:'nudity',label:preferredLanguage==='bn'?'নগ্নতা বা যৌন বিষয়বস্তু':'Nudity or sexual content',desc:preferredLanguage==='bn'?'অনুপযুক্ত নগ্ন বা যৌন কনটেন্ট':'Inappropriate nudity or sexual content'},{value:'copyright',label:preferredLanguage==='bn'?'কপিরাইট লঙ্ঘন':'Copyright infringement',desc:preferredLanguage==='bn'?'অনুমতি ছাড়া অন্যের সুরক্ষিত কাজ ব্যবহার':'Use of protected work without permission'},{value:'misinformation',label:preferredLanguage==='bn'?'ভুল বা বিভ্রান্তিকর তথ্য':'False or misleading information',desc:preferredLanguage==='bn'?'ক্ষতিকর মিথ্যা তথ্য বা বিভ্রান্তিকর দাবি':'Harmful false information or misleading claims'},{value:'other',label:preferredLanguage==='bn'?'অন্যান্য':'Other',desc:preferredLanguage==='bn'?'উপরের কোনো কারণের সঙ্গে মেলে না':'A reason not listed above'}].map(item=><label key={item.value} style={{display:'flex',alignItems:'flex-start',gap:11,padding:12,borderRadius:14,border:reportReason===item.value?'2px solid #2563eb':'1px solid #cbd5e1',background:reportReason===item.value?'linear-gradient(145deg,#eff6ff,#dbeafe)':'linear-gradient(145deg,#fff,#edf2f8)',boxShadow:'3px 4px 8px rgba(15,23,42,.08)',cursor:'pointer'}}><input type="radio" name="post-report-reason" value={item.value} checked={reportReason===item.value} onChange={()=>setReportReason(item.value)} style={{marginTop:3,accentColor:'#2563eb'}}/><span style={{display:'grid',gap:3}}><b style={{fontSize:14}}>{item.label}</b><small style={{fontSize:12,color:'#64748b'}}>{item.desc}</small></span></label>)}</div><label style={{display:'grid',gap:7,marginTop:15,fontSize:13,fontWeight:800}}>{preferredLanguage==='bn'?'অতিরিক্ত তথ্য (ঐচ্ছিক)':'Additional details (optional)'}<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={1000} rows={3} placeholder={preferredLanguage==='bn'?'প্রয়োজনে সংক্ষেপে বিস্তারিত লিখুন...':'Add any relevant context (optional)...'} style={{width:'100%',resize:'vertical',padding:12,borderRadius:13,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',font:'inherit',fontWeight:400}}/></label><div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:17}}><button type="button" className="cancel-btn" onClick={()=>setReportPostTarget(null)}>{preferredLanguage==='bn'?'বাতিল':'Cancel'}</button><button type="button" disabled={busy} onClick={()=>void submitPostReport()} style={{minHeight:44,padding:'10px 17px',display:'inline-flex',alignItems:'center',gap:8,border:'1px solid #b91c1c',borderRadius:13,background:'linear-gradient(145deg,#fb7185,#be123c)',color:'#fff',fontWeight:900,boxShadow:'5px 6px 12px rgba(159,18,57,.25),-2px -2px 6px #fff',cursor:'pointer'}}>{busy?(preferredLanguage==='bn'?'জমা হচ্ছে…':'Submitting…'):(preferredLanguage==='bn'?'রিপোর্ট জমা দিন':'Submit report')}</button></div><small style={{display:'block',marginTop:12,color:'#64748b',fontSize:11,lineHeight:1.5}}>{preferredLanguage==='bn'?'মিথ্যা বা ইচ্ছাকৃতভাবে ভুল রিপোর্ট করবেন না। রিপোর্ট পর্যালোচনা না হওয়া পর্যন্ত অভিযোগকে প্রমাণিত সত্য হিসেবে ধরা হবে না।':'Do not submit false or intentionally misleading reports. A report is an allegation, not a confirmed finding.'}</small></section></div>}
     {confirmDialog && <ConfirmActionDialog open={true} title={confirmDialog.title} description={confirmDialog.description} confirmLabel={confirmDialog.confirmLabel} requireText={confirmDialog.requireText} busy={busy || profileDocumentBusy} onCancel={()=>setConfirmDialog(null)} onConfirm={confirmDialog.onConfirm}/>} 
-    <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice. <span style={{display:'inline-flex',gap:14,marginLeft:12,flexWrap:'wrap'}}><a href="#contact">Contact</a><a href="#privacy-policy">Privacy Policy</a></span></footer>
+    <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice. <span style={{display:'inline-flex',gap:14,marginLeft:12,flexWrap:'wrap'}}><a href="#about">About</a><a href="#contact">Contact</a><a href="#terms-of-service">Terms</a><a href="#community-guidelines">Guidelines</a><a href="#privacy-policy">Privacy Policy</a></span></footer>
   </div>
 }
