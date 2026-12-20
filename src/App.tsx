@@ -589,6 +589,22 @@ export default function App() {
   const [profileIsBlocked, setProfileIsBlocked] = useState(false)
   const [profileActionBusy, setProfileActionBusy] = useState(false)
   const [viewedProfilePosts, setViewedProfilePosts] = useState<Post[]>([])
+  const [viewedProfileToolEntries, setViewedProfileToolEntries] = useState<any[]>([])
+  useEffect(() => {
+    let active = true
+    const loadProfileToolEntries = async () => {
+      if (!viewedProfile?.id || !supabase) { if (active) setViewedProfileToolEntries([]); return }
+      const { data, error } = await supabase.from('profile_tool_entries')
+        .select('id,tool_key,title,summary,details,link_url,start_date,end_date,audience,created_at')
+        .eq('owner_id', viewedProfile.id)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false })
+      if (active) setViewedProfileToolEntries(error ? [] : (data || []))
+    }
+    void loadProfileToolEntries()
+    return () => { active = false }
+  }, [viewedProfile?.id])
+
   const [viewedProfileCanSeeContent, setViewedProfileCanSeeContent] = useState(true)
   const [profileLoading, setProfileLoading] = useState(false)
   const [activeSocialSection, setActiveSocialSection] = useState<string | null>(() => getRouteSection())
@@ -2529,6 +2545,18 @@ export default function App() {
             <div><span>Location</span><b>{[viewedProfile.village,viewedProfile.union_name,viewedProfile.upazila,viewedProfile.district,viewedProfile.division,viewedProfile.country].filter(Boolean).join(', ') || 'Not provided'}</b></div>
             {viewedProfile.id===session?.user?.id && viewedProfile.birthday_date && <div><span>Birthday</span><b>{new Date(viewedProfile.birthday_date+'T00:00:00').toLocaleDateString()}</b></div>}
             <div><span>Member since</span><b>{new Date((viewedProfile as any).created_at || Date.now()).toLocaleDateString()}</b></div>
+          </div>
+            {viewedProfileToolEntries.length>0 && <section className="profile-tool-entries-public" aria-label="Profile portfolio and details" style={{marginTop:18,display:'grid',gap:12}}>
+              <h3 style={{margin:0,fontSize:16}}>Portfolio & profile details</h3>
+              {viewedProfileToolEntries.map((entry:any)=><article key={entry.id} style={{padding:13,border:'1px solid var(--border,#e2e8f0)',borderRadius:12,background:'var(--card,#fff)',display:'grid',gap:6}}>
+                <small style={{fontSize:10,color:'var(--muted,#718096)'}}>{entry.tool_key}</small>
+                <b style={{fontSize:14}}>{entry.title}</b>
+                {entry.summary&&<p style={{margin:0,fontSize:12}}>{entry.summary}</p>}
+                {entry.details&&<p style={{margin:0,fontSize:12,whiteSpace:'pre-wrap',lineHeight:1.6}}>{entry.details}</p>}
+                {entry.link_url&&<a href={entry.link_url} target="_blank" rel="noopener noreferrer" style={{fontSize:12,overflowWrap:'anywhere'}}>Open related link</a>}
+                {(entry.start_date||entry.end_date)&&<small style={{fontSize:10,color:'var(--muted,#718096)'}}>{entry.start_date||'…'} – {entry.end_date||'বর্তমান'}</small>}
+              </article>)}
+            </section>}
           </div></section>}
           {activeProfileTab==='Documents' && <section className="profile-tab-panel profile-documents-panel"><div className="profile-documents-heading"><div><h2>Profile documents</h2><small>Files are stored privately and opened through temporary authorized links.</small></div><FileText size={18}/></div>{viewedProfile.id===session?.user?.id && <div className="profile-document-upload"><select aria-label="Document audience" value={profileDocumentAudience} onChange={e=>setProfileDocumentAudience(e.target.value as 'public'|'friends'|'private')}><option value="private">Only me</option><option value="friends">Friends</option><option value="public">Public</option></select><label className="outline-btn">{profileDocumentBusy?'Uploading…':'Add document'}<input type="file" disabled={profileDocumentBusy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileDocument(file);e.currentTarget.value=''}}/></label></div>}{profileDocuments.length?profileDocuments.map(doc=><div className="profile-document-row" key={doc.id}><FileText size={16}/><span><b>{doc.file_name}</b><small>{(doc.size_bytes/1048576).toFixed(2)} MB · {doc.audience==='private'?'Only me':doc.audience==='friends'?'Friends':'Public'}</small></span>{doc.signedUrl?<a href={doc.signedUrl} target="_blank" rel="noreferrer">Open</a>:<small>Access unavailable</small>}{doc.owner_id===session?.user?.id&&<button type="button" onClick={()=>void deleteProfileDocument(doc)} disabled={profileDocumentBusy}>Delete</button>}</div>):<p className="socialhub-empty">No documents shared on this profile.</p>}</section>}
           {activeProfileTab==='Friends' && <section className="profile-tab-panel profile-view-friends"><div className="profile-documents-heading"><h2>Friends</h2><small>{viewedProfileFriends.length} connections</small></div>{viewedProfileFriends.length?<div className="profile-friends-grid">{viewedProfileFriends.map(friend=><button type="button" className="profile-friend-chip" key={friend.id} onClick={()=>void openUserProfile(friend.id)}><span>{friend.avatar_url?<img src={friend.avatar_url} alt=""/>:(friend.display_name||friend.username||'M')[0].toUpperCase()}</span><b>{friend.display_name||friend.username||'Member'}</b></button>)}</div>:<p className="socialhub-empty">No friends to display.</p>}</section>}
