@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
+import { PremiumManualPaymentAdmin } from "./PremiumManualPayments";
 
 type UserRow = Record<string, any>;
 type MembershipRow = { id: string; user_id: string; tier: string; starts_at: string; expires_at: string; status: string; granted_by: string; created_at: string; note?: string | null; profile?: { display_name?: string | null; username?: string | null; avatar_url?: string | null } | null };
@@ -91,6 +92,7 @@ export default function PremiumMembershipAdmin({ users, onNotice }: { users: Use
       <button type="button" style={{ ...button, marginTop: 12, background: "#312e81", color: "#fff", borderColor: "#312e81" }} disabled={busy || !selectedUser} onClick={() => void assign()}>{busy ? "Please wait…" : "Grant Premium Membership"}</button>
       <p style={{ margin: "9px 0 0", fontSize: 12, color: "var(--muted,#667085)", lineHeight: 1.6 }}>If the member already has an active Premium Membership, the selected days are added after its current expiry date. No payment is collected by this Admin grant.</p>
     </div>
+    <PremiumManualPaymentAdmin onNotice={onNotice} />
     {message && <div role="status" style={panel}>{message}</div>}
     <div style={panel}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
