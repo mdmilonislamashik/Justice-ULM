@@ -22,14 +22,13 @@ const GROUPS:ToolGroup[] = [
   {label:'Monetization status',Icon:BarChart3},{label:'Payment method summary',Icon:Wallet},{label:'Earnings overview',Icon:Wallet},{label:Icon:Radio},{label:Icon:Link2},{label:'Membership tier',Icon:Crown},{label:'API keys & webhooks',Icon:KeyRound},{label:'Custom domain badge',Icon:Globe},{label:'Version / changelog',Icon:FileText},{label:'Help & support shortcut',Icon:HelpCircle,kind:'action',action:'support'}]}
 ]
 const ENTRY_TOOL_LABELS = new Set([
- 'Contact preferences','Booking / appointment link','Community membership','Referral card','Audio / podcast section','Story archive','Highlights carousel','Blog / article list','Tagged content',
- 'Audio / podcast section','Live stream history','Story archive','Highlights carousel','Documents & file sharing',
- 'Blog / article list','Drafts section','Saved / bookmarked items','Collections / playlists',
+ 'Contact preferences','Booking / appointment link','Community membership','Referral card',
+ 'Audio / podcast section','Live stream history','Story archive','Highlights carousel',
+ 'Documents & file sharing','Blog / article list','Drafts section','Collections / playlists',
  'Portfolio showcase','Project cards','Skills & tags','Work experience','Educational qualifications',
  'Certifications','Awards & honors','Publications / research','Client reviews','Testimonials',
  'Case study links','Service catalogue','Pricing / package cards','Availability calendar','Resume / CV download',
- 'Participated events','Challenges / mission log','Donation / support card','Feedback box','Invitation history','Reviews given','Subscriptions list',
- 'Consent management','Ad unit / sponsor slots','Affiliate dashboard','Custom domain badge'
+ 'Challenges / mission log','Donation / support card','Feedback box','Consent management','Custom domain badge'
 ])
 const NAME_STYLES: {id:string;label:string;sample:string;font:string;weight:number;spacing:string;italic?:boolean}[]=[
  {id:'default',label:'Classic',sample:'Milon Islam',font:'inherit',weight:800,spacing:'0'},
@@ -77,7 +76,7 @@ export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,o
   if(tool.label==='Payment method summary'||tool.label==='Membership tier'||tool.label==='Subscriptions list'){onOpenPremium?.();return}
   if(tool.label==='Help & support shortcut'){onOpenSupport?.();return}
   if(tool.label==='Ad unit / sponsor slots'){onOpenAdCenter?.();return}
-  if(tool.label==='Video / Reels tab'||tool.label==='Collections / playlists'){onOpenVideos();return}
+  if(tool.label==='Collections / playlists'){setSelected(tool.label);return}
   setSelected(tool.label)
 }
  return <div className="profile-more-tools-page" role="dialog" aria-modal="true" aria-label="Profile tools center">
