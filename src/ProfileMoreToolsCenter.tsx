@@ -3,7 +3,7 @@ import { ArrowLeft, Search, UserRound, ShieldCheck, Eye, Bell, Image, Video, Mes
 import { supabase } from './lib/supabase'
 import ProfileToolEntryManager from './ProfileToolEntryManager'
 
-type Props = { userId:string; initialMetadata:Record<string,unknown>; onClose:()=>void; onEditProfile:()=>void; onOpenProfileSettings:()=>void; onOpenAbout:()=>void; onShare:()=>void; onCopy:()=>void; onRefresh:()=>void; onOpenPhotos:()=>void; onOpenVideos:()=>void; onNotice:(message:string)=>void }
+type Props = { userId:string; initialMetadata:Record<string,unknown>; onClose:()=>void; onEditProfile:()=>void; onOpenProfileSettings:()=>void; onOpenAbout:()=>void; onShare:()=>void; onCopy:()=>void; onRefresh:()=>void; onOpenPhotos:()=>void; onOpenVideos:()=>void; onOpenPosts?:()=>void; onOpenFriends?:()=>void; onOpenMessages?:()=>void; onOpenSaved?:()=>void; onOpenEvents?:()=>void; onOpenCreatorDashboard?:()=>void; onOpenPremium?:()=>void; onOpenSupport?:()=>void; onOpenAdCenter?:()=>void; onNotice:(message:string)=>void }
 type ToolGroup = {name:string;subtitle:string;Icon:any;items:{label:string;Icon:any;kind?:'name-style'|'action'|'preference';action?:string}[]}
 const GROUPS:ToolGroup[] = [
  {name:'Basic information & identity',subtitle:'Your public identity and profile presentation',Icon:UserRound,items:[
@@ -46,7 +46,7 @@ const NAME_STYLES: {id:string;label:string;sample:string;font:string;weight:numb
 function AtSignIcon({size=18}:any){return <span style={{fontSize:size,fontWeight:900,lineHeight:1}}>@</span>}
 function BookIcon({size=18}:any){return <FileText size={size}/>}
 function MegaphoneIcon({size=18}:any){return <Radio size={size}/>}
-export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,onEditProfile,onOpenProfileSettings,onOpenAbout,onShare,onCopy,onRefresh,onOpenPhotos,onOpenVideos,onNotice}:Props){
+export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,onEditProfile,onOpenProfileSettings,onOpenAbout,onShare,onCopy,onRefresh,onOpenPhotos,onOpenVideos,onOpenPosts,onOpenFriends,onOpenMessages,onOpenSaved,onOpenEvents,onOpenCreatorDashboard,onOpenPremium,onOpenSupport,onOpenAdCenter,onNotice}:Props){
  const [active,setActive]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState('')
  const [prefs,setPrefs]=useState<Record<string,boolean>>((initialMetadata.justice_ulm_profile_tools as Record<string,boolean>)||{})
  const [nameStyle,setNameStyle]=useState<string>(String(initialMetadata.profile_name_style||'default'))
@@ -64,7 +64,22 @@ export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,o
  const saveNameStyle=async(style:string)=>{if(!supabase)return;setStyleSaving(true);const {data,error}=await supabase.from('profiles').update({display_name_style:style}).eq('id',userId).select('id').maybeSingle();if(error||!data){setStyleSaving(false);onNotice('Name style could not be saved. Check your profile permissions and try again.');return}const auth=await supabase.auth.updateUser({data:{...initialMetadata,profile_name_style:style}});setStyleSaving(false);if(auth.error){onNotice('Name style was applied to the profile but account metadata could not be synced.');return}setNameStyle(style);onNotice('Profile name style updated.')}
  const toggle=(label:string)=>{setPrefs(old=>({...old,[label]:!(old[label]??true)}));setDirty(true)}
  const style=NAME_STYLES.find(s=>s.id===nameStyle)||NAME_STYLES[0]
- const runTool=(tool:typeof all[number])=>{if(tool.kind==='action'){runAction(tool.action);return}if(tool.label==='Photo albums'||tool.label==='Gallery filters'||tool.label==='Tagged content'){onOpenPhotos();return}if(tool.label==='Video / Reels tab'||tool.label==='Collections / playlists'){onOpenVideos();return}if(tool.label==='Post grid'||tool.label==='Featured / pinned post'){setSelected(tool.label);return}setSelected(tool.label)}
+ const runTool=(tool:typeof all[number])=>{
+  if(tool.kind==='action'){runAction(tool.action);return}
+  if(tool.label==='Photo albums'||tool.label==='Gallery filters'||tool.label==='Tagged content'){onOpenPhotos();return}
+  if(tool.label==='Video / Reels tab'){onOpenVideos();return}
+  if(tool.label==='Post grid'||tool.label==='Featured / pinned post'||tool.label==='Activity feed'||tool.label==='Recent comments'||tool.label==='Likes & reactions history'){onOpenPosts?.();return}
+  if(tool.label==='Mutual connections'||tool.label==='Follower count'||tool.label==='Following count'){onOpenFriends?.();return}
+  if(tool.label==='Message button'){onOpenMessages?.();return}
+  if(tool.label==='Saved / bookmarked items'){onOpenSaved?.();return}
+  if(tool.label==='Participated events'||tool.label==='Invitation history'){onOpenEvents?.();return}
+  if(tool.label==='Monetization status'||tool.label==='Earnings overview'||tool.label==='Analytics summary'||tool.label==='Affiliate dashboard'){onOpenCreatorDashboard?.();return}
+  if(tool.label==='Payment method summary'||tool.label==='Membership tier'||tool.label==='Subscriptions list'){onOpenPremium?.();return}
+  if(tool.label==='Help & support shortcut'){onOpenSupport?.();return}
+  if(tool.label==='Ad unit / sponsor slots'){onOpenAdCenter?.();return}
+  if(tool.label==='Video / Reels tab'||tool.label==='Collections / playlists'){onOpenVideos();return}
+  setSelected(tool.label)
+}
  return <div className="profile-more-tools-page" role="dialog" aria-modal="true" aria-label="Profile tools center">
  <style>{`
  .profile-more-tools-page{position:fixed;inset:0;z-index:1800;background:#f3f6fb;color:#172b43;display:flex;flex-direction:column;overflow:hidden;font-family:inherit}
