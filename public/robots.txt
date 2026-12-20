@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin-control/
+Disallow: /messages/
+Disallow: /settings/
+
+Sitemap: https://justice-ulm.vercel.app/sitemap.xml
