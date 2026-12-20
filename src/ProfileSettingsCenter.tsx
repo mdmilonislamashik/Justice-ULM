@@ -49,7 +49,11 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   const [assistantTask,setAssistantTask]=useState<'bio'|'profile_review'|'privacy_advice'|'recommendations'|'chat'>('bio')
   const [assistantInput,setAssistantInput]=useState('')
   const [assistantAnswer,setAssistantAnswer]=useState('')
+  const [assistantBioSuggestion,setAssistantBioSuggestion]=useState('')
   const [assistantLoading,setAssistantLoading]=useState(false)
+  const [profileBio,setProfileBio]=useState('')
+  const [profileDetails,setProfileDetails]=useState<Record<string,unknown>>({})
+  const [bioSaving,setBioSaving]=useState(false)
   const [mobileCategories,setMobileCategories]=useState(false)
   const all=useMemo(()=>GROUPS.flatMap(([name,Icon,items])=>items.map(label=>({name,label,Icon}))),[])
   const filtered=useMemo(()=>all.filter(item=>!query||(item.label+' '+item.name).toLowerCase().includes(query.toLowerCase())),[all,query])
@@ -59,8 +63,8 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
     let alive=true
     const load=async()=>{
       if(!supabase){if(alive)setProfileLockLoaded(true);return}
-      const {data,error}=await supabase.from('profiles').select('profile_locked').eq('id',userId).maybeSingle()
-      if(alive){if(!error&&data){setProfileLocked(Boolean(data.profile_locked));setProfileLockLoaded(true);setProfileLockError(false)}else{setProfileLockError(true);onNotice('Profile privacy status could not be loaded. Refresh before saving settings to avoid changing your current privacy state.')}}
+      const {data,error}=await supabase.from('profiles').select('display_name,username,bio,avatar_url,country,division,district,website_url,social_links,profile_locked').eq('id',userId).maybeSingle()
+      if(alive){if(!error&&data){setProfileLocked(Boolean(data.profile_locked));setProfileBio(data.bio||'');setProfileDetails(data as unknown as Record<string,unknown>);setProfileLockLoaded(true);setProfileLockError(false)}else{setProfileLockError(true);onNotice('Profile details could not be loaded. Refresh before using profile tools.')}}
     }
     void load()
     return()=>{alive=false}
@@ -84,13 +88,25 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   }
   const runAssistant=async()=>{
     if(!supabase){onNotice('AI assistant requires an active Supabase connection.');return}
-    setAssistantLoading(true);setAssistantAnswer('')
-    const safeProfile={display_name:initialMetadata.display_name,username:initialMetadata.username,bio:initialMetadata.bio,country:initialMetadata.country,division:initialMetadata.division,district:initialMetadata.district,website:initialMetadata.website,interests:initialMetadata.interests}
-    const {data,error}=await supabase.functions.invoke('ai-profile-assistant',{body:{task:assistantTask,input:assistantInput,profile:safeProfile}})
-    setAssistantLoading(false)
-    if(error){setAssistantAnswer(error.message||'AI request failed.');return}
-    if(!data?.success){setAssistantAnswer(data?.error||'AI assistant is not configured yet.');return}
-    setAssistantAnswer(String(data.answer||''))
+    setAssistantLoading(true);setAssistantAnswer('');setAssistantBioSuggestion('')
+    try{
+      const {data,error}=await supabase.functions.invoke('ai-profile-assistant',{body:{task:assistantTask,input:assistantInput}})
+      if(error){setAssistantAnswer(error.message||'AI request failed.');return}
+      if(!data?.success){setAssistantAnswer(data?.error||'AI assistant is not configured yet.');return}
+      setAssistantAnswer(String(data.answer||''))
+      setAssistantBioSuggestion(String(data.bio_suggestion||''))
+    }catch(error:any){setAssistantAnswer(error?.message||'AI request failed.')}
+    finally{setAssistantLoading(false)}
+  }
+  const applySuggestedBio=async()=>{
+    if(!supabase||!assistantBioSuggestion.trim())return
+    setBioSaving(true)
+    const {data,error}=await supabase.from('profiles').update({bio:assistantBioSuggestion.trim(),updated_at:new Date().toISOString()}).eq('id',userId).select('id,bio').maybeSingle()
+    setBioSaving(false)
+    if(error||!data){onNotice('AI bio could not be saved. Please check your profile permissions and try again.');return}
+    setProfileBio(data.bio||assistantBioSuggestion.trim())
+    setAssistantBioSuggestion('')
+    onNotice('AI-generated bio has been saved to your profile.')
   }
   const isEnabled=(label:string)=>label==='Profile lock'?profileLocked:(settings[label]??true)
   const openItem=(item:{name:string;label:string;Icon:typeof UserRound})=>setSelected(item)
@@ -152,7 +168,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
         <section className="jus-ps-profile"><div className="jus-ps-avatar">{typeof initialMetadata.avatar_url==='string'&&initialMetadata.avatar_url?<img src={String(initialMetadata.avatar_url)} alt="Profile" style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:18}}/>:String(initialMetadata.display_name||initialMetadata.username||'J').slice(0,1).toUpperCase()}</div><div style={{minWidth:0,flex:1}}><h3>{String(initialMetadata.display_name||initialMetadata.full_name||initialMetadata.username||'Justice ULM Member')}</h3><p>{initialMetadata.username?'@'+String(initialMetadata.username):'Complete your username'} · Account preferences and privacy</p></div><span className="jus-ps-live"><ShieldCheck size={12}/> PRIVATE CENTER</span></section>
         <section className="jus-ps-metrics"><div className="jus-ps-metric"><b>{TOTAL}</b><span>TOTAL CONTROLS</span></div><div className="jus-ps-metric"><b>{GROUPS.length}</b><span>CATEGORIES</span></div><div className="jus-ps-metric"><b>{enabledCount}</b><span>ENABLED / ON</span></div></section>
         <section className="jus-ps-assistant"><div className="jus-ps-assistant-top"><div className="jus-ps-assistant-title"><Sparkles size={17}/> AI Profile Assistant</div><button className="jus-ps-secondary" type="button" onClick={()=>setAssistantOpen(v=>!v)}>{assistantOpen?'Close assistant':'Open assistant'}</button></div>
-          {assistantOpen&&<div style={{display:'grid',gap:9,marginTop:12}}><label style={{fontSize:11,fontWeight:850}}>What should AI help with?</label><select value={assistantTask} onChange={e=>setAssistantTask(e.target.value as typeof assistantTask)}><option value="bio">Create or improve my Bio</option><option value="profile_review">Find incomplete profile details</option><option value="privacy_advice">Profile privacy and security advice</option><option value="recommendations">Profile and post recommendations</option><option value="chat">Ask the AI assistant a question</option></select><textarea rows={3} maxLength={6000} value={assistantInput} onChange={e=>setAssistantInput(e.target.value)} placeholder={assistantTask==='chat'?'Ask a question…':assistantTask==='bio'?'Describe yourself, your work, interests, or preferred tone…':'Add context or a question (optional)…'}/><div style={{display:'flex',justifyContent:'flex-end'}}><button className="jus-ps-primary" type="button" disabled={assistantLoading||(assistantTask==='chat'&&!assistantInput.trim())} onClick={()=>void runAssistant()}>{assistantLoading?<LoaderCircle size={15}/> : <Sparkles size={15}/>}Generate with AI</button></div>{assistantAnswer&&<div role="status" aria-live="polite" style={{padding:12,border:'1px solid #d6e4ef',borderRadius:12,background:'#fff',fontSize:12,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{assistantAnswer}</div>}<small style={{fontSize:10,color:'#718398'}}>AI suggestions never change profile settings automatically. Server-side assistant handles the request.</small></div>}
+          {assistantOpen&&<div style={{display:'grid',gap:9,marginTop:12}}><label style={{fontSize:11,fontWeight:850}}>What should AI help with?</label><select value={assistantTask} onChange={e=>setAssistantTask(e.target.value as typeof assistantTask)}><option value="bio">Create or improve my Bio</option><option value="profile_review">Find incomplete profile details</option><option value="privacy_advice">Profile privacy and security advice</option><option value="recommendations">Profile and post recommendations</option><option value="chat">Ask the AI assistant a question</option></select><textarea rows={3} maxLength={6000} value={assistantInput} onChange={e=>setAssistantInput(e.target.value)} placeholder={assistantTask==='chat'?'Ask a question…':assistantTask==='bio'?'Describe yourself, your work, interests, or preferred tone…':'Add context or a question (optional)…'}/><div style={{display:'flex',justifyContent:'flex-end'}}><button className="jus-ps-primary" type="button" disabled={assistantLoading||(assistantTask==='chat'&&!assistantInput.trim())} onClick={()=>void runAssistant()}>{assistantLoading?<LoaderCircle size={15}/> : <Sparkles size={15}/>}Generate with AI</button></div>{assistantAnswer&&<div role="status" aria-live="polite" style={{padding:12,border:'1px solid #d6e4ef',borderRadius:12,background:'#fff',fontSize:12,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{assistantAnswer}</div>}{assistantBioSuggestion&&assistantTask==='bio'&&<div style={{display:'grid',gap:8,padding:12,border:'1px solid #b9d9cc',borderRadius:12,background:'#f2fbf6'}}><b style={{fontSize:11}}>Recommended bio</b><p style={{margin:0,fontSize:12,lineHeight:1.6}}>{assistantBioSuggestion}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="jus-ps-primary" type="button" disabled={bioSaving} onClick={()=>void applySuggestedBio()}>{bioSaving?<LoaderCircle size={14}/>:<Save size={14}/>}Apply to my profile</button><button className="jus-ps-secondary" type="button" onClick={()=>{void navigator.clipboard?.writeText(assistantBioSuggestion);onNotice('Suggested bio copied.')}}>Copy bio</button></div></div>}<small style={{fontSize:10,color:'#718398'}}>AI reads your own profile securely on the server. It never changes settings automatically. Apply a suggested bio only after reviewing it.</small></div>}
         </section>
         {selected?<section className="jus-ps-detail"><button className="jus-ps-secondary" type="button" onClick={()=>setSelected(null)}><ArrowLeft size={13} style={{verticalAlign:'middle'}}/> Back to settings</button><div style={{display:'flex',alignItems:'center',gap:10,marginTop:17}}><span className="jus-ps-setting-icon" style={{width:42,height:42}}><selected.Icon size={20}/></span><div style={{minWidth:0,flex:1}}><h3>{selected.label}</h3><small style={{color:'#8293a6',fontSize:10}}>{selected.name}</small></div>{LIVE_SETTINGS.has(selected.label)?<span className="jus-ps-live">LIVE CONTROL</span>:<span className="jus-ps-preference">PREFERENCE</span>}</div><p>{getDescription(selected.label,selected.name)}</p><div className="jus-ps-detail-toggle"><div><b style={{fontSize:12}}>{isEnabled(selected.label)?'Enabled':'Disabled'}</b><small style={{display:'block',marginTop:4,color:'#7c8da0',fontSize:10}}>{LIVE_SETTINGS.has(selected.label)?'This setting is applied to your profile privacy record.':'This value is stored as an account preference.'}</small></div><button type="button" aria-label={'Toggle '+selected.label} aria-pressed={isEnabled(selected.label)} onClick={()=>toggle(selected.label)} className="jus-ps-switch" style={{border:0,background:isEnabled(selected.label)?'linear-gradient(90deg,#0f766e,#14b8a6)':'#9aa9b8',justifyContent:isEnabled(selected.label)?'flex-end':'flex-start'}}><i/></button></div></section>
         :<><section className="jus-ps-section-head"><div><h3>{query?'Search results':activeGroup[0]}</h3><p>{query?filtered.length+' matching controls':activeGroup[2].length+' settings in this category'}</p></div><span className="jus-ps-live"><CheckCircle2 size={12}/> {dirty?'UNSAVED CHANGES':'READY'}</span></section><section className="jus-ps-grid">{(query?filtered:activeGroup[2].map(label=>({name:active,label,Icon:activeGroup[1]}))).map(item=><button className="jus-ps-setting" type="button" key={item.name+item.label} onClick={()=>openItem(item)}><span className="jus-ps-setting-icon"><item.Icon size={16}/></span><span className="jus-ps-setting-copy"><b>{item.label}</b><small>{LIVE_SETTINGS.has(item.label)?'Live platform control':'Saved preference'}</small></span><span className="jus-ps-setting-icon" style={{width:27,height:27,borderRadius:9,background:'#f1f5f9',color:'#6b8195'}}><ChevronRight size={15}/></span></button>)}</section></>}
