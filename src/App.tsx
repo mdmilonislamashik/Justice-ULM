@@ -1555,13 +1555,43 @@ export default function App() {
       if (viewCountResult.error) setNotice('পোস্ট ভিউ সংখ্যা লোড করা যায়নি: ' + viewCountResult.error.message)
       const viewCountMap = new Map<string, number>((viewCountResult.data || []).map((item: any) => [item.post_id, Number(item.view_count || 0)] as [string, number]))
       rows = rows.map(post => ({ ...post, view_count: viewCountMap.get(post.id) || 0 }))
+      let followedCreatorIds = new Set<string>()
       if (session?.user?.id) {
         const authorIds = [...new Set(rows.map(post => post.user_id).filter(id => id !== session.user.id))]
         if (authorIds.length) {
           const { data: followRows, error: followError } = await supabase.from('follows').select('following_id').eq('follower_id', session.user.id).in('following_id', authorIds)
-          if (followError) setNotice('ফলো অবস্থা লোড করা যায়নি: ' + followError.message)
-          else setFollowedUserIds((followRows || []).map((item: any) => item.following_id))
+          if (followError) { setNotice('ফলো অবস্থা লোড করা যায়নি: ' + followError.message); setFollowedUserIds([]) }
+          else {
+            followedCreatorIds = new Set((followRows || []).map((item: any) => String(item.following_id)))
+            setFollowedUserIds([...followedCreatorIds])
+          }
         } else setFollowedUserIds([])
+      }
+      if (postCollection === 'feed') {
+        const shareCounts = new Map<string, number>()
+        rows.forEach(post => { if (post.shared_post_id) shareCounts.set(post.shared_post_id, (shareCounts.get(post.shared_post_id) || 0) + 1) })
+        const ranked = [...rows].map(post => {
+          const viewCount = Math.max(0, Number(post.view_count || 0))
+          const reactionCount = post.likes?.length || 0
+          const commentCount = post.comments?.length || 0
+          const shareCount = shareCounts.get(post.id) || 0
+          const ageHours = Math.max(0, (Date.now() - new Date(post.created_at).getTime()) / 3600000)
+          const freshness = 16 * Math.exp(-ageHours / 48)
+          const engagementRate = (reactionCount * 2 + commentCount * 3 + shareCount * 4) / (viewCount + 5)
+          const followBoost = followedCreatorIds.has(post.user_id) ? 10 : 0
+          const ownPostBoost = post.user_id === session?.user?.id ? 2 : 0
+          const score = freshness + Math.log1p(viewCount) * 1.2 + Math.min(22, engagementRate * 10) + followBoost + ownPostBoost
+          return { post, score }
+        }).sort((a, b) => b.score - a.score)
+        const diversified: Post[] = []
+        const remaining = [...ranked]
+        while (remaining.length) {
+          const lastAuthor = diversified.length ? diversified[diversified.length - 1].user_id : null
+          let nextIndex = remaining.findIndex(item => item.post.user_id !== lastAuthor)
+          if (nextIndex < 0) nextIndex = 0
+          diversified.push(remaining.splice(nextIndex, 1)[0].post)
+        }
+        rows = diversified
       }
       const taggedIds = [...new Set(rows.flatMap(post => post.tagged_user_ids || []))]
       if (taggedIds.length) {
