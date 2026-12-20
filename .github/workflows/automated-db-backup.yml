@@ -22,7 +22,7 @@ jobs:
       BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Validate required secrets
         shell: bash
@@ -36,14 +36,27 @@ jobs:
         with:
           version: latest
 
+      - name: Normalize database URL for Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Supabase CLI remote URL parser expects the postgres:// scheme.
+          DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | sed 's#^postgresql://#postgres://#')"
+          case "$DB_URL" in
+            postgres://*) ;;
+            *) echo "SUPABASE_DB_URL must be a valid postgres:// or postgresql:// URI"; exit 1 ;;
+          esac
+          echo "::add-mask::$DB_URL"
+          echo "SUPABASE_DB_URL_NORMALIZED=$DB_URL" >> "$GITHUB_ENV"
+
       - name: Dump database roles, schema, and data
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p backup
-          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/roles.sql --role-only
-          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/schema.sql
-          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/data.sql --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          supabase db dump --remote="$SUPABASE_DB_URL_NORMALIZED" -f backup/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL_NORMALIZED" -f backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL_NORMALIZED" -f backup/data.sql --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
           test -s backup/roles.sql
           test -s backup/schema.sql
           test -s backup/data.sql
@@ -55,9 +68,15 @@ jobs:
         run: |
           set -euo pipefail
           tar -czf "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz" -C backup .
-          openssl enc -aes-256-cbc -pbkdf2 -salt -iter 250000             -in "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz"             -out "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz.enc"             -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          openssl enc -aes-256-cbc -pbkdf2 -salt -iter 250000 \
+            -in "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz" \
+            -out "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz.enc" \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
           test -s "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz.enc"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000             -in "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz.enc"             -out "$RUNNER_TEMP/backup-verify.tar.gz"             -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 \
+            -in "$RUNNER_TEMP/justice-ulm-db-backup.tar.gz.enc" \
+            -out "$RUNNER_TEMP/backup-verify.tar.gz" \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
           tar -tzf "$RUNNER_TEMP/backup-verify.tar.gz" >/dev/null
 
       - name: Upload encrypted off-repository backup
