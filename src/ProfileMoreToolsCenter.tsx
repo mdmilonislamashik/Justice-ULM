@@ -3,7 +3,7 @@ import { ArrowLeft, Search, UserRound, ShieldCheck, Eye, Bell, Image, Video, Mes
 import { supabase } from './lib/supabase'
 import ProfileToolEntryManager from './ProfileToolEntryManager'
 
-type Props = { userId:string; initialMetadata:Record<string,unknown>; onClose:()=>void; onEditProfile:()=>void; onOpenProfileSettings:()=>void; onOpenAbout:()=>void; onShare:()=>void; onCopy:()=>void; onRefresh:()=>void; onOpenPhotos:()=>void; onOpenVideos:()=>void; onOpenPosts?:()=>void; onOpenFriends?:()=>void; onOpenMessages?:()=>void; onOpenSaved?:()=>void; onOpenEvents?:()=>void; onOpenCreatorDashboard?:()=>void; onOpenPremium?:()=>void; onOpenSupport?:()=>void; onOpenAdCenter?:()=>void; onNotice:(message:string)=>void }
+type Props = { userId:string; initialMetadata:Record<string,unknown>; onClose:()=>void; onEditProfile:()=>void; onOpenProfileSettings:()=>void; onOpenAbout:()=>void; onShare:()=>void; onCopy:()=>void; onRefresh:()=>void; onOpenPhotos:()=>void; onOpenVideos:()=>void; onOpenPosts?:()=>void; onOpenFriends?:()=>void; onOpenMessages?:()=>void; onOpenSaved?:()=>void; onOpenEvents?:()=>void; onOpenCreatorDashboard?:()=>void; onOpenPremium?:()=>void; onOpenSupport?:()=>void; onOpenAdCenter?:()=>void; onOpenDocuments?:()=>void; onOpenScheduler?:()=>void; onOpenLive?:()=>void; onOpenGroups?:()=>void; onNotice:(message:string)=>void }
 type ToolGroup = {name:string;subtitle:string;Icon:any;items:{label:string;Icon:any;kind?:'name-style'|'action'|'preference';action?:string}[]}
 const GROUPS:ToolGroup[] = [
  {name:'Basic information & identity',subtitle:'Your public identity and profile presentation',Icon:UserRound,items:[
@@ -22,9 +22,9 @@ const GROUPS:ToolGroup[] = [
   {label:'Monetization status',Icon:BarChart3},{label:'Payment method summary',Icon:Wallet},{label:'Earnings overview',Icon:Wallet},{label:Icon:Radio},{label:Icon:Link2},{label:'Membership tier',Icon:Crown},{label:'API keys & webhooks',Icon:KeyRound},{label:'Custom domain badge',Icon:Globe},{label:'Version / changelog',Icon:FileText},{label:'Help & support shortcut',Icon:HelpCircle,kind:'action',action:'support'}]}
 ]
 const ENTRY_TOOL_LABELS = new Set([
- 'Contact preferences','Booking / appointment link','Community membership','Referral card',
- 'Audio / podcast section','Live stream history','Story archive','Highlights carousel',
- 'Documents & file sharing','Blog / article list','Drafts section','Collections / playlists',
+ 'Contact preferences','Booking / appointment link','Referral card',
+ 'Audio / podcast section','Story archive','Highlights carousel',
+ 'Blog / article list','Collections / playlists',
  'Portfolio showcase','Project cards','Skills & tags','Work experience','Educational qualifications',
  'Certifications','Awards & honors','Publications / research','Client reviews','Testimonials',
  'Case study links','Service catalogue','Pricing / package cards','Availability calendar','Resume / CV download',
@@ -45,7 +45,7 @@ const NAME_STYLES: {id:string;label:string;sample:string;font:string;weight:numb
 function AtSignIcon({size=18}:any){return <span style={{fontSize:size,fontWeight:900,lineHeight:1}}>@</span>}
 function BookIcon({size=18}:any){return <FileText size={size}/>}
 function MegaphoneIcon({size=18}:any){return <Radio size={size}/>}
-export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,onEditProfile,onOpenProfileSettings,onOpenAbout,onShare,onCopy,onRefresh,onOpenPhotos,onOpenVideos,onOpenPosts,onOpenFriends,onOpenMessages,onOpenSaved,onOpenEvents,onOpenCreatorDashboard,onOpenPremium,onOpenSupport,onOpenAdCenter,onNotice}:Props){
+export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,onEditProfile,onOpenProfileSettings,onOpenAbout,onShare,onCopy,onRefresh,onOpenPhotos,onOpenVideos,onOpenPosts,onOpenFriends,onOpenMessages,onOpenSaved,onOpenEvents,onOpenCreatorDashboard,onOpenPremium,onOpenSupport,onOpenAdCenter,onOpenDocuments,onOpenScheduler,onOpenLive,onOpenGroups,onNotice}:Props){
  const [active,setActive]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState('')
  const [prefs,setPrefs]=useState<Record<string,boolean>>((initialMetadata.justice_ulm_profile_tools as Record<string,boolean>)||{})
  const [nameStyle,setNameStyle]=useState<string>(String(initialMetadata.profile_name_style||'default'))
@@ -70,6 +70,10 @@ export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,o
   if(tool.label==='Post grid'||tool.label==='Featured / pinned post'||tool.label==='Activity feed'||tool.label==='Recent comments'||tool.label==='Likes & reactions history'){onOpenPosts?.();return}
   if(tool.label==='Mutual connections'||tool.label==='Follower count'||tool.label==='Following count'){onOpenFriends?.();return}
   if(tool.label==='Message button'){onOpenMessages?.();return}
+  if(tool.label==='Documents & file sharing'){onOpenDocuments?.();return}
+  if(tool.label==='Drafts section'){onOpenScheduler?.();return}
+  if(tool.label==='Live stream history'){onOpenLive?.();return}
+  if(tool.label==='Community membership'){onOpenGroups?.();return}
   if(tool.label==='Saved / bookmarked items'){onOpenSaved?.();return}
   if(tool.label==='Participated events'||tool.label==='Invitation history'){onOpenEvents?.();return}
   if(tool.label==='Monetization status'||tool.label==='Earnings overview'||tool.label==='Analytics summary'||tool.label==='Affiliate dashboard'){onOpenCreatorDashboard?.();return}
