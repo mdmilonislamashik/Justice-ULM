@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 
-type Finance = { batches:any[]; applications:any[]; withdrawals:any[]; total_creator_earnings:number; total_paid:number; total_platform_revenue:number };
+type Finance = { batches:any[]; applications:any[]; withdrawals:any[]; total_creator_earnings:number; total_paid:number; total_platform_revenue:number; available_ad_revenue:number };
 const box:CSSProperties={border:"1px solid var(--border,#e5e7eb)",borderRadius:12,padding:13,background:"var(--surface,#fff)"};
 const input:CSSProperties={width:"100%",padding:10,border:"1px solid var(--border,#d0d5dd)",borderRadius:8,background:"var(--surface,#fff)",color:"inherit",font:"inherit"};
 const btn:CSSProperties={border:0,borderRadius:8,padding:"8px 11px",background:"var(--accent,#1d4ed8)",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -10,9 +10,9 @@ const money=(n:number)=>"BDT "+Number(n||0).toLocaleString("en-US",{minimumFract
 const status=(s:string)=>({pending_review:"Under review",approved:"Approved",paid:"Paid",rejected:"Rejected"} as Record<string,string>)[s]||s;
 
 export default function CreatorFinanceAdmin({onNotice}:{onNotice:(s:string)=>void}) {
- const [data,setData]=useState<Finance>({batches:[],applications:[],withdrawals:[],total_creator_earnings:0,total_paid:0,total_platform_revenue:0});
+ const [data,setData]=useState<Finance>({batches:[],applications:[],withdrawals:[],total_creator_earnings:0,total_paid:0,total_platform_revenue:0,available_ad_revenue:0});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- const [gross,setGross]=useState(""),[share,setShare]=useState("70"),[start,setStart]=useState(""),[end,setEnd]=useState(""),[reference,setReference]=useState(""),[note,setNote]=useState("");
+ const [gross,setGross]=useState(""),[start,setStart]=useState(""),[end,setEnd]=useState(""),[reference,setReference]=useState(""),[note,setNote]=useState("");
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return}
   setLoading(true);
@@ -33,15 +33,15 @@ export default function CreatorFinanceAdmin({onNotice}:{onNotice:(s:string)=>voi
  return <section style={{display:"grid",gap:12}}>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:9}}>
    <article style={box}><small>Total Creator Credits</small><h2 style={{margin:"5px 0"}}>{money(data.total_creator_earnings)}</h2></article>
-   <article style={box}><small>Total Paid</small><h2 style={{margin:"5px 0"}}>{money(data.total_paid)}</h2></article><article style={box}><small>Justice ULM Ad Revenue</small><h2 style={{margin:"5px 0"}}>{money(data.total_platform_revenue)}</h2></article>
+   <article style={box}><small>Total Paid</small><h2 style={{margin:"5px 0"}}>{money(data.total_paid)}</h2></article><article style={box}><small>Justice ULM Ad Revenue</small><h2 style={{margin:"5px 0"}}>{money(data.total_platform_revenue)}</h2></article><article style={box}><small>Available Verified Ad Charges</small><h2 style={{margin:"5px 0"}}>{money(data.available_ad_revenue)}</h2></article>
    <article style={box}><small>Pending Withdrawals</small><h2 style={{margin:"5px 0"}}>{data.withdrawals.filter(w=>w.status==="pending_review").length}</h2></article>
   </div>
   <section style={box}><h3 style={{marginTop:0}}>Creator Monetization Applications</h3>{data.applications.length?data.applications.map(a=><article key={a.id} style={{padding:"10px 0",borderBottom:"1px solid var(--border,#e5e7eb)"}}><b>{a.creator?.display_name||a.creator?.username||a.user_id}</b><div style={{fontSize:12,color:"var(--muted,#667085)"}}>Followers: {a.follower_count_at_apply} · Watch time: {a.watch_hours_30d_at_apply} hours · {status(a.status)}</div><small>{new Date(a.submitted_at).toLocaleString("en-US")}</small>{a.review_note&&<p>{a.review_note}</p>}{["pending_review","rejected"].includes(a.status)&&<div style={{display:"flex",gap:7,marginTop:8,flexWrap:"wrap"}}><button style={btn} disabled={busy} onClick={()=>void act({action:"admin_review_monetization",application_id:a.id,decision:"approved"})}>Approve</button><button style={{...btn,background:"#b42318"}} disabled={busy} onClick={()=>{const note=window.prompt("Enter the rejection reason:")||"";if(note)void act({action:"admin_review_monetization",application_id:a.id,decision:"rejected",note})}}>Rejected</button></div>}</article>):<p>No monetization applications yet.</p>}</section>
-  <form style={{...box,display:"grid",gap:9}} onSubmit={e=>{e.preventDefault();void act({action:"admin_distribute_revenue",gross_amount:Number(gross),creator_share_pct:Number(share),period_start:start,period_end:end,reference,note})}}>
+  <form style={{...box,display:"grid",gap:9}} onSubmit={e=>{e.preventDefault();void act({action:"admin_distribute_revenue",gross_amount:Number(gross),creator_share_pct:70,period_start:start,period_end:end,reference,note})}}>
    <h3 style={{margin:0}}>Verified Ad Revenue Distribution</h3>
-   <p style={{fontSize:12,color:"var(--muted,#667085)",margin:0}}>Enter only revenue actually received from an ad network or sponsor. The creator share is distributed among approved creators in proportion to eligible watch time during the selected period. The remainder is Justice ULM platform revenue.</p>
-   <label style={{fontSize:12}}>Total Revenue Received (BDT)<input style={input} type="number" min="0.01" step="0.01" value={gross} onChange={e=>setGross(e.target.value)} required/></label>
-   <label style={{fontSize:12}}>Creator Pool (%)<input style={input} type="number" min="0" max="100" step="0.01" value={share} onChange={e=>setShare(e.target.value)} required/></label>
+   <p style={{fontSize:12,color:"var(--muted,#667085)",margin:0}}>Only paid advertiser campaigns with admin-verified payments and recorded daily charges are eligible. The server checks the exact unallocated charge total for the selected period and prevents the same charge from being distributed twice. Approved creators share 70% in proportion to eligible watch time; Justice ULM retains 30%.</p>
+   <label style={{fontSize:12}}>Verified Ad Charges in Selected Period (BDT)<input style={input} type="number" min="0.01" step="0.01" value={gross} onChange={e=>setGross(e.target.value)} required/></label>
+   <label style={{fontSize:12}}>Creator Pool (%)<input style={input} type="number" value="70" readOnly aria-readonly="true"/></label>
    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}><label style={{fontSize:12}}>Start Date<input style={input} type="date" value={start} onChange={e=>setStart(e.target.value)} required/></label><label style={{fontSize:12}}>End Date<input style={input} type="date" value={end} onChange={e=>setEnd(e.target.value)} required/></label></div>
    <label style={{fontSize:12}}>Unique Reference<input style={input} value={reference} onChange={e=>setReference(e.target.value)} placeholder="Ad network payout / invoice ID" required/></label>
    <label style={{fontSize:12}}>Notes (optional)<input style={input} value={note} onChange={e=>setNote(e.target.value)}/></label>
