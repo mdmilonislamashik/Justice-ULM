@@ -63,6 +63,7 @@ jobs:
           test -s backup/data.sql
           date -u +'%Y-%m-%dT%H:%M:%SZ' > backup/created-at.txt
           sha256sum backup/*.sql > backup/SHA256SUMS
+          (cd backup && sha256sum -c SHA256SUMS)
 
       - name: Encrypt backup archive
         shell: bash
@@ -79,6 +80,9 @@ jobs:
             -out "$RUNNER_TEMP/backup-verify.tar.gz" \
             -pass env:BACKUP_ENCRYPTION_PASSPHRASE
           tar -tzf "$RUNNER_TEMP/backup-verify.tar.gz" >/dev/null
+          mkdir -p "$RUNNER_TEMP/backup-verify-extracted"
+          tar -xzf "$RUNNER_TEMP/backup-verify.tar.gz" -C "$RUNNER_TEMP/backup-verify-extracted"
+          (cd "$RUNNER_TEMP/backup-verify-extracted" && sha256sum -c SHA256SUMS)
 
       - name: Upload encrypted off-repository backup
         uses: actions/upload-artifact@v4
