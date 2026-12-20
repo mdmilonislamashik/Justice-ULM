@@ -38,7 +38,9 @@ Deno.serve(async (req: Request) => {
   try {
     if (action === "serve") {
       const placement = String(body.placement || "feed");
-      if (!["feed", "stories", "sidebar", "reels", "video"].includes(placement)) return reply({ success: false, error: "বিজ্ঞাপনের স্থান সঠিক নয়।" }, 400);\n      const creatorId = String(body.creator_id || "");\n      if (["reels", "video"].includes(placement) && !uuid(creatorId)) return reply({ success: false, error: "এই বিজ্ঞাপনের জন্য Creator ID প্রয়োজন।" }, 400);
+      if (!["feed", "stories", "sidebar", "reels", "video"].includes(placement)) return reply({ success: false, error: "বিজ্ঞাপনের স্থান সঠিক নয়।" }, 400);
+      const creatorId = String(body.creator_id || "");
+      if (["reels", "video"].includes(placement) && !uuid(creatorId)) return reply({ success: false, error: "এই বিজ্ঞাপনের জন্য Creator ID প্রয়োজন।" }, 400);
       const { data: membership, error: membershipError } = await caller.rpc("get_my_premium_membership");
       if (membershipError) throw membershipError;
       if (membership?.is_premium === true) return reply({ success: true, ads: [], premium_ad_free: true });
