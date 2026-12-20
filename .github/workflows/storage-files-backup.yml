@@ -1,0 +1,136 @@
+name: Justice ULM encrypted Storage files backup
+
+on:
+  schedule:
+    - cron: '53 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: justice-ulm-storage-backup
+  cancel-in-progress: false
+
+jobs:
+  storage-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SUPABASE_URL: https://eiavsgovdwhvccanxoup.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "Missing SUPABASE_SERVICE_ROLE_KEY secret"; exit 1; }
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || { echo "Missing BACKUP_ENCRYPTION_PASSPHRASE secret"; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Download every Storage object and build manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/justice-ulm-storage-backup"
+          npm install --no-save @supabase/supabase-js@2
+          node --input-type=module <<'NODE'
+          import { createClient } from '@supabase/supabase-js';
+          import { mkdir, writeFile } from 'node:fs/promises';
+          import path from 'node:path';
+
+          const root = path.resolve(process.env.RUNNER_TEMP, 'justice-ulm-storage-backup');
+          const client = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+          const { data: buckets, error: bucketError } = await client.storage.listBuckets();
+          if (bucketError) throw bucketError;
+          if (!buckets) throw new Error('Storage bucket listing returned no data');
+
+          const manifest = { created_at: new Date().toISOString(), project_url: process.env.SUPABASE_URL, buckets: [], files: [] };
+          const safePath = (bucket, objectPath) => {
+            const destination = path.resolve(root, bucket, ...objectPath.split('/'));
+            if (!destination.startsWith(root + path.sep)) throw new Error('Unsafe object path detected');
+            return destination;
+          };
+
+          async function walk(bucket, prefix = '') {
+            const limit = 100;
+            for (let offset = 0; ; offset += limit) {
+              const { data, error } = await client.storage.from(bucket.name).list(prefix, {
+                limit, offset, sortBy: { column: 'name', order: 'asc' }
+              });
+              if (error) throw new Error('List failed for ' + bucket.name + '/' + prefix + ': ' + error.message);
+              for (const item of data ?? []) {
+                const objectPath = prefix ? prefix + '/' + item.name : item.name;
+                if (item.id === null && item.metadata === null) {
+                  await mkdir(safePath(bucket.name, objectPath), { recursive: true });
+                  await walk(bucket, objectPath);
+                } else {
+                  const { data: blob, error: downloadError } = await client.storage.from(bucket.name).download(objectPath);
+                  if (downloadError) throw new Error('Download failed for ' + bucket.name + '/' + objectPath + ': ' + downloadError.message);
+                  const destination = safePath(bucket.name, objectPath);
+                  await mkdir(path.dirname(destination), { recursive: true });
+                  const bytes = Buffer.from(await blob.arrayBuffer());
+                  await writeFile(destination, bytes);
+                  manifest.files.push({
+                    bucket: bucket.name,
+                    path: objectPath,
+                    size_bytes: bytes.length,
+                    content_type: item.metadata?.mimetype ?? null,
+                    last_modified: item.updated_at ?? item.created_at ?? null
+                  });
+                }
+              }
+              if (!data || data.length < limit) break;
+            }
+          }
+
+          for (const bucket of buckets) {
+            manifest.buckets.push({
+              name: bucket.name,
+              public: bucket.public,
+              file_size_limit: bucket.file_size_limit ?? null,
+              allowed_mime_types: bucket.allowed_mime_types ?? null
+            });
+            await mkdir(path.join(root, bucket.name), { recursive: true });
+            await walk(bucket);
+          }
+
+          await writeFile(path.join(root, 'manifest.json'), JSON.stringify(manifest, null, 2));
+          console.log('Downloaded ' + manifest.files.length + ' Storage objects across ' + buckets.length + ' buckets.');
+          NODE
+          test -s "$RUNNER_TEMP/justice-ulm-storage-backup/manifest.json"
+          (cd "$RUNNER_TEMP/justice-ulm-storage-backup" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd "$RUNNER_TEMP/justice-ulm-storage-backup" && sha256sum -c SHA256SUMS)
+
+      - name: Encrypt and verify Storage archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -czf "$RUNNER_TEMP/justice-ulm-storage-backup.tar.gz" -C "$RUNNER_TEMP/justice-ulm-storage-backup" .
+          openssl enc -aes-256-cbc -pbkdf2 -salt -iter 250000 \
+            -in "$RUNNER_TEMP/justice-ulm-storage-backup.tar.gz" \
+            -out "$RUNNER_TEMP/justice-ulm-storage-backup.tar.gz.enc" \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 \
+            -in "$RUNNER_TEMP/justice-ulm-storage-backup.tar.gz.enc" \
+            -out "$RUNNER_TEMP/storage-verify.tar.gz" \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          mkdir -p "$RUNNER_TEMP/storage-verify"
+          tar -xzf "$RUNNER_TEMP/storage-verify.tar.gz" -C "$RUNNER_TEMP/storage-verify"
+          (cd "$RUNNER_TEMP/storage-verify" && sha256sum -c SHA256SUMS)
+
+      - name: Upload encrypted Storage backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: justice-ulm-storage-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/justice-ulm-storage-backup.tar.gz.enc
+          if-no-files-found: error
+          retention-days: 30
