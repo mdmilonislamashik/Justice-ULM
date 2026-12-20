@@ -41,6 +41,11 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
   const [commentBusy, setCommentBusy] = useState(false)
   const recorded = useRef<Set<string>>(new Set())
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({})
+  const watchSessionId = useRef<string | null>(null)
+  const watchSessionPostId = useRef<string | null>(null)
+  const watchStartedAt = useRef(0)
+  const watchStarting = useRef(false)
+  const watchCompleting = useRef(false)
 
   const load = useCallback(async () => {
     if (!supabase) { setError('সার্ভার সংযোগ পাওয়া যায়নি।'); setLoading(false); return }
@@ -256,6 +261,38 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
     }
   }
 
+  async function startCreatorWatchSession(reel: Reel, el: HTMLVideoElement) {
+    if (!supabase || el.paused || document.visibilityState !== 'visible' || watchSessionId.current || watchStarting.current || watchCompleting.current) return
+    watchStarting.current = true
+    const { data, error } = await supabase.rpc('start_creator_video_watch', { p_post_id: reel.id, p_current_time: Number(el.currentTime.toFixed(3)) })
+    watchStarting.current = false
+    if (error) { console.warn('Could not start verified Reel watch session:', error.message); return }
+    if (data && !el.paused && document.visibilityState === 'visible') { watchSessionId.current = String(data); watchSessionPostId.current = reel.id; watchStartedAt.current = Date.now() }
+  }
+
+  async function completeCreatorWatchSession(reel: Reel, el: HTMLVideoElement, restart: boolean) {
+    if (!supabase || !watchSessionId.current || watchSessionPostId.current !== reel.id || watchCompleting.current) return
+    const sessionId = watchSessionId.current
+    watchSessionId.current = null
+    watchSessionPostId.current = null
+    watchCompleting.current = true
+    const { error } = await supabase.rpc('complete_creator_video_watch', { p_session_id: sessionId, p_current_time: Number(el.currentTime.toFixed(3)) })
+    watchCompleting.current = false
+    if (error) console.warn('Verified Reel watch segment was not recorded:', error.message)
+    if (restart && !el.paused && document.visibilityState === 'visible') await startCreatorWatchSession(reel, el)
+  }
+
+  async function trackCreatorWatchProgress(reel: Reel, el: HTMLVideoElement) {
+    if (watchSessionPostId.current === reel.id && watchSessionId.current && Date.now() - watchStartedAt.current >= 15000) await completeCreatorWatchSession(reel, el, true)
+    else if (!watchSessionId.current && !watchStarting.current && !watchCompleting.current && !el.paused) await startCreatorWatchSession(reel, el)
+  }
+
+  useEffect(() => () => {
+    const postId = watchSessionPostId.current
+    const sessionId = watchSessionId.current
+    const videoEl = postId ? videoRefs.current[postId] : null
+    if (supabase && postId && sessionId && videoEl) void supabase.rpc('complete_creator_video_watch', { p_session_id: sessionId, p_current_time: Number(videoEl.currentTime.toFixed(3)) })
+  }, [])
   async function recordView(reel: Reel, el: HTMLVideoElement) {
     if (!supabase || (!el.ended && recorded.current.has(reel.id)) || el.currentTime < 2) return
     recorded.current.add(reel.id)
@@ -345,7 +382,7 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       <div className="reels-layout">
         <section className="reels-stream" aria-label="Reels feed">
           {reels.length ? reels.map((reel,index) => <div className="reel-sequence" key={reel.id}><article className="reel-card" id={'reel-' + reel.id} data-reel-id={reel.id} key={reel.id} onMouseEnter={() => setActive(index)}>
-            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url || undefined} poster={reel.reel_cover_url || undefined} preload={index === active ? 'auto' : Math.abs(index - active) === 1 ? 'metadata' : 'none'} controls playsInline muted={muted} onVolumeChange={e => setMuted(e.currentTarget.muted)} onPlay={() => setActive(index)} onTimeUpdate={e => void recordView(reel,e.currentTarget)} onEnded={e => { void recordView(reel,e.currentTarget); const next = reels[index + 1]; if (next) { setActive(index + 1); document.getElementById('reel-' + next.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) } }} />
+            <video ref={el => { videoRefs.current[reel.id] = el }} className="reel-video" src={reel.media_url || undefined} poster={reel.reel_cover_url || undefined} preload={index === active ? 'auto' : Math.abs(index - active) === 1 ? 'metadata' : 'none'} controls playsInline muted={muted} onVolumeChange={e => setMuted(e.currentTarget.muted)} onPlay={e => { setActive(index); void startCreatorWatchSession(reel,e.currentTarget) }} onTimeUpdate={e => { void recordView(reel,e.currentTarget); void trackCreatorWatchProgress(reel,e.currentTarget) }} onPause={e => { void completeCreatorWatchSession(reel,e.currentTarget,false) }} onEnded={e => { void recordView(reel,e.currentTarget); void completeCreatorWatchSession(reel,e.currentTarget,false); const next = reels[index + 1]; if (next) { setActive(index + 1); document.getElementById('reel-' + next.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) } }} />
             <div className="reel-overlay"><div className="reel-user"><span className="reel-avatar">{reel.profiles?.avatar_url ? <img src={reel.profiles.avatar_url} alt=""/> : (name(reel)[0] || 'J')}</span><span>{name(reel)}</span></div>{reel.content && <p className="reel-caption">{reel.content}</p>}{reel.reel_audio_title && <small>♫ {reel.reel_audio_title}</small>}</div>
             <div className="reel-side-actions"><button onClick={() => void toggleLike(reel)} aria-label="Like"><Heart fill={liked[reel.id] ? '#fb7185' : 'none'} color={liked[reel.id] ? '#fb7185' : 'white'}/></button><small>{reel.likes?.length || 0}</small><button onClick={() => void openComments(reel)} aria-label="Comments"><MessageCircle/></button><small>{reel.comments?.length || 0}</small><button onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute videos" : "Mute videos"} title={muted ? "Turn sound on" : "Mute sound"}>{muted ? <VolumeX/> : <Volume2/>}</button><small>{count(reel.reel_stats).toLocaleString()}</small><button onClick={async () => { const url = window.location.origin + '/#/reels?reel=' + reel.id; try { if (navigator.share) await navigator.share({ title: 'JUSTICE ULM Reel', url }); else { await navigator.clipboard.writeText(url); onNotice('Reel লিংক কপি হয়েছে।'); } } catch (err) { if (!(err instanceof Error && err.name === 'AbortError')) onNotice('Reel শেয়ার করা যায়নি।'); } }} aria-label="Share"><Share2/></button><small>Share</small></div>
           </article>{(index === 0 || (index + 1) % 4 === 0) && <SponsoredAdSlot userId={userId} placement="stories"/>}</div>) : <div className="reels-empty"><div className="reels-empty-icon"><Clapperboard size={30}/></div><h2>এখনো কোনো Reel নেই</h2><p>প্রথম ছোট ভিডিওটি প্রকাশ করে কমিউনিটির সঙ্গে শেয়ার করুন।</p><button className="reels-action" style={{margin:'14px auto 0'}} onClick={() => setShowComposer(true)}><Plus size={17}/> প্রথম Reel তৈরি করুন</button></div>}
