@@ -20,10 +20,14 @@ export function PremiumManualPaymentUser({ onNotice }: { onNotice: (message: str
   const [history,setHistory]=useState<Submission[]>([]);
   const load=useCallback(async()=>{
     if(!supabase)return;
-    const {data,error}=await supabase.functions.invoke("premium-manual-payments",{body:{action:"methods"}});
-    if(error||!data?.success){onNotice(data?.error||error?.message||"Payment methods load করা যায়নি।");return;}
-    setMethods(data.methods||[]);
-    if(data.methods?.length)setMethodId((old:string)=>old||data.methods[0].id);
+    const [methodResult,historyResult]=await Promise.all([
+      supabase.functions.invoke("premium-manual-payments",{body:{action:"methods"}}),
+      supabase.functions.invoke("premium-manual-payments",{body:{action:"my_submissions"}})
+    ]);
+    if(methodResult.error||!methodResult.data?.success){onNotice(methodResult.data?.error||methodResult.error?.message||"Payment methods load করা যায়নি।");return;}
+    setMethods(methodResult.data.methods||[]);
+    setHistory(historyResult.data?.success?(historyResult.data.submissions||[]):[]);
+    if(methodResult.data.methods?.length)setMethodId((old:string)=>old||methodResult.data.methods[0].id);
   },[onNotice]);
   useEffect(()=>{void load()},[load]);
   async function submit(e:React.FormEvent){
@@ -35,6 +39,7 @@ export function PremiumManualPaymentUser({ onNotice }: { onNotice: (message: str
     if(error||!data?.success){onNotice(data?.error||error?.message||"Payment submission failed.");return;}
     onNotice(data.message||"Payment submission sent.");
     setSender("");setTxn("");setReceipt("");
+    await load();
   }
   const price=plan==="premium_yearly"?999:99;
   return <section style={{...panel,display:"grid",gap:11}}>
@@ -51,6 +56,15 @@ export function PremiumManualPaymentUser({ onNotice }: { onNotice: (message: str
       </form>
     </>}
     <small style={{color:"var(--muted,#667085)",lineHeight:1.5}}>সতর্কতা: টাকা পাঠানোর আগে নম্বর ও পরিমাণ যাচাই করুন। PIN, OTP বা পাসওয়ার্ড কখনো দেবেন না। জমা দিলেই Premium চালু হবে না।</small>
+    <div style={{display:"grid",gap:8,marginTop:4}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><b>আমার পেমেন্টের অবস্থা</b><button type="button" style={button} onClick={()=>void load()}>Refresh</button></div>
+      {!history.length?<small style={{color:"var(--muted,#667085)"}}>এখনো কোনো পেমেন্ট আবেদন নেই।</small>:history.map(item=><article key={item.id} style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:4,fontSize:13}}>
+        <b>{item.plan_code==="premium_yearly"?"Yearly":"Monthly"} · ৳{item.amount_bdt}</b>
+        <span>TxnID: {item.transaction_reference}</span>
+        <span>জমা: {new Date(item.created_at).toLocaleString()} · <b>{item.status==="approved"?"অনুমোদিত":item.status==="rejected"?"বাতিল":"যাচাইাধীন"}</b></span>
+        {item.admin_note&&<small>Admin note: {item.admin_note}</small>}
+      </article>)}
+    </div>
   </section>;
 }
 
