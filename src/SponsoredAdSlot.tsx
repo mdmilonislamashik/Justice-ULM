@@ -12,7 +12,7 @@ type SponsoredAd = {
   audience_location: string;
 };
 
-export default function SponsoredAdSlot({ userId, placement = "feed" }: { userId: string; placement?: "feed" | "stories" | "sidebar" }) {
+export default function SponsoredAdSlot({ userId, placement = "feed", creatorId }: { userId: string; placement?: "feed" | "stories" | "sidebar" | "reels" | "video"; creatorId?: string }) {
   const [ad, setAd] = useState<SponsoredAd | null>(null);
   const [loading, setLoading] = useState(true);
   const [failedImage, setFailedImage] = useState(false);
@@ -30,13 +30,13 @@ export default function SponsoredAdSlot({ userId, placement = "feed" }: { userId
       const { data: membership } = await supabase.rpc("get_my_premium_membership");
       if (!live) return;
       if (membership?.is_premium === true) { setAd(null); setLoading(false); return; }
-      const { data, error } = await supabase.functions.invoke("ads-api", { body: { action: "serve", placement } });
+      const { data, error } = await supabase.functions.invoke("ads-api", { body: { action: "serve", placement, creator_id: creatorId || null } });
       if (!live) return;
       if (error || !data?.success) { setAd(null); return; }
       setAd((data.ads || [])[0] || null);
     })().catch(() => { if (live) setAd(null); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [userId, placement]);
+  }, [userId, placement, creatorId]);
 
   useEffect(() => {
     if (!ad || !slotRef.current || !supabase || impressionSent.current) return;
