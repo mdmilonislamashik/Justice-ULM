@@ -142,6 +142,10 @@ async function canViewMedia(admin: any, fileObject: any, viewerId: string, allow
   return false;
 }
 const appUrl = () => (Deno.env.get("APP_BASE_URL") || "https://justice-ulm.vercel.app").replace(/\/$/, "");
+
+// Short-lived in-memory cache avoids repeating the account lookup for each video byte-range request.
+// The five-second TTL bounds the delay before an administrator disabling an account takes effect.
+const driveAccountCache = new Map<string, { expiresAt: number; account: any }>();
 const redirectUri = () => Deno.env.get("GOOGLE_DRIVE_REDIRECT_URI") ||
   Deno.env.get("SUPABASE_URL") + "/functions/v1/drive-storage";
 
@@ -212,11 +216,20 @@ Deno.serve(async (req: Request) => {
         const range = req.headers.get("Range"); if (range) upstreamHeaders.Range = range;
         const upstream = await fetch(signed.signedUrl, { headers: upstreamHeaders });
         if (!upstream.ok && upstream.status !== 206) return new Response("Stored media fetch failed.", { status: upstream.status, headers: { "Cache-Control": "no-store" } });
-        const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" });
+        const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, max-age=120", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" });
         for (const key of ["Content-Length", "Content-Range"]) { const value = upstream.headers.get(key); if (value) responseHeaders.set(key, value); }
         return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
       }
-      const { data: account, error: accountError } = await admin.from("storage_drive_accounts").select("id,encrypted_access_token,encrypted_refresh_token,token_expires_at").eq("id", fileObject.drive_account_id).eq("enabled", true).eq("status", "connected").maybeSingle();
+      const accountCacheKey = String(fileObject.drive_account_id || "");
+      const cachedAccount = driveAccountCache.get(accountCacheKey);
+      let account: any = cachedAccount && cachedAccount.expiresAt > Date.now() ? cachedAccount.account : null;
+      let accountError: any = null;
+      if (!account) {
+        const accountResult = await admin.from("storage_drive_accounts").select("id,encrypted_access_token,encrypted_refresh_token,token_expires_at").eq("id", fileObject.drive_account_id).eq("enabled", true).eq("status", "connected").maybeSingle();
+        account = accountResult.data;
+        accountError = accountResult.error;
+        if (!accountError && account) driveAccountCache.set(accountCacheKey, { expiresAt: Date.now() + 5_000, account });
+      }
       if (accountError || !account) return new Response("Drive account unavailable.", { status: 503 });
       let accessToken = account.encrypted_access_token ? await decrypt(account.encrypted_access_token) : "";
       if (!account.token_expires_at || new Date(account.token_expires_at).getTime() < Date.now() + 60_000) {
@@ -225,13 +238,18 @@ Deno.serve(async (req: Request) => {
         const refreshed = await refreshedResponse.json();
         if (!refreshedResponse.ok || !refreshed.access_token) throw new Error("Google Drive access token refresh failed.");
         accessToken = refreshed.access_token;
-        await admin.from("storage_drive_accounts").update({ encrypted_access_token: await encrypt(accessToken), token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString() }).eq("id", account.id);
+        const encryptedAccessToken = await encrypt(accessToken);
+        const tokenExpiresAt = new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString();
+        const { error: tokenSaveError } = await admin.from("storage_drive_accounts").update({ encrypted_access_token: encryptedAccessToken, token_expires_at: tokenExpiresAt }).eq("id", account.id);
+        if (tokenSaveError) throw new Error("Google Drive access token could not be saved.");
+        account = { ...account, encrypted_access_token: encryptedAccessToken, token_expires_at: tokenExpiresAt };
+        driveAccountCache.set(accountCacheKey, { expiresAt: Date.now() + 5_000, account });
       }
       const headers: Record<string, string> = { Authorization: "Bearer " + accessToken };
       const range = req.headers.get("Range"); if (range) headers.Range = range;
       const upstream = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileObject.external_file_id) + "?alt=media", { headers });
       if (!upstream.ok && upstream.status !== 206) return new Response("Google Drive media fetch failed.", { status: upstream.status });
-      const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, no-store", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" });
+      const responseHeaders = new Headers({ "Content-Type": fileObject.mime_type || "application/octet-stream", "Cache-Control": "private, max-age=120", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges" });
       for (const key of ["Content-Length", "Content-Range"]) { const value = upstream.headers.get(key); if (value) responseHeaders.set(key, value); }
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch (error) { return new Response(error instanceof Error ? error.message : "Media unavailable.", { status: 401, headers: { "Cache-Control": "no-store" } }); }
@@ -239,8 +257,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
   const authorizationHeader = (req.headers.get("Authorization") || "").trim();
   const bearerMatch = authorizationHeader.match(/^Bearer\s+(\S+)$/i);
-  const authorization = bearerMatch ? `Bearer ${bearerMatch[1]}` : "";
-  // Treat the HTTP Bearer scheme case-insensitively; some clients/proxies normalize its casing.
+  const authorization = bearerMatch ? \`Bearer \${bearerMatch[1]}\` : "";
   // Anonymous media tickets are restricted to explicitly public, fully linked posts/Reels.
   // The media endpoint rechecks the same audience policy on every request and never exposes a Drive URL.
   if (!authorization.startsWith("Bearer ")) {
@@ -530,7 +547,7 @@ Deno.serve(async (req: Request) => {
       }
       if (!fileObjectId && postId) {
         const { data: linked, error: linkedError } = await admin.from("storage_file_objects")
-          .select("id").eq("related_entity_id", postId).eq("upload_status", "complete")
+          .select("id").eq("related_entity_id", postId).eq("related_entity_type", "post").eq("provider", "supabase").eq("bucket", "post-media").eq("upload_status", "complete")
           .order("created_at", { ascending: false }).limit(1).maybeSingle();
         if (linkedError) return json({ success: false, error: "Post media record could not be checked." }, 500);
         fileObjectId = linked?.id || "";
