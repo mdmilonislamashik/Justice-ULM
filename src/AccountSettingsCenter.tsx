@@ -64,6 +64,7 @@ export default function AccountSettingsCenter({ userId, isAdmin, onOpenProfileSe
 .account-settings-hub .hub-group-head h3{margin:0;font-size:13px;font-weight:850;color:#304361}
 .account-settings-hub .hub-group-head p{margin:3px 0 0;font-size:10px;color:#8592a7}
 .account-settings-hub .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.account-settings-hub .hub-group:first-of-type .hub-grid{grid-template-columns:minmax(0,1fr)}
 .account-settings-hub .hub-card{display:flex;align-items:center;gap:10px;min-width:0;min-height:76px;padding:11px;border:1px solid #e5eaf2;border-radius:15px;background:linear-gradient(145deg,#fff,#fcfdff);color:#2a3e5b;text-align:left;box-shadow:0 3px 11px rgba(27,45,76,.035);cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
 .account-settings-hub .hub-card:hover{transform:translateY(-2px);border-color:#cbd4f4;box-shadow:0 8px 18px rgba(50,65,125,.08)}
 .account-settings-hub .hub-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #e7ebff;border-radius:12px;background:linear-gradient(145deg,#f2f4ff,#e9edff);color:#5b69bb}
