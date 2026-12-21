@@ -2582,6 +2582,9 @@ export default function App() {
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className={'settings-modal'+(session?' settings-modal-expanded':'')} role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> Account settings</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="Close"><X size={20}/></button></div>
       {session ? <>
+        <div className="account-settings-extra"><Suspense fallback={<JusticeLoading label="Loading"/>}><AccountSettingsCenter userId={session.user.id} isAdmin={isPlatformAdmin} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={(tab = 'Profile') => { setActiveProfileSettingsTab(tab); setShowSettings(false); setShowProfileSettings(true); }} onOpenSection={(section) => { setShowSettings(false); setActiveSocialSection(section); }} onNotice={setNotice} /></Suspense></div>
+        <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>Log out</span></button>
+      </> : <>
         <div className="auth-brand-panel">
           <div className="auth-brand-symbol"><Scale size={38}/></div>
           <span className="auth-brand-kicker">JUSTICE ULM · SOCIAL NETWORK</span>
@@ -2609,9 +2612,6 @@ export default function App() {
           <div className="auth-legal-note"><LockKeyhole size={13}/> Keep your login information secure.</div>
         </div>
       </>}
-
-      {session && <div className="account-settings-extra"><Suspense fallback={<JusticeLoading label="Loading"/>}><AccountSettingsCenter userId={session.user.id} isAdmin={isPlatformAdmin} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={(tab = 'Profile') => { setActiveProfileSettingsTab(tab); setShowSettings(false); setShowProfileSettings(true); }} onOpenSection={(section) => { setShowSettings(false); setActiveSocialSection(section); }} onNotice={setNotice} /></Suspense></div>}
-      {session && <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>Log out</span></button>}
     </section></div>}
     {showProfileSettings && session && <div className="profile-page-backdrop"><section className="profile-settings-page" role="dialog" aria-modal="true" aria-labelledby="profile-settings-title">
       <div className="profile-page-heading"><button type="button" className="profile-back-btn" onClick={() => { setShowProfileSettings(false); setShowSettings(true) }}>‹ <span>Back to settings</span></button><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="profile-settings-title"><UserRound size={21}/> Account settings</h2></div><button type="button" className="close-btn" onClick={() => setShowProfileSettings(false)} aria-label="Close settings"><X size={20}/></button></div>
