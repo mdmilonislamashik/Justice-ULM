@@ -207,49 +207,32 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
 @media(max-width:360px){.jus-ps-grid{gap:6px}.jus-ps-setting{min-height:54px;padding:7px;gap:6px}.jus-ps-setting-icon{width:25px;height:25px}.jus-ps-setting-copy b{font-size:9px}}
 
 
-`}
-/* Premium clean settings refinement */
-.jus-profile-settings{background:radial-gradient(ellipse at 8% 0%,rgba(103,123,205,.08),transparent 35%),linear-gradient(180deg,#f5f7fc 0%,#f8faff 100%)!important;color:#1b2d48!important}
+
+/* Refined responsive profile settings */
+.jus-profile-settings{background:radial-gradient(ellipse at 8% 0%,rgba(103,123,205,.08),transparent 35%),linear-gradient(180deg,#f5f7fc,#f8faff)!important;color:#1b2d48!important}
 .jus-ps-header{min-height:60px;padding-top:10px;padding-bottom:10px;border-bottom-color:#e4eaf3;background:rgba(255,255,255,.96);box-shadow:0 4px 18px rgba(27,45,76,.055)}
 .jus-ps-brand{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#f0f2ff,#e5eaff);border-color:#dfe5ff;color:#5968bc}
 .jus-ps-header h2{font-size:17px!important;letter-spacing:-.35px}
 .jus-ps-close{width:38px;height:38px;border-radius:12px;background:#f7f8fc;border-color:#e4e9f2}
 .jus-ps-layout{gap:16px;padding:16px}
-.jus-ps-side,.jus-ps-main{scrollbar-color:#cbd5e1 transparent;scrollbar-width:thin}
 .jus-ps-search input{min-height:44px;border-radius:13px;border-color:#dfe6f0;background:#fff;box-shadow:0 3px 10px rgba(27,45,76,.035);font-size:13px}
 .jus-ps-category{min-height:43px;padding:10px 11px;border-radius:12px;border-color:#e5eaf2;background:rgba(255,255,255,.92);box-shadow:0 2px 7px rgba(27,45,76,.025)}
 .jus-ps-category[aria-current=true]{border-color:#cfd6fa;background:linear-gradient(110deg,#f2f4ff,#fff);box-shadow:inset 3px 0 #6875ca,0 4px 12px rgba(77,91,170,.07)}
 .jus-ps-category span{font-size:12px}
-.jus-ps-category small{min-width:22px;padding:3px 5px;text-align:center;border-radius:7px;background:#f1f4f9;color:#78869b}
 .jus-ps-profile,.jus-ps-assistant{padding:13px 14px;border-color:#e5eaf2;border-radius:16px;background:linear-gradient(145deg,#fff,#fcfdff);box-shadow:0 4px 14px rgba(27,45,76,.04)}
 .jus-ps-avatar{width:44px;height:44px;border-radius:13px;border:1px solid #e3e8fb;background:linear-gradient(145deg,#f0f2ff,#e8edff);color:#5968b9}
-.jus-ps-profile h3{font-size:14px;color:#203550}
-.jus-ps-profile p{font-size:11px}
-.jus-ps-live,.jus-ps-preference{padding:5px 8px;border-radius:999px;font-size:9px;letter-spacing:.25px}
-.jus-ps-section-head{padding:2px 2px 0}
-.jus-ps-section-head h3{font-size:15px;letter-spacing:-.2px;color:#213653}
-.jus-ps-grid{gap:11px}
 .jus-ps-setting{position:relative;min-height:66px;padding:11px;border-radius:15px;border-color:#e5eaf2;background:linear-gradient(145deg,#fff,#fcfdff);box-shadow:0 3px 11px rgba(27,45,76,.04);gap:10px}
-.jus-ps-setting:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:3px;background:linear-gradient(90deg,#6675c9,#a6b0ef);opacity:0;transition:opacity .18s ease}
 .jus-ps-setting:hover{transform:translateY(-2px);border-color:#cbd3f5;background:#fff;box-shadow:0 9px 20px rgba(50,65,125,.085)}
-.jus-ps-setting:hover:after{opacity:1}
 .jus-ps-setting-icon{width:34px;height:34px;border:1px solid #e6eaff;border-radius:11px;background:linear-gradient(145deg,#f2f4ff,#e9edff);color:#5c6abd}
 .jus-ps-setting-copy b{font-size:11px;line-height:1.4;color:#273b59}
-.jus-ps-setting>.jus-ps-setting-icon:last-child{width:28px;height:28px;background:#f7f8fc;border-color:#edf0f5;color:#8793a9}
 .jus-ps-detail{padding:18px;border-color:#e4eaf2;border-radius:17px;background:linear-gradient(145deg,#fff,#fcfdff);box-shadow:0 5px 18px rgba(27,45,76,.05)}
-.jus-ps-detail h3{font-size:19px;letter-spacing:-.3px;color:#203550}
-.jus-ps-detail p{font-size:13px;line-height:1.75}
-.jus-ps-detail-toggle{padding:14px;border-color:#e5eaf2;border-radius:14px;background:#f8faff}
 .jus-ps-footer{min-height:58px;padding-top:9px;padding-bottom:9px;border-top-color:#e4eaf2;background:rgba(255,255,255,.97);box-shadow:0 -4px 18px rgba(27,45,76,.035)}
-.jus-ps-footer small{font-size:11px}
 .jus-ps-primary{min-height:38px;padding:10px 15px;border-radius:11px;background:linear-gradient(120deg,#4f60b4,#7377d4);box-shadow:0 4px 10px rgba(78,91,180,.18);font-size:12px}
-.jus-ps-secondary{min-height:36px;padding:9px 12px;border-radius:11px;background:#f7f8fc;border-color:#e2e8f1;font-size:11px}
-@media(min-width:1150px){.jus-ps-layout{gap:20px;padding:20px}.jus-ps-side{padding:4px}.jus-ps-main{gap:13px}.jus-ps-grid{gap:13px}.jus-ps-setting{min-height:72px;padding:12px}}
-@media(max-width:760px){.jus-ps-layout{padding:10px;gap:10px}.jus-ps-main{gap:10px}.jus-ps-grid{gap:8px}.jus-ps-setting{min-height:58px;padding:8px;border-radius:13px;gap:7px}.jus-ps-setting-icon{width:29px;height:29px}.jus-ps-setting-copy b{font-size:10px}.jus-ps-profile,.jus-ps-assistant{padding:10px 11px}.jus-ps-footer{min-height:54px}.jus-ps-footer small{font-size:10px}}
-@media(max-width:360px){.jus-ps-grid{gap:6px}.jus-ps-setting{min-height:54px;padding:7px;gap:6px}.jus-ps-setting-icon{width:25px;height:25px}.jus-ps-setting-copy b{font-size:9px}}
-@media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
+@media(min-width:1150px){.jus-ps-layout{gap:20px;padding:20px}.jus-ps-grid{gap:13px}.jus-ps-setting{min-height:72px;padding:12px}}
+@media(max-width:760px){.jus-ps-layout{padding:10px;gap:10px}.jus-ps-main{gap:10px}.jus-ps-grid{gap:8px}.jus-ps-setting{min-height:58px;padding:8px;border-radius:13px;gap:7px}.jus-ps-setting-icon{width:29px;height:29px}.jus-ps-profile,.jus-ps-assistant{padding:10px 11px}.jus-ps-footer{min-height:54px}}
+@media(max-width:360px){.jus-ps-grid{gap:6px}.jus-ps-setting{min-height:54px;padding:7px;gap:6px}.jus-ps-setting-icon{width:25px;height:25px}}
 
-</style>
+`}</style>
     <header className="jus-ps-header"><span className="jus-ps-brand"><Settings2 size={19}/></span><h2 id="jus-profile-settings-title">Profile settings</h2><button className="jus-ps-close" type="button" onClick={onClose} aria-label="Close settings"><X size={18}/></button></header>
     <div className="jus-ps-layout">
       <aside className="jus-ps-side">
