@@ -112,15 +112,15 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   return <div className="jus-profile-settings" role="dialog" aria-modal="true" aria-labelledby="jus-profile-settings-title">
     <style>{`
       .jus-profile-settings{position:fixed;inset:0;z-index:1600;display:flex;flex-direction:column;overflow:hidden;background:#f3f6fb;color:#15263d;font-family:inherit}
-      .jus-ps-header{display:flex;align-items:center;gap:12px;padding:13px max(16px,calc((100vw - 1240px)/2));background:linear-gradient(115deg,#0d1b30,#173b5b 58%,#126071);color:#fff;box-shadow:0 8px 24px #102b4930;z-index:2}
-      .jus-ps-brand{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#ffffff2b,#ffffff12);border:1px solid #ffffff30;color:#d9f4ff}
-      .jus-ps-header small{font-size:9px;letter-spacing:1.5px;color:#b9d9e8;font-weight:900}.jus-ps-header h2{font-size:20px;margin:3px 0 0;font-weight:900;letter-spacing:-.5px}
-      .jus-ps-close{margin-left:auto;width:40px;height:40px;border:1px solid #ffffff2b;border-radius:12px;background:#ffffff13;color:#fff;display:grid;place-items:center}
+      .jus-ps-header{display:flex;align-items:center;gap:12px;padding:13px max(16px,calc((100vw - 1240px)/2));background:linear-gradient(115deg,#fff,#f3f5ff 58%,#eef3ff);color:#1c2d4c;border-bottom:1px solid #e1e6f2;box-shadow:0 6px 18px #24365b0d;z-index:2}
+      .jus-ps-brand{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#e7edff,#f0eaff);border:1px solid #dce2fa;color:#5549ad}
+      .jus-ps-header small{font-size:9px;letter-spacing:1.5px;color:#64739a;font-weight:900}.jus-ps-header h2{font-size:20px;margin:3px 0 0;font-weight:900;letter-spacing:-.5px}
+      .jus-ps-close{margin-left:auto;width:40px;height:40px;border:1px solid #dce3f1;border-radius:12px;background:#fff;color:#52627e;display:grid;place-items:center}
       .jus-ps-layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;width:min(1240px,100%);margin:0 auto;padding:16px;min-height:0;flex:1}
       .jus-ps-side,.jus-ps-main{min-height:0;overflow:auto;scrollbar-width:thin}
       .jus-ps-side{display:flex;flex-direction:column;gap:8px;padding-right:3px}
-      .jus-ps-hero{padding:18px;border-radius:20px;background:radial-gradient(circle at 95% 5%,#3b82f655,transparent 40%),linear-gradient(130deg,#10213a,#1b4c68);color:#fff;box-shadow:0 12px 28px #17334b22}
-      .jus-ps-hero small{font-size:9px;letter-spacing:1.5px;color:#bcd9e8;font-weight:900}.jus-ps-hero strong{display:block;font-size:31px;line-height:1.1;margin:8px 0 5px}.jus-ps-hero span{font-size:10px;color:#d0e4ef}
+      .jus-ps-hero{padding:18px;border:1px solid #e0e6f5;border-radius:20px;background:radial-gradient(circle at 95% 5%,#8b7cf522,transparent 40%),linear-gradient(130deg,#fff,#f1f4ff);color:#1d2d4c;box-shadow:0 10px 24px #263b650d}
+      .jus-ps-hero small{font-size:9px;letter-spacing:1.5px;color:#66739a;font-weight:900}.jus-ps-hero strong{display:block;font-size:31px;line-height:1.1;margin:8px 0 5px;color:#26365a}.jus-ps-hero span{font-size:10px;color:#697995}
       .jus-ps-search{position:relative}.jus-ps-search svg{position:absolute;left:13px;top:15px;color:#74879d}.jus-ps-search input{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px 10px 39px;border:1px solid #d9e3ee;border-radius:14px;background:#fff;color:#172b43;outline:none}
       .jus-ps-category{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #e0e8f0;border-radius:14px;background:#fff;color:#30465e;text-align:left;box-shadow:0 3px 10px #18324d08;cursor:pointer}
       .jus-ps-category[aria-current=true]{border-color:#9bc3d7;background:linear-gradient(115deg,#e9f6fa,#fff);box-shadow:inset 3px 0 #0f8791,0 5px 12px #18324d0b;color:#0b5864}
@@ -132,7 +132,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
       .jus-ps-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
       .jus-ps-metric{padding:11px 13px;border:1px solid #e2eaf1;border-radius:14px;background:#fff}.jus-ps-metric b{display:block;font-size:17px;color:#1b5367}.jus-ps-metric span{font-size:9px;letter-spacing:.5px;color:#7c8da0;font-weight:850}
       .jus-ps-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.jus-ps-section-head h3{margin:0;font-size:18px;color:#1b3048}.jus-ps-section-head p{margin:4px 0 0;font-size:11px;color:#7b8da0}
-      .jus-ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .jus-ps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
       .jus-ps-setting{display:flex;align-items:center;gap:10px;min-height:72px;padding:12px;border:1px solid #e0e8f0;border-radius:16px;background:linear-gradient(145deg,#fff,#f8fbfe);color:#253d56;text-align:left;box-shadow:0 4px 12px #17334b08;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
       .jus-ps-setting:hover{transform:translateY(-2px);border-color:#b8d1dc;box-shadow:0 9px 20px #17334b13}
       .jus-ps-setting-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#edf5f9;color:#27657b}
@@ -150,7 +150,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
       .jus-ps-secondary{padding:9px 13px;border:1px solid #dbe5ed;border-radius:11px;background:#f7fafc;color:#3b5269;font-size:11px;font-weight:850}
       .jus-ps-live{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#e8f7ef;color:#13734b;font-size:9px;font-weight:900;letter-spacing:.3px}
       .jus-ps-preference{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.3px}
-      @media(max-width:760px){.jus-ps-layout{display:flex;flex-direction:column;padding:11px;gap:11px}.jus-ps-side{overflow:visible}.jus-ps-category-list{display:none}.jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.jus-ps-grid{grid-template-columns:1fr}.jus-ps-profile{padding:12px}.jus-ps-metrics{gap:6px}.jus-ps-metric{padding:9px}.jus-ps-footer{padding:10px 12px}.jus-ps-section-head h3{font-size:16px}}
+      @media(max-width:760px){.jus-ps-layout{display:flex;flex-direction:column;padding:11px;gap:11px}.jus-ps-side{overflow:visible}.jus-ps-category-list{display:none}.jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.jus-ps-profile{padding:12px}.jus-ps-metrics{gap:6px}.jus-ps-metric{padding:9px}.jus-ps-footer{padding:10px 12px}.jus-ps-section-head h3{font-size:16px}}
       @media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
     `}</style>
     <header className="jus-ps-header"><span className="jus-ps-brand"><Settings2 size={21}/></span><div><small>JUSTICE ULM · PERSONAL CONTROL CENTER</small><h2 id="jus-profile-settings-title">Profile & Account Management</h2></div><button className="jus-ps-close" type="button" onClick={onClose} aria-label="Close settings"><X size={19}/></button></header>
@@ -176,3 +176,5 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
     <footer className="jus-ps-footer"><small>{dirty?'You have unsaved changes':'All changes saved'} · {userId.slice(0,8)} · Profile lock: {profileLockLoaded?(profileLocked?'On':'Off'):profileLockError?'Unavailable':'Loading'}</small><div style={{display:'flex',gap:8}}><button className="jus-ps-secondary" type="button" onClick={onClose}>Close</button><button className="jus-ps-primary" type="button" disabled={!dirty||saving||!profileLockLoaded} onClick={()=>void save()} style={{opacity:!dirty||saving||!profileLockLoaded ? .55 : 1}}>{saving?<LoaderCircle size={15}/>:<Save size={15}/>} {saving?'Saving…':'Save changes'}</button></div></footer>
   </div>
 }
+
+@media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
