@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, UserRound, ShieldCheck, Bell, Palette, LockKeyhole, Video, MessageCircle, Users, CalendarDays, Bookmark, Sparkles, CalendarClock, Radio, Store, Megaphone, FileText, Database, ChevronRight, Globe2 } from 'lucide-react'
+import { Search, UserRound, Video, MessageCircle, Users, CalendarDays, Bookmark, Sparkles, CalendarClock, Radio, Store, Megaphone, FileText, Database, ChevronRight, Globe2 } from 'lucide-react'
 import StorageManagerPanel from './StorageManagerPanel'
 
 type SettingsTab = 'Profile' | 'Privacy' | 'Notifications' | 'Appearance' | 'Security'
@@ -14,12 +14,8 @@ type Props = {
   onNotice: (message: string) => void
 }
 const groups: { title: string; description: string; actions: Action[] }[] = [
-  { title: 'Account & security', description: 'আপনার পরিচয়, গোপনীয়তা ও অ্যাকাউন্ট সুরক্ষা নিয়ন্ত্রণ করুন।', actions: [
-    { label: 'Profile information', description: 'নাম, ইউজারনেম, ছবি ও পরিচিতি সম্পাদনা', icon: UserRound, kind: 'tab', target: 'Profile' },
-    { label: 'Privacy & audience', description: 'পোস্টের দর্শক ও প্রোফাইলের গোপনীয়তা', icon: ShieldCheck, kind: 'tab', target: 'Privacy' },
-    { label: 'Notifications', description: 'ইন-অ্যাপ ও ইমেইল নোটিফিকেশন পছন্দ', icon: Bell, kind: 'tab', target: 'Notifications' },
-    { label: 'Appearance', description: 'Light, Dark ও System theme', icon: Palette, kind: 'tab', target: 'Appearance' },
-    { label: 'Password & account', description: 'পাসওয়ার্ড পরিবর্তন ও অ্যাকাউন্ট নিয়ন্ত্রণ', icon: LockKeyhole, kind: 'tab', target: 'Security' }
+  { title: 'Account', description: 'প্রোফাইল, গোপনীয়তা, নোটিফিকেশন, থিম ও নিরাপত্তা এক জায়গা থেকে পরিচালনা করুন।', actions: [
+    { label: 'Account settings', description: 'প্রোফাইল তথ্য, Privacy, Notifications, Appearance ও Security', icon: UserRound, kind: 'tab', target: 'Profile' }
   ]},
   { title: 'Your activity', description: 'আপনার কনটেন্ট ও ব্যক্তিগত কার্যক্রম পরিচালনা করুন।', actions: [
     { label: 'Reels & videos', description: 'ভিডিও দেখা ও Reels পরিচালনা', icon: Video, kind: 'section', target: 'Reels' },
@@ -27,13 +23,13 @@ const groups: { title: string; description: string; actions: Action[] }[] = [
     { label: 'Memories', description: 'পুরোনো পোস্ট ও স্মৃতি দেখুন', icon: Sparkles, kind: 'section', target: 'Memories' },
     { label: 'Post scheduler', description: 'পোস্টের সময় নির্ধারণ ও পরিচালনা', icon: CalendarClock, kind: 'section', target: 'Post Scheduler' }
   ]},
-  { title: 'Community & communication', description: 'মানুষ, গ্রুপ ও ইভেন্টের সঙ্গে যুক্ত থাকুন।', actions: [
+  { title: 'Community', description: 'মানুষ, গ্রুপ ও ইভেন্টের সঙ্গে যুক্ত থাকুন।', actions: [
     { label: 'Messages', description: 'ব্যক্তিগত বার্তা ও কথোপকথন', icon: MessageCircle, kind: 'section', target: 'Messages' },
     { label: 'Friends', description: 'বন্ধু ও সংযোগ পরিচালনা', icon: Users, kind: 'section', target: 'Friends' },
     { label: 'Groups', description: 'কমিউনিটি ও গ্রুপে অংশ নিন', icon: Users, kind: 'section', target: 'Groups' },
     { label: 'Events', description: 'ইভেন্ট ও অংশগ্রহণ পরিচালনা', icon: CalendarDays, kind: 'section', target: 'Events' }
   ]},
-  { title: 'Creator & business tools', description: 'কনটেন্ট তৈরি, প্রচারণা ও ব্যবসায়িক ফিচার।', actions: [
+  { title: 'Creator tools', description: 'কনটেন্ট তৈরি, লাইভ ও ব্যবসায়িক ফিচার।', actions: [
     { label: 'Creator dashboard', description: 'কনটেন্ট পারফরম্যান্স ও অ্যানালিটিক্স', icon: Sparkles, kind: 'section', target: 'Creator Dashboard' },
     { label: 'Live streaming', description: 'লাইভ সম্প্রচার ও সেশন', icon: Radio, kind: 'section', target: 'Live Streaming' },
     { label: 'Marketplace', description: 'পণ্য ও বিক্রেতা কার্যক্রম', icon: Store, kind: 'section', target: 'Marketplace' },
