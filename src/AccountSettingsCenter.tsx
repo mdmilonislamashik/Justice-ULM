@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Search, UserRound, ShieldCheck, Bell, Palette, LockKeyhole, ChevronRight } from 'lucide-react'
+import { Search, Settings, UserRound, ShieldCheck, Bell, Palette, LockKeyhole, ChevronRight } from 'lucide-react'
 
 type SettingsTab = 'Profile' | 'Privacy' | 'Notifications' | 'Appearance' | 'Security'
 type Action = { label: string; description: string; icon: typeof UserRound; kind: 'tab'; target: string }
 type Props = {
-  userId: string
   onOpenProfileSettings: (tab?: SettingsTab) => void
 }
 const groups: { title: string; description: string; actions: Action[] }[] = [
@@ -58,7 +57,7 @@ export default function AccountSettingsCenter({ onOpenProfileSettings }: Props) 
 @media(max-width:380px){.account-settings-hub{gap:13px}.account-settings-hub .hub-grid{gap:7px}.account-settings-hub .hub-card{min-height:70px;padding:8px;gap:7px}.account-settings-hub .hub-icon{width:30px;height:30px;flex-basis:30px}.account-settings-hub .hub-copy b{font-size:10px}.account-settings-hub .hub-copy small{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.account-settings-hub .hub-card{transition:none}}
 `}</style>
-    <header className="hub-heading"><div><h2>Settings & privacy</h2><p>Menu-তে থাকা ফিচারগুলোর অ্যাকাউন্ট, প্রাইভেসি ও ব্যবহারের নিয়ন্ত্রণ এখান থেকে পরিচালনা করুন।</p></div><span style={{display:'grid',placeItems:'center',width:38,height:38,flex:'0 0 38px',borderRadius:12,background:'#eef1ff',color:'#5d6bbd'}}><Database size={19}/></span></header>
+    <header className="hub-heading"><div><h2>Settings & privacy</h2><p>Menu-তে থাকা ফিচারগুলোর অ্যাকাউন্ট, প্রাইভেসি ও ব্যবহারের নিয়ন্ত্রণ এখান থেকে পরিচালনা করুন।</p></div><span style={{display:'grid',placeItems:'center',width:38,height:38,flex:'0 0 38px',borderRadius:12,background:'#eef1ff',color:'#5d6bbd'}}><Settings size={19}/></span></header>
     <label className="hub-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="সেটিংস বা ফিচার খুঁজুন..." aria-label="Search settings and features"/></label>
     {filtered.length ? filtered.map(group=><section className="hub-group" key={group.title}><div className="hub-group-head"><div><h3>{group.title}</h3><p>{group.description}</p></div></div><div className="hub-grid">{group.actions.map(action=><button className="hub-card" type="button" key={action.label} onClick={()=>open(action)}><span className="hub-icon"><action.icon size={17}/></span><span className="hub-copy"><b>{action.label}</b><small>{action.description}</small></span><ChevronRight className="hub-arrow" size={16}/></button>)}</div></section>) : <div className="hub-empty">কোনো মিল পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন।</div>}
   </div>
