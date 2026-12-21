@@ -22,6 +22,7 @@ import ContentEnforcementNotice from './ContentEnforcementNotice'
 const SupportCenter = lazy(() => import('./SupportCenter'))
 const AccountSettingsCenter = lazy(() => import('./AccountSettingsCenter'))
 const ProfileMoreToolsCenter = lazy(() => import('./ProfileMoreToolsCenter'))
+const StorageManagerPanel = lazy(() => import('./StorageManagerPanel'))
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
 import ConfirmActionDialog from './ConfirmActionDialog'
 const JusticeLegalLibrary = lazy(() => import('./JusticeLegalLibrary'))
@@ -31,8 +32,8 @@ const AdminControlPanel = lazy(() => import('./AdminControlPanel'))
 const PremiumMembershipCenter = lazy(() => import('./PremiumMembershipCenter'))
 const AdminProfileCodeCover = lazy(() => import('./AdminProfileCodeCover'))
 
-const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Live Streaming","Calls & Sessions","Post Scheduler","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account","Premium Membership"]
-const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn,Sparkles]
+const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","Live Streaming","Calls & Sessions","Post Scheduler","Marketplace","Pages","Saved","Memories","Birthdays","Events","Ad Center","Ad Approval","Feeds","Settings & privacy","Help & support","Add account","Premium Membership","Storage Management"]
+const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn,Sparkles,Database]
 const PROFILE_DIVISIONS=['Barishal','Chattogram','Dhaka','Khulna','Mymensingh','Rajshahi','Rangpur','Sylhet']
 const PROFILE_DISTRICTS:Record<string,string[]>={Barishal:['Barguna','Barishal','Bhola','Jhalokati','Patuakhali','Pirojpur'],Chattogram:['Bandarban','Brahmanbaria','Chandpur','Chattogram','Cumilla','Cox’s Bazar','Feni','Khagrachhari','Lakshmipur','Noakhali','Rangamati'],Dhaka:['Dhaka','Faridpur','Gazipur','Gopalganj','Kishoreganj','Madaripur','Manikganj','Munshiganj','Narayanganj','Narsingdi','Rajbari','Shariatpur','Tangail'],Khulna:['Bagerhat','Chuadanga','Jashore','Jhenaidah','Khulna','Kushtia','Magura','Meherpur','Narail','Satkhira'],Mymensingh:['Jamalpur','Mymensingh','Netrokona','Sherpur'],Rajshahi:['Bogura','Joypurhat','Naogaon','Natore','Chapainawabganj','Pabna','Rajshahi','Sirajganj'],Rangpur:['Dinajpur','Gaibandha','Kurigram','Lalmonirhat','Nilphamari','Panchagarh','Rangpur','Thakurgaon'],Sylhet:['Habiganj','Moulvibazar','Sunamganj','Sylhet']}
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
@@ -44,7 +45,7 @@ function getRouteSection(): string | null {
   if (slug === 'about') return 'About Us'
   if (slug === 'community-guidelines') return 'Community Guidelines'
   if (slug === 'admin-control') return 'Admin Control'
-  return MENU_ITEMS.filter(item => !['Feeds', 'Settings & privacy', 'Help & support', 'Add account'].includes(item)).find(item => routeSlug(item) === slug) || null
+  return MENU_ITEMS.filter(item => !['Feeds', 'Settings & privacy', 'Help & support', 'Add account', 'Storage Management'].includes(item)).find(item => routeSlug(item) === slug) || null
 }
 
 type FileScan = { file_name: string; mime_type: string; detected_format: string; size_bytes: number; sha256: string; signature_match: boolean | null; video_duration_seconds?: number | null; checked_at: string }
@@ -680,6 +681,7 @@ export default function App() {
   function setNotice(message: string) { setNoticeRaw(translate(message, preferredLanguage)) }
   const [showSettings, setShowSettings] = useState(false)
   const [showMainMenu, setShowMainMenu] = useState(false)
+  const [showStorageManager, setShowStorageManager] = useState(false)
   const [showGlobalSearch, setShowGlobalSearch] = useState(false)
   const [globalSearchQuery, setGlobalSearchQuery] = useState('')
   const [globalSearchResults, setGlobalSearchResults] = useState<any[]>([])
@@ -1202,6 +1204,7 @@ export default function App() {
       else if (showProfileManagementCenter) setShowProfileManagementCenter(false)
       else if (showProfileSettings) setShowProfileSettings(false)
       else if (showSettings) setShowSettings(false)
+      else if (showStorageManager) setShowStorageManager(false)
       else if (showMainMenu) setShowMainMenu(false)
       else if (privacyEditorPostId) setPrivacyEditorPostId(null)
       else if (commentPanelPostId) setCommentPanelPostId(null)
@@ -1232,7 +1235,7 @@ export default function App() {
       window.removeEventListener('popstate', handleAppBack)
       if (nativeBackListener) void nativeBackListener.remove()
     }
-  }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileMoreTools, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
+  }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileMoreTools, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, showStorageManager, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
 
   // A full-screen page owns the scroll gesture; freeze the document behind it.
   useEffect(() => {
@@ -1332,10 +1335,14 @@ export default function App() {
     if (label === 'Add account') { clearActiveRoute(); setAuthMode('login'); setEmail(''); setPassword(''); setNotice(''); setShowAddAccount(true); return }
     if (label === 'Settings & privacy') {
       clearActiveRoute()
-      setActiveProfileSettingsTab('Security')
-      setShowSecuritySettings(true)
-      setShowProfileSettings(true)
-      window.setTimeout(() => document.querySelector('.settings-security-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180)
+      setShowProfileSettings(false)
+      setShowSettings(true)
+      return
+    }
+    if (label === 'Storage Management') {
+      clearActiveRoute()
+      if (!isPlatformAdmin) { setNotice('এই স্টোরেজ ব্যবস্থাপনা শুধু অনুমোদিত Admin-এর জন্য।'); return }
+      setShowStorageManager(true)
       return
     }
     if (label === 'Feeds') {
@@ -2578,11 +2585,12 @@ export default function App() {
         </div>
       </aside>
     </main> : null) : <main className="auth-gate"><div className="auth-gate-card"><div className="brand-mark"><Scale size={32}/></div><span className="eyebrow">JUSTICE ULM SOCIAL NETWORK</span><h1>Welcome to Justice ULM</h1><p>Log in to access all platform features, posts, and communities.</p><p style={{margin:"14px 0 0",fontSize:14}}><a href="/articles/" style={{color:"#175a80",fontWeight:800,textDecoration:"none"}}><Newspaper size={16} style={{display:"inline",verticalAlign:"-3px",marginRight:6}}/>Read public Articles &amp; Guides</a></p><div className="auth-gate-actions"><button type="button" className="auth-gate-btn auth-gate-login" onClick={() => { setAuthMode('login'); setShowSettings(true); }}><LogIn size={19}/> <span>Log in</span><span className="auth-gate-arrow">→</span></button><button type="button" className="auth-gate-btn auth-gate-signup" onClick={() => { setAuthMode('signup'); setShowSettings(true); }}><UserRound size={19}/> <span>Create a new account</span><span className="auth-gate-arrow">→</span></button></div><small className="auth-gate-footnote"><LockKeyhole size={13}/> Your account security is our priority.</small></div></main>}
-    {showMainMenu && <div className="modal-backdrop" onClick={() => setShowMainMenu(false)}><section className="settings-modal justice-main-menu-modal" role="dialog" aria-modal="true" aria-labelledby="main-menu-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="main-menu-title"><Menu size={20}/> Menu</h2></div><button className="close-btn" onClick={() => setShowMainMenu(false)} aria-label="Close"><X size={20}/></button></div><div className="justice-menu-grid">{MENU_ITEMS.map((label,index)=>{const Icon=MENU_ICONS[index];return <button key={label} type="button" onClick={()=>{setShowMainMenu(false);handleSettingsMenuItem(label)}} style={{position:"relative",minWidth:0,minHeight:104,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,padding:"12px 6px",border:"1px solid #dbe4ef",borderRadius:18,background:"linear-gradient(145deg,#ffffff 0%,#f0f5fb 58%,#dce7f4 100%)",boxShadow:"0 3px 0 #b5c4d5,0 8px 15px rgba(20,40,65,.14),inset 0 1px 0 #fff",color:"#263c55",fontWeight:800,fontSize:12,textAlign:"center",cursor:"pointer",transition:"transform .18s,box-shadow .18s"}} onPointerDown={e=>{e.currentTarget.style.transform="translateY(2px)"}} onPointerUp={e=>{e.currentTarget.style.transform="translateY(0)"}}><span style={{width:46,height:46,display:"grid",placeItems:"center",borderRadius:15,background:"linear-gradient(145deg,#fff,#e3edf8)",boxShadow:"0 3px 9px rgba(20,50,80,.16)",color:"#28647a"}}><Icon size={23}/></span><span style={{lineHeight:1.25}}>{label}</span><b style={{position:"absolute",right:10,top:7,color:"#91a2b5",fontSize:22}}>›</b></button>})}</div></section></div>}
+    {showMainMenu && <div className="modal-backdrop" onClick={() => setShowMainMenu(false)}><section className="settings-modal justice-main-menu-modal" role="dialog" aria-modal="true" aria-labelledby="main-menu-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="main-menu-title"><Menu size={20}/> Menu</h2></div><button className="close-btn" onClick={() => setShowMainMenu(false)} aria-label="Close"><X size={20}/></button></div><div className="justice-menu-grid">{MENU_ITEMS.map((label,index)=>({label,index})).filter(({label})=>label!=='Storage Management'||isPlatformAdmin).map(({label,index})=>{const Icon=MENU_ICONS[index];return <button key={label} type="button" onClick={()=>{setShowMainMenu(false);handleSettingsMenuItem(label)}} style={{position:"relative",minWidth:0,minHeight:104,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,padding:"12px 6px",border:"1px solid #dbe4ef",borderRadius:18,background:"linear-gradient(145deg,#ffffff 0%,#f0f5fb 58%,#dce7f4 100%)",boxShadow:"0 3px 0 #b5c4d5,0 8px 15px rgba(20,40,65,.14),inset 0 1px 0 #fff",color:"#263c55",fontWeight:800,fontSize:12,textAlign:"center",cursor:"pointer",transition:"transform .18s,box-shadow .18s"}} onPointerDown={e=>{e.currentTarget.style.transform="translateY(2px)"}} onPointerUp={e=>{e.currentTarget.style.transform="translateY(0)"}}><span style={{width:46,height:46,display:"grid",placeItems:"center",borderRadius:15,background:"linear-gradient(145deg,#fff,#e3edf8)",boxShadow:"0 3px 9px rgba(20,50,80,.16)",color:"#28647a"}}><Icon size={23}/></span><span style={{lineHeight:1.25}}>{label}</span><b style={{position:"absolute",right:10,top:7,color:"#91a2b5",fontSize:22}}>›</b></button>})}</div></section></div>}
+    {showStorageManager && session && isPlatformAdmin && <div className="modal-backdrop" onClick={()=>setShowStorageManager(false)}><section className="settings-modal storage-manager-modal" role="dialog" aria-modal="true" aria-labelledby="storage-manager-title" onClick={e=>e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM · ADMIN TOOLS</span><h2 id="storage-manager-title"><Database size={20}/> Storage Management</h2></div><button type="button" className="close-btn" onClick={()=>setShowStorageManager(false)} aria-label="Close storage management"><X size={20}/></button></div><Suspense fallback={<JusticeLoading label="Loading storage management"/>}><StorageManagerPanel onNotice={setNotice}/></Suspense></section></div>}
     {showSettings && <div className="modal-backdrop" onClick={() => setShowSettings(false)}><section className={'settings-modal'+(session?' settings-modal-expanded':'')} role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={e => e.stopPropagation()}>
       <div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="settings-title"><Settings size={20}/> Account settings</h2></div><button className="close-btn" onClick={() => setShowSettings(false)} aria-label="Close"><X size={20}/></button></div>
       {session ? <>
-        <div className="account-settings-extra"><Suspense fallback={<JusticeLoading label="Loading"/>}><AccountSettingsCenter userId={session.user.id} isAdmin={isPlatformAdmin} initialSettings={session.user.user_metadata?.justice_ulm_account_settings || {}} initialMetadata={session.user.user_metadata || {}} onOpenProfileSettings={(tab = 'Profile') => { setActiveProfileSettingsTab(tab); setShowSettings(false); setShowProfileSettings(true); }} onOpenSection={(section) => { setShowSettings(false); setActiveSocialSection(section); }} onNotice={setNotice} /></Suspense></div>
+        <div className="account-settings-extra"><Suspense fallback={<JusticeLoading label="Loading"/>}><AccountSettingsCenter onOpenProfileSettings={(tab = 'Profile') => { setActiveProfileSettingsTab(tab); setShowSettings(false); setShowProfileSettings(true); }} /></Suspense></div>
         <button type="button" className="settings-menu-btn account-logout-btn" onClick={async () => { await supabase?.auth.signOut(); setShowSettings(false); setShowProfileSettings(false); }}><span className="settings-menu-icon"><LogOut size={18}/></span><span>Log out</span></button>
       </> : <>
         <div className="auth-brand-panel">
