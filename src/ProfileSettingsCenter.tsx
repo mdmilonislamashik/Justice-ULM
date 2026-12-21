@@ -150,9 +150,62 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
       .jus-ps-secondary{padding:9px 13px;border:1px solid #dbe5ed;border-radius:11px;background:#f7fafc;color:#3b5269;font-size:11px;font-weight:850}
       .jus-ps-live{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#e8f7ef;color:#13734b;font-size:9px;font-weight:900;letter-spacing:.3px}
       .jus-ps-preference{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.3px}
-      @media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n      /* Compact, light settings layout */\n      .jus-profile-settings{background:#f5f7fc!important}\n      .jus-profile-settings section{background:#fff!important;color:#24364d}\n      .jus-ps-header{min-height:54px;padding-top:7px;padding-bottom:7px;box-shadow:0 2px 8px rgba(31,48,82,.05)}\n      .jus-ps-header h2{font-size:16px!important;margin:0!important}\n      .jus-ps-header small{display:none!important}\n      .jus-ps-layout{gap:10px;padding:10px}\n      .jus-ps-side{gap:7px}\n      .jus-ps-profile{padding:9px 11px;border-radius:13px;box-shadow:none}\n      .jus-ps-avatar{width:38px;height:38px;border-radius:12px;font-size:16px}\n      .jus-ps-profile h3{font-size:13px}\n      .jus-ps-profile p{font-size:10px}\n      .jus-ps-profile .jus-ps-live{font-size:8px}\n      .jus-ps-assistant{padding:9px 11px;border-radius:13px;box-shadow:none}\n      .jus-ps-grid{gap:8px}\n      .jus-ps-setting{min-height:54px;padding:8px 9px;border-radius:12px;gap:7px;box-shadow:0 2px 7px rgba(30,55,90,.045)}\n      .jus-ps-setting-icon{width:29px;height:29px;border-radius:9px}\n      .jus-ps-setting-copy b{font-size:10px;line-height:1.3}\n      .jus-ps-setting-copy small{display:none!important}\n      .jus-ps-section-head{margin:0 0 2px}\n      .jus-ps-section-head h3{font-size:14px}\n      .jus-ps-footer{padding-top:7px;padding-bottom:7px}\n      .jus-ps-footer small{font-size:9px}\n      .jus-ps-secondary{padding:7px 10px}\n      @media(max-width:760px){.jus-ps-layout{padding:8px;gap:8px}.jus-ps-main{gap:8px}.jus-ps-category-list.open{gap:6px}.jus-ps-category{padding:8px 9px;border-radius:11px}.jus-ps-category span{font-size:10px}.jus-ps-profile{gap:8px}.jus-ps-profile .jus-ps-live{display:none}.jus-ps-setting{min-height:50px;padding:7px}.jus-ps-setting-icon{width:26px;height:26px}.jus-ps-footer{padding:7px 9px}}
+      @media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      /* Compact, light settings layout */
+      .jus-profile-settings{background:#f5f7fc!important}
+      .jus-profile-settings section{background:#fff!important;color:#24364d}
+      .jus-ps-header{min-height:54px;padding-top:7px;padding-bottom:7px;box-shadow:0 2px 8px rgba(31,48,82,.05)}
+      .jus-ps-header h2{font-size:16px!important;margin:0!important}
+      .jus-ps-header small{display:none!important}
+      .jus-ps-layout{gap:10px;padding:10px}
+      .jus-ps-side{gap:7px}
+      .jus-ps-profile{padding:9px 11px;border-radius:13px;box-shadow:none}
+      .jus-ps-avatar{width:38px;height:38px;border-radius:12px;font-size:16px}
+      .jus-ps-profile h3{font-size:13px}
+      .jus-ps-profile p{font-size:10px}
+      .jus-ps-profile .jus-ps-live{font-size:8px}
+      .jus-ps-assistant{padding:9px 11px;border-radius:13px;box-shadow:none}
+      .jus-ps-grid{gap:8px}
+      .jus-ps-setting{min-height:54px;padding:8px 9px;border-radius:12px;gap:7px;box-shadow:0 2px 7px rgba(30,55,90,.045)}
+      .jus-ps-setting-icon{width:29px;height:29px;border-radius:9px}
+      .jus-ps-setting-copy b{font-size:10px;line-height:1.3}
+      .jus-ps-setting-copy small{display:none!important}
+      .jus-ps-section-head{margin:0 0 2px}
+      .jus-ps-section-head h3{font-size:14px}
+      .jus-ps-footer{padding-top:7px;padding-bottom:7px}
+      .jus-ps-footer small{font-size:9px}
+      .jus-ps-secondary{padding:7px 10px}
+      @media(max-width:760px){.jus-ps-layout{padding:8px;gap:8px}.jus-ps-main{gap:8px}.jus-ps-category-list.open{gap:6px}.jus-ps-category{padding:8px 9px;border-radius:11px}.jus-ps-category span{font-size:10px}.jus-ps-profile{gap:8px}.jus-ps-profile .jus-ps-live{display:none}.jus-ps-setting{min-height:50px;padding:7px}.jus-ps-setting-icon{width:26px;height:26px}.jus-ps-footer{padding:7px 9px}}
       @media(max-width:760px){.jus-ps-layout{display:flex;flex-direction:column;padding:11px;gap:11px}.jus-ps-side{overflow:visible}.jus-ps-category-list{display:none}.jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.jus-ps-profile{padding:12px}.jus-ps-metrics{gap:6px}.jus-ps-metric{padding:9px}.jus-ps-footer{padding:10px 12px}.jus-ps-section-head h3{font-size:16px}}
       @media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
+
+      /* Final responsive, compact profile settings */
+      .jus-profile-settings{background:#f5f7fc!important;color:#24364d!important}
+      .jus-ps-header{min-height:50px!important;padding:8px 14px!important}
+      .jus-ps-header h2{font-size:15px!important;font-weight:750!important;letter-spacing:-.2px!important}
+      .jus-ps-layout{gap:10px!important;padding:10px!important}
+      .jus-ps-main{gap:9px!important}
+      .jus-ps-side{gap:7px!important}
+      .jus-ps-search input{min-height:40px!important;border-radius:11px!important;font-size:12px!important}
+      .jus-ps-secondary{padding:7px 10px!important;border-radius:10px!important;font-size:10px!important}
+      .jus-ps-profile{padding:8px 10px!important;border-radius:12px!important}
+      .jus-ps-avatar{width:34px!important;height:34px!important;border-radius:10px!important}
+      .jus-ps-profile h3{font-size:12px!important}
+      .jus-ps-profile p,.jus-ps-profile .jus-ps-live{display:none!important}
+      .jus-ps-assistant{padding:8px 10px!important;border-radius:12px!important}
+      .jus-ps-assistant-title{font-size:11px!important}
+      .jus-ps-section-head h3{font-size:13px!important;font-weight:750!important}
+      .jus-ps-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+      .jus-ps-setting{min-height:52px!important;padding:8px!important;gap:7px!important;border-radius:12px!important;background:#fff!important;border:1px solid #e4e9f2!important;box-shadow:0 2px 7px rgba(33,55,94,.045)!important}
+      .jus-ps-setting-icon{width:28px!important;height:28px!important;border-radius:9px!important}
+      .jus-ps-setting-copy b{font-size:10px!important;line-height:1.3!important;font-weight:700!important}
+      .jus-ps-setting-copy small{display:none!important}
+      .jus-ps-footer{padding:7px 10px!important}
+      .jus-ps-footer small{font-size:9px!important}
+      @media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+      @media(max-width:760px){.jus-ps-layout{display:flex!important;flex-direction:column!important;padding:8px!important;gap:8px!important}.jus-ps-side{overflow:visible!important}.jus-ps-category-list{display:none!important}.jus-ps-category-list.open{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}.jus-ps-category{padding:8px!important;border-radius:10px!important}.jus-ps-category span{font-size:10px!important}.jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.jus-ps-setting{min-height:48px!important;padding:7px!important}.jus-ps-setting-icon{width:26px!important;height:26px!important}.jus-ps-setting-copy b{font-size:10px!important}.jus-ps-footer{padding:7px 9px!important}}
+      @media(max-width:360px){.jus-ps-grid{gap:5px!important}.jus-ps-setting{gap:5px!important;padding:6px!important}.jus-ps-setting-icon{width:23px!important;height:23px!important}.jus-ps-setting-copy b{font-size:9px!important}}
+
     `}</style>
     <header className="jus-ps-header"><span className="jus-ps-brand"><Settings2 size={19}/></span><h2 id="jus-profile-settings-title">Profile settings</h2><button className="jus-ps-close" type="button" onClick={onClose} aria-label="Close settings"><X size={18}/></button></header>
     <div className="jus-ps-layout">
