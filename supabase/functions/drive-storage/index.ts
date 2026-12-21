@@ -238,7 +238,7 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
   const authorizationHeader = (req.headers.get("Authorization") || "").trim();
-  const bearerMatch = authorizationHeader.match(/^Bearer\\s+(\\S+)$/i);
+  const bearerMatch = authorizationHeader.match(/^Bearer\s+(\S+)$/i);
   const authorization = bearerMatch ? `Bearer ${bearerMatch[1]}` : "";
   // Treat the HTTP Bearer scheme case-insensitively; some clients/proxies normalize its casing.
   // Anonymous media tickets are restricted to explicitly public, fully linked posts/Reels.
