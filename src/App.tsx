@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
 import type { FormEvent, CSSProperties } from 'react'
-import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
+import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock, Database } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
 import { getCachedAdminStatus } from './lib/adminAccess'
 import OnlineMembersRail from './OnlineMembersRail'
