@@ -1,53 +1,33 @@
 import { useMemo, useState } from 'react'
-import { Search, UserRound, Video, MessageCircle, Users, CalendarDays, Bookmark, Sparkles, CalendarClock, Radio, Store, Megaphone, FileText, Database, ChevronRight, Globe2 } from 'lucide-react'
-import StorageManagerPanel from './StorageManagerPanel'
+import { Search, UserRound, ShieldCheck, Bell, Palette, LockKeyhole, ChevronRight } from 'lucide-react'
 
 type SettingsTab = 'Profile' | 'Privacy' | 'Notifications' | 'Appearance' | 'Security'
-type Action = { label: string; description: string; icon: typeof UserRound; kind: 'tab' | 'section' | 'storage'; target: string }
+type Action = { label: string; description: string; icon: typeof UserRound; kind: 'tab'; target: string }
 type Props = {
   userId: string
-  isAdmin: boolean
-  initialSettings: Record<string, boolean>
-  initialMetadata: Record<string, unknown>
   onOpenProfileSettings: (tab?: SettingsTab) => void
-  onOpenSection: (section: string) => void
-  onNotice: (message: string) => void
 }
 const groups: { title: string; description: string; actions: Action[] }[] = [
-  { title: 'Account', description: 'প্রোফাইল, গোপনীয়তা, নোটিফিকেশন, থিম ও নিরাপত্তা এক জায়গা থেকে পরিচালনা করুন।', actions: [
-    { label: 'Account settings', description: 'প্রোফাইল তথ্য, Privacy, Notifications, Appearance ও Security', icon: UserRound, kind: 'tab', target: 'Profile' }
+  { title: 'Account & profile', description: 'আপনার পরিচয়, প্রোফাইল তথ্য ও অ্যাকাউন্টের মৌলিক নিয়ন্ত্রণ।', actions: [
+    { label: 'Profile information', description: 'নাম, ইউজারনেম, ছবি, পরিচিতি ও অবস্থান', icon: UserRound, kind: 'tab', target: 'Profile' }
   ]},
-  { title: 'Your activity', description: 'আপনার কনটেন্ট ও ব্যক্তিগত কার্যক্রম পরিচালনা করুন।', actions: [
-    { label: 'Reels & videos', description: 'ভিডিও দেখা ও Reels পরিচালনা', icon: Video, kind: 'section', target: 'Reels' },
-    { label: 'Saved items', description: 'সংরক্ষিত পোস্ট ও কনটেন্ট', icon: Bookmark, kind: 'section', target: 'Saved' },
-    { label: 'Memories', description: 'পুরোনো পোস্ট ও স্মৃতি দেখুন', icon: Sparkles, kind: 'section', target: 'Memories' },
-    { label: 'Post scheduler', description: 'পোস্টের সময় নির্ধারণ ও পরিচালনা', icon: CalendarClock, kind: 'section', target: 'Post Scheduler' }
+  { title: 'Privacy & audience', description: 'কে আপনার প্রোফাইল ও প্রকাশিত কনটেন্ট দেখতে পারবে তা নিয়ন্ত্রণ করুন।', actions: [
+    { label: 'Privacy controls', description: 'Profile lock ও পোস্টের audience নিয়ন্ত্রণ', icon: ShieldCheck, kind: 'tab', target: 'Privacy' }
   ]},
-  { title: 'Community', description: 'মানুষ, গ্রুপ ও ইভেন্টের সঙ্গে যুক্ত থাকুন।', actions: [
-    { label: 'Messages', description: 'ব্যক্তিগত বার্তা ও কথোপকথন', icon: MessageCircle, kind: 'section', target: 'Messages' },
-    { label: 'Friends', description: 'বন্ধু ও সংযোগ পরিচালনা', icon: Users, kind: 'section', target: 'Friends' },
-    { label: 'Groups', description: 'কমিউনিটি ও গ্রুপে অংশ নিন', icon: Users, kind: 'section', target: 'Groups' },
-    { label: 'Events', description: 'ইভেন্ট ও অংশগ্রহণ পরিচালনা', icon: CalendarDays, kind: 'section', target: 'Events' }
+  { title: 'Notifications', description: 'Justice ULM থেকে কোন ধরনের অ্যাকাউন্ট নোটিফিকেশন পাবেন।', actions: [
+    { label: 'Notification preferences', description: 'In-app ও email notification নিয়ন্ত্রণ', icon: Bell, kind: 'tab', target: 'Notifications' }
   ]},
-  { title: 'Creator tools', description: 'কনটেন্ট তৈরি, লাইভ ও ব্যবসায়িক ফিচার।', actions: [
-    { label: 'Creator dashboard', description: 'কনটেন্ট পারফরম্যান্স ও অ্যানালিটিক্স', icon: Sparkles, kind: 'section', target: 'Creator Dashboard' },
-    { label: 'Live streaming', description: 'লাইভ সম্প্রচার ও সেশন', icon: Radio, kind: 'section', target: 'Live Streaming' },
-    { label: 'Marketplace', description: 'পণ্য ও বিক্রেতা কার্যক্রম', icon: Store, kind: 'section', target: 'Marketplace' },
-    { label: 'Ad center', description: 'বিজ্ঞাপন ও প্রচারণা পরিচালনা', icon: Megaphone, kind: 'section', target: 'Ad Center' }
+  { title: 'Appearance & accessibility', description: 'অ্যাপটি আপনার ডিভাইসে কীভাবে দেখাবে তা ঠিক করুন।', actions: [
+    { label: 'Display preferences', description: 'Light, dark অথবা device theme', icon: Palette, kind: 'tab', target: 'Appearance' }
   ]},
-  { title: 'Help & transparency', description: 'নীতিমালা ও প্রয়োজনীয় তথ্য পড়ুন।', actions: [
-    { label: 'Privacy policy', description: 'তথ্য ও গোপনীয়তা নীতিমালা', icon: FileText, kind: 'section', target: 'Privacy Policy' },
-    { label: 'Terms of service', description: 'ব্যবহারের শর্তাবলি', icon: FileText, kind: 'section', target: 'Terms of Service' },
-    { label: 'Community guidelines', description: 'কমিউনিটি নীতিমালা', icon: Globe2, kind: 'section', target: 'Community Guidelines' }
+  { title: 'Security & account access', description: 'লগইন, পাসওয়ার্ড ও অ্যাকাউন্ট সুরক্ষা।', actions: [
+    { label: 'Security settings', description: 'Password, recovery ও account status', icon: LockKeyhole, kind: 'tab', target: 'Security' }
   ]}
 ]
-export default function AccountSettingsCenter({ userId, isAdmin, onOpenProfileSettings, onOpenSection, onNotice }: Props) {
+export default function AccountSettingsCenter({ onOpenProfileSettings }: Props) {
   const [query, setQuery] = useState('')
   const filtered = useMemo(() => groups.map(group => ({ ...group, actions: group.actions.filter(action => !query || (action.label + ' ' + action.description + ' ' + group.title).toLowerCase().includes(query.toLowerCase())) })).filter(group => group.actions.length), [query])
-  const open = (action: Action) => {
-    if (action.kind === 'tab') onOpenProfileSettings(action.target as SettingsTab)
-    else onOpenSection(action.target)
-  }
+  const open = (action: Action) => onOpenProfileSettings(action.target as SettingsTab)
   return <div className="account-settings-hub">
     <style>{`
 .account-settings-hub{width:100%;max-width:1160px;margin:0 auto;display:grid;gap:18px;color:#20324d}
@@ -78,9 +58,8 @@ export default function AccountSettingsCenter({ userId, isAdmin, onOpenProfileSe
 @media(max-width:380px){.account-settings-hub{gap:13px}.account-settings-hub .hub-grid{gap:7px}.account-settings-hub .hub-card{min-height:70px;padding:8px;gap:7px}.account-settings-hub .hub-icon{width:30px;height:30px;flex-basis:30px}.account-settings-hub .hub-copy b{font-size:10px}.account-settings-hub .hub-copy small{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.account-settings-hub .hub-card{transition:none}}
 `}</style>
-    <header className="hub-heading"><div><h2>Settings & privacy</h2><p>আপনার অ্যাকাউন্ট ও Justice ULM-এর ফিচারগুলো এক জায়গা থেকে পরিচালনা করুন।</p></div><span style={{display:'grid',placeItems:'center',width:38,height:38,flex:'0 0 38px',borderRadius:12,background:'#eef1ff',color:'#5d6bbd'}}><Database size={19}/></span></header>
+    <header className="hub-heading"><div><h2>Settings & privacy</h2><p>Menu-তে থাকা ফিচারগুলোর অ্যাকাউন্ট, প্রাইভেসি ও ব্যবহারের নিয়ন্ত্রণ এখান থেকে পরিচালনা করুন।</p></div><span style={{display:'grid',placeItems:'center',width:38,height:38,flex:'0 0 38px',borderRadius:12,background:'#eef1ff',color:'#5d6bbd'}}><Database size={19}/></span></header>
     <label className="hub-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="সেটিংস বা ফিচার খুঁজুন..." aria-label="Search settings and features"/></label>
     {filtered.length ? filtered.map(group=><section className="hub-group" key={group.title}><div className="hub-group-head"><div><h3>{group.title}</h3><p>{group.description}</p></div></div><div className="hub-grid">{group.actions.map(action=><button className="hub-card" type="button" key={action.label} onClick={()=>open(action)}><span className="hub-icon"><action.icon size={17}/></span><span className="hub-copy"><b>{action.label}</b><small>{action.description}</small></span><ChevronRight className="hub-arrow" size={16}/></button>)}</div></section>) : <div className="hub-empty">কোনো মিল পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন।</div>}
-    {isAdmin && <section className="hub-group"><div className="hub-group-head"><div><h3>Storage administration</h3><p>অনুমোদিত Admin-এর জন্য স্টোরেজ ব্যবস্থাপনা।</p></div></div><StorageManagerPanel onNotice={onNotice}/></section>}
   </div>
 }
