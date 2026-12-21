@@ -257,7 +257,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
   const authorizationHeader = (req.headers.get("Authorization") || "").trim();
   const bearerMatch = authorizationHeader.match(/^Bearer\s+(\S+)$/i);
-  const authorization = bearerMatch ? \`Bearer \${bearerMatch[1]}\` : "";
+  const authorization = bearerMatch ? "Bearer " + bearerMatch[1] : "";
   // Anonymous media tickets are restricted to explicitly public, fully linked posts/Reels.
   // The media endpoint rechecks the same audience policy on every request and never exposes a Drive URL.
   if (!authorization.startsWith("Bearer ")) {
