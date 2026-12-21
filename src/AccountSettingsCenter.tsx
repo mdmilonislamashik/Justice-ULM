@@ -1,114 +1,64 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Search, UserRound, Shield, Bell, Eye, Globe, Image, Video, MessageCircle, Users, CreditCard, Database, Palette, Smartphone, Lock, Settings, Save, LoaderCircle, Check } from 'lucide-react'
-import { supabase } from './lib/supabase'
-import StorageManagerPanel from './StorageManagerPanel'
+import { Search, Settings, UserRound, ShieldCheck, Bell, Palette, LockKeyhole, ChevronRight } from 'lucide-react'
 
-type Props={userId:string;isAdmin:boolean;initialSettings:Record<string,boolean>;initialMetadata:Record<string,unknown>;onOpenProfileSettings:()=>void;onNotice:(message:string)=>void}
-const groups=[
-["Creator workspace",Video,["Draft autosave interval","Default upload workspace","Upload completion sound","Batch upload preference","Draft expiration reminder","Creator notes visibility","Private preview watermark","Scheduled draft reminders","Upload retry policy","Publishing checklist"]],
-["Content quality",Image,["Image sharpness preset","Video stabilization preference","Thumbnail safe-area guide","Audio normalization preference","Color profile preference","Compression tolerance","Aspect ratio memory","Preview resolution preference","Duplicate media alert","Quality review reminder"]],
-["Publishing workflow",Settings,["Pre-publish confirmation","Scheduled publishing buffer","Post expiration reminder","Cross-post confirmation","Draft naming template","Publishing timezone override","Content version history","Post edit notification","Publish failure alerts","Post archive reminder"]],
-["Community moderation",Shield,["First-time commenter review","Repeated link filter","Keyword escalation alerts","Comment rate threshold","Mass mention protection","Suspicious account review","Community appeal reminders","Moderator action log","Auto-hide reported comments","Moderator handoff notes"]],
-["Discovery controls",Eye,["Topic discovery balance","Local discovery preference","New creator discovery","Language matching priority","Fresh content preference","Long-form discovery","Short-form discovery","Followed topic weighting","Repeated recommendation limit","Discovery reset reminder"]],
-["Collaboration tools",Users,["Co-author invitation defaults","Shared draft permissions","Review request reminders","Contributor credit format","Team workspace alerts","Collaboration history","External review links","Approval workflow","Shared asset expiry","Contributor role labels"]],
-["Live session tools",Video,["Live rehearsal reminder","Live session countdown","Live replay reminder","Live chat slow mode preset","Live guest request filter","Live moderator alerts","Live session notes","Live audience milestone alerts","Live replay chapter markers","Live session archive prompt"]],
-["Events & scheduling",Bell,["Event reminder lead time","Calendar week start","Event RSVP reminder","Event update digest","Recurring event defaults","Event guest visibility","Event time conflict alert","Event location reminder","Event recap prompt","Event archive policy"]],
-["Search experience",Search,["Search history auto-clear","Recent search limit","Search suggestion density","Exact phrase preference","Search typo correction","Search result preview","Search filter memory","Search result grouping","Search alert frequency","Search personalization reset"]],
-["Reading experience",Eye,["Reader mode preference","Article text width","Line spacing preference","Reading progress memory","Continue reading prompt","External link warning","Long post collapse threshold","Reading time display","Save for later reminder","Reading history retention"]],
-["Media playback",Video,["Playback speed memory","Resume playback position","Audio-only playback preference","Background playback reminder","Subtitle size preference","Subtitle background opacity","Audio language priority","Picture-in-picture preference","Playback data warning","End-screen autoplay preference"]],
-["Storage management",Database,["Draft storage limit alert","Temporary media cleanup","Unused upload reminder","Large file warning threshold","Cache cleanup reminder","Local export format","Download folder preference","Offline cache expiry","Storage usage digest","Old attachment review"]],
-["Personal data tools",Lock,["Data export reminder","Data portability format","Profile data audit","Third-party access review","Consent history view","Data retention reminder","Inactive session cleanup","Personal data correction request","Account archive preparation","Privacy report schedule"]],
-["Device experience",Smartphone,["Preferred device label","New device setup checklist","Device nickname format","Low power upload pause","Mobile network upload warning","Screen rotation preference","Haptic feedback intensity","Tap target size","One-hand layout preference","Device session reminder"]],
-["Accessibility advanced",Palette,["Focus outline strength","Keyboard navigation hints","Voice control labels","Motion intensity preference","Color distinction assistance","Dyslexia-friendly font option","Caption background style","Audio description preference","Accessible error messages","Accessibility audit reminder"]],
-["Notification delivery",Bell,["Quiet hours schedule","Digest delivery window","Priority alert tier","Notification grouping rule","Duplicate alert suppression","Weekly summary day","Sound profile by event","Vibration profile by event","Lock screen detail level","Notification expiry policy"]],
-["Account recovery tools",Lock,["Recovery code reminder","Backup email verification","Backup phone verification","Recovery contact review","Recovery device checklist","Recovery request alerts","Recovery delay notice","Account ownership record","Emergency sign-in checklist","Recovery method test reminder"]],
-["Creator analytics",Database,["Weekly performance digest","Monthly audience snapshot","Content comparison period","Engagement anomaly alert","Audience retention reminder","Traffic source breakdown","Top content report format","Analytics export schedule","Milestone notification threshold","Performance data retention"]],
-["Brand & identity",Palette,["Public display name format","Creator signature template","Brand color preset","Profile badge display","Watermark placement preset","Media credit format","Brand asset reminder","Identity verification reminder","Public contact card layout","Creator introduction template"]],
-["Safety preferences",Shield,["Impersonation alert sensitivity","Suspicious link warning level","Harassment report follow-up","Content warning display","Sensitive media blur preference","Safety check reminder","Trusted reviewer prompts","Block list review reminder","Safety digest frequency","Abuse evidence export reminder"]],
-["Automation preferences",Settings,["Routine action confirmation","Bulk action preview","Automation activity digest","Failed automation retry","Scheduled task reminders","Automation pause shortcut","Rule change notification","Automation history retention","Default automation scope","Automation safety check"]],
-["Legal & transparency",Globe,["Policy change digest","Terms acceptance history","Content rights reminder","Attribution notice preference","Copyright claim alerts","Appeal deadline reminder","Data processing notice","Transparency report schedule","Legal contact preference","Policy acknowledgement reminder"]]
-  ,["Personal information",UserRound,["Profile name visibility","Date of birth visibility","Contact information visibility","Public profile search indexing","Profile discoverability","Personal details review","Name change history","Profile language preference","Pronunciation guide visibility","Personal information export"]]
-  ,["Login & sessions",Lock,["Active login sessions","Remember trusted devices","Login location alerts","New browser alerts","Session timeout preference","Remote sign-out reminder","Unknown login review","Login history retention","Trusted device list","Session security checklist"]]
-  ,["Privacy & audience",Eye,["Default post audience","Default story audience","Profile search visibility","Friend list visibility","Follower list visibility","Following list visibility","Online status visibility","Activity status visibility","Profile visit visibility","Public content preview"]]
-  ,["Profile & tagging",UserRound,["Who can post on profile","Who can see profile posts","Review profile posts before display","Review tags before display","Who can tag you","Tag audience expansion","Tagged post visibility","Profile mention permissions","Profile recommendation visibility","Past post audience review"]]
-  ,["Stories & short videos",Video,["Story reply permissions","Story sharing permissions","Story archive preference","Story view list visibility","Story highlight visibility","Reel remix permissions","Reel download permissions","Reel comment permissions","Short video autoplay","Short video data saver"]]
-  ,["Messages & communication",MessageCircle,["Message request filtering","Unknown sender controls","Read receipt preference","Typing indicator visibility","Active status in chat","Group invitation permissions","Message link previews","Voice message playback speed","Call invitation permissions","Message history export"]]
-  ,["Ads & recommendations",CreditCard,["Personalized ads preference","Off-platform activity controls","Advertiser data access review","Ad topic preferences","Sensitive ad topic limits","Recommendation personalization","Suggested account controls","Sponsored content transparency","Ad interaction history","Personalized ranking reset"]]
-  ,["Connected apps & websites",Globe,["Connected app directory","Third-party login review","App permission expiration","Website connection history","Remove inactive app access","External account linking","Data shared with connected apps","Login provider preference","Integration activity alerts","Connected service export"]]
-  ,["Data access & portability",Database,["Download account information","Export posts and media","Export contacts and connections","Export messages where available","Data access request history","Personal data correction","Search history review","Activity log retention","Data processing preferences","Account data archive"]]
-  ,["Account status & control",Settings,["Account status overview","Temporary deactivation options","Permanent deletion request","Deletion grace-period reminder","Account ownership verification","Legacy contact preference","Inactive account instructions","Account recovery readiness","Download before deactivation","Account control history"]]
-  ,["Email, SMS & alerts",Bell,["Primary email preference","Secondary email preference","SMS alert preference","Security email alerts","Product update emails","Marketing email preference","Weekly account digest","Monthly activity digest","Critical alert delivery","Notification channel priority"]]
-  ,["Accessibility & display",Palette,["Text size preference","High contrast mode","Reduced motion preference","Screen reader announcements","Keyboard navigation preference","Caption default preference","Color filter support","Focus indicator preference","Simplified layout preference","Accessibility shortcut settings"]]
-  ,["Account protection",Shield,["Two-step verification reminder","Authenticator app setup status","Recovery code management","Passkey availability","Security key preference","Password change reminder","Compromised password alerts","Suspicious activity notifications","Account integrity review","Security checkup schedule"]]
-  ,["Regional & language",Globe,["Interface language","Content translation preference","Preferred region","Date format","Time format","Time zone preference","Number format","Temperature unit preference","Week start day","Regional content preferences"]]
-  ,["Memories & activity",Bell,["On-this-day reminders","Memory notifications","Past activity visibility","Activity history review","Search activity controls","Watched video history","Saved item reminders","Interaction history review","Activity archive preference","Memory management reminders"]]
-] as const
-const options=groups.flatMap(([group,Icon,labels])=>labels.map(label=>({group,label,Icon})))
-export default function AccountSettingsCenter({userId,isAdmin,initialSettings,initialMetadata,onOpenProfileSettings,onNotice}:Props){
- const [sector,setSector]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[loading,setLoading]=useState(false),[query,setQuery]=useState(''),[settings,setSettings]=useState<Record<string,boolean>>(initialSettings||{}),[saving,setSaving]=useState(false),[dirty,setDirty]=useState(false)
- const all=useMemo(()=>groups.flatMap(([group,Icon,labels])=>labels.map(label=>({group,label,Icon}))),[])
- const matches=all.filter(x=>!query||(x.label+' '+x.group).toLowerCase().includes(query.toLowerCase()))
- const active=groups.find(g=>g[0]===sector)
- const item=all.find(x=>x.label===selected)
- const open=(label:string)=>{setSelected(label);setLoading(false)}
- const save=async()=>{if(!supabase)return;setSaving(true);const {error}=await supabase.auth.updateUser({data:{...initialMetadata,justice_ulm_account_settings:settings}});setSaving(false);if(error){onNotice('Could not save setting: '+error.message);return}setDirty(false);onNotice('Account setting saved.')}
- const tile={minHeight:48,padding:8,borderRadius:12,border:'1px solid rgba(148,163,184,.72)',background:'linear-gradient(145deg,#ffffff 0%,#e8eef7 48%,#cbd5e1 100%)',boxShadow:'0 2px 0 #94a3b8, 0 5px 0 #64748b, 0 9px 16px rgba(15,23,42,.20), inset 0 1px 0 rgba(255,255,255,.95)',color:'#172554',fontSize:11,fontWeight:850,transform:'translateY(0)',transition:'transform .16s ease, box-shadow .16s ease'}
- return <div className="account-settings-3d" style={{display:'grid',gap:9,perspective:900}}><div className="account-center-heading"><div><small>JUSTICE ULM · ACCOUNT CENTER</small><h2 style={{margin:"4px 0",fontSize:19}}>Settings & privacy</h2><p style={{margin:0,fontSize:11,opacity:.85}}>Manage your account, security, privacy and preferences in one place.</p></div><b>{groups.length}</b><span style={{fontSize:10,opacity:.85}}>SECTORS · {options.length}+ OPTIONS</span></div><style>{`
-.account-settings-3d{color:#172b45}
-.account-settings-3d button{font:inherit;cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,background .18s ease}
-.account-settings-3d button:focus-visible,.account-settings-3d input:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
-.account-settings-3d button:active{transform:translateY(1px) scale(.99)}
-.account-settings-3d section{animation:accountSettingsIn .22s ease-out}
-@keyframes accountSettingsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.account-settings-3d .account-center-heading{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:20px!important;border:1px solid rgba(191,219,254,.2);border-radius:22px!important;background:radial-gradient(circle at 92% 12%,rgba(96,165,250,.32),transparent 34%),linear-gradient(125deg,#0b1830 0%,#142d50 55%,#1d456d 100%)!important;color:#fff!important;box-shadow:0 14px 34px rgba(15,35,65,.2),inset 0 1px 0 rgba(255,255,255,.13)}
-.account-settings-3d .account-center-heading:after{content:"";position:absolute;width:180px;height:180px;border:1px solid rgba(191,219,254,.13);border-radius:50%;right:-60px;top:-95px;box-shadow:0 0 0 18px rgba(191,219,254,.035),0 0 0 38px rgba(191,219,254,.025);pointer-events:none}
-.account-settings-3d .account-center-heading small{color:#bcd5f2!important;font-size:9px;letter-spacing:1.7px;font-weight:850}
-.account-settings-3d .account-center-heading h2{font-size:clamp(19px,4vw,25px)!important;letter-spacing:-.5px}
-.account-settings-3d .account-center-heading p{max-width:440px;color:#d4e3f4}
-.account-settings-3d .account-center-heading>b{grid-column:2;grid-row:1/3;align-self:center;display:grid;place-items:center;width:58px;height:58px;border:1px solid rgba(219,234,254,.3);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.06));font-size:22px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
-.account-settings-3d .account-center-heading>span{grid-column:1/-1;color:#bcd5f2;font-size:10px;letter-spacing:1px;font-weight:800}
-.account-settings-3d input{min-height:46px!important;border-radius:14px!important;border:1px solid #d6e1ef!important;background:linear-gradient(180deg,#fff,#f7faff)!important;box-shadow:0 3px 10px rgba(20,45,75,.05)!important;color:#172b45}
-.account-settings-3d .account-settings-sector-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:11px;align-items:stretch}
-.account-settings-3d .account-sector-card{position:relative;display:flex;align-items:center;gap:11px;min-height:92px!important;padding:13px!important;text-align:left;border:1px solid #e1e9f3!important;border-radius:18px!important;background:linear-gradient(145deg,#fff 0%,#f7faff 58%,#edf3fb 100%)!important;box-shadow:0 2px 5px rgba(24,48,78,.035),0 8px 18px rgba(24,48,78,.055),inset 0 1px 0 #fff!important;color:#203650!important}
-.account-settings-3d .account-sector-card:hover{transform:translateY(-3px);border-color:#b7cbe3!important;box-shadow:0 5px 12px rgba(24,48,78,.08),0 14px 24px rgba(24,48,78,.09)!important;background:linear-gradient(145deg,#fff,#f0f6ff)!important}
-.account-settings-3d .account-sector-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#e8f1ff,#dce9fa);color:#24558a;box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(35,78,125,.08)}
-.account-settings-3d .account-sector-copy{display:grid;gap:5px;min-width:0;flex:1}
-.account-settings-3d .account-sector-copy strong{font-size:11px;line-height:1.35;font-weight:850;letter-spacing:-.1px;color:#203650}
-.account-settings-3d .account-sector-copy small{font-size:9px;color:#7b8da4;font-weight:750;letter-spacing:.2px}
-.account-settings-3d .account-sector-arrow{display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;border-radius:8px;background:#edf3fa;color:#6a819d}
-.account-settings-3d .account-settings-setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:9px;align-items:stretch}
-.account-settings-3d .account-setting-card{display:flex;align-items:center;gap:9px;min-height:64px!important;padding:11px!important;text-align:left;border:1px solid #e1e9f3!important;border-radius:15px!important;background:linear-gradient(145deg,#fff,#f4f8fd)!important;box-shadow:0 3px 9px rgba(24,48,78,.045)!important;color:#29435f!important;font-size:11px!important;font-weight:800!important}
-.account-settings-3d .account-setting-card:hover{transform:translateY(-2px);border-color:#bfd1e7!important;box-shadow:0 8px 16px rgba(24,48,78,.09)!important}
-.account-settings-3d .account-setting-card svg{flex:0 0 auto;color:#47719d}
-.account-settings-3d .account-settings-back{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #dbe5f0;border-radius:11px;background:#fff;color:#34516f;font-size:11px;font-weight:800}
-.account-settings-3d > section{border-color:#e0e8f2!important;background:linear-gradient(145deg,#fff,#f7faff)!important}
-@media(min-width:680px){.account-settings-3d .account-settings-sector-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.account-settings-3d .account-settings-setting-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:360px){.account-settings-3d .account-sector-card{gap:8px;padding:10px!important;min-height:84px!important}.account-settings-3d .account-sector-icon{width:36px;height:36px;flex-basis:36px;border-radius:12px}.account-settings-3d .account-sector-copy strong{font-size:10px}}
-@media(prefers-reduced-motion:reduce){.account-settings-3d button,.account-settings-3d section{transition:none!important;animation:none!important}}
-/* Account center V2 */
-.account-settings-3d{max-width:1120px;margin:0 auto!important;gap:16px!important;color:#14253b!important}
-.account-settings-3d .account-center-heading{padding:24px!important;min-height:132px;align-content:center;border-radius:24px!important;background:radial-gradient(ellipse at 85% 0%,rgba(87,167,255,.32),transparent 40%),linear-gradient(118deg,#101c32,#173a5c 58%,#176078)!important;box-shadow:0 18px 42px rgba(15,35,60,.18)!important}
-.account-settings-3d .account-center-heading h2{font-size:clamp(22px,4vw,29px)!important;font-weight:850!important;letter-spacing:-.8px!important}
-.account-settings-3d .account-center-heading p{font-size:12px!important;line-height:1.65!important;max-width:520px!important}
-.account-settings-3d input{min-height:50px!important;padding:11px!important;border-radius:15px!important;border-color:#d8e2ee!important;background:#fff!important;box-shadow:0 5px 18px rgba(24,48,78,.055)!important;font-size:13px!important}
-.account-settings-3d .account-settings-sector-grid{gap:13px!important}
-.account-settings-3d .account-sector-card{min-height:112px!important;padding:16px!important;gap:13px!important;border:1px solid #e2eaf3!important;border-radius:20px!important;background:linear-gradient(145deg,#fff,#fbfdff 72%,#f1f6fc)!important;box-shadow:0 3px 8px rgba(20,45,75,.035),0 12px 26px rgba(20,45,75,.055)!important;position:relative;overflow:hidden}
-.account-settings-3d .account-sector-card:before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,#3b82f6,#14b8a6)}
-.account-settings-3d .account-sector-card:hover{transform:translateY(-4px)!important;border-color:#b9cee4!important;box-shadow:0 8px 16px rgba(20,45,75,.075),0 18px 32px rgba(20,45,75,.09)!important}
-.account-settings-3d .account-sector-icon{width:48px!important;height:48px!important;flex-basis:48px!important;border-radius:16px!important;background:linear-gradient(145deg,#edf5ff,#e0edfc)!important;color:#1d5689!important}
-.account-settings-3d .account-sector-copy{gap:7px!important}.account-settings-3d .account-sector-copy strong{font-size:12px!important;line-height:1.4!important;font-weight:850!important;color:#1b3049!important}.account-settings-3d .account-sector-copy small{font-size:9px!important;letter-spacing:.8px!important;color:#7a8da4!important}
-.account-settings-3d .account-sector-arrow{width:27px!important;height:27px!important;flex-basis:27px!important;border-radius:9px!important;background:#edf4fb!important;color:#47739c!important}
-.account-settings-3d .account-settings-setting-grid{gap:10px!important}.account-settings-3d .account-setting-card{min-height:72px!important;padding:13px!important;border-radius:16px!important;background:#fff!important;border-color:#e1e9f2!important;box-shadow:0 4px 12px rgba(24,48,78,.045)!important;font-size:12px!important;line-height:1.45!important}
-.account-settings-3d .account-settings-back{padding:10px 14px!important;border-radius:12px!important;background:#f5f9fd!important;border-color:#dce7f2!important}.account-settings-3d > section{padding:16px!important;border-radius:20px!important;box-shadow:0 8px 24px rgba(20,45,75,.055)!important}
-@media(min-width:680px){.account-settings-3d .account-settings-sector-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}.account-settings-3d .account-settings-setting-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-@media(max-width:520px){.account-settings-3d .account-settings-sector-grid,.account-settings-3d .account-settings-setting-grid{grid-template-columns:minmax(0,1fr)!important}.account-settings-3d .account-sector-card{min-height:76px!important;padding:12px!important;gap:9px!important}.account-settings-3d .account-sector-icon{width:40px!important;height:40px!important;flex-basis:40px!important}.account-settings-3d .account-sector-copy strong{font-size:11px!important}}
-@media(prefers-reduced-motion:reduce){.account-settings-3d button,.account-settings-3d section{transition:none!important;animation:none!important}}
-
+type SettingsTab = 'Profile' | 'Privacy' | 'Notifications' | 'Appearance' | 'Security'
+type Action = { label: string; description: string; icon: typeof UserRound; kind: 'tab'; target: string }
+type Props = {
+  onOpenProfileSettings: (tab?: SettingsTab) => void
+}
+const groups: { title: string; description: string; actions: Action[] }[] = [
+  { title: 'Account & profile', description: 'আপনার পরিচয়, প্রোফাইল তথ্য ও অ্যাকাউন্টের মৌলিক নিয়ন্ত্রণ।', actions: [
+    { label: 'Profile information', description: 'নাম, ইউজারনেম, ছবি, পরিচিতি ও অবস্থান', icon: UserRound, kind: 'tab', target: 'Profile' }
+  ]},
+  { title: 'Privacy & audience', description: 'কে আপনার প্রোফাইল ও প্রকাশিত কনটেন্ট দেখতে পারবে তা নিয়ন্ত্রণ করুন।', actions: [
+    { label: 'Privacy controls', description: 'Profile lock ও পোস্টের audience নিয়ন্ত্রণ', icon: ShieldCheck, kind: 'tab', target: 'Privacy' }
+  ]},
+  { title: 'Notifications', description: 'Justice ULM থেকে কোন ধরনের অ্যাকাউন্ট নোটিফিকেশন পাবেন।', actions: [
+    { label: 'Notification preferences', description: 'In-app ও email notification নিয়ন্ত্রণ', icon: Bell, kind: 'tab', target: 'Notifications' }
+  ]},
+  { title: 'Appearance & accessibility', description: 'অ্যাপটি আপনার ডিভাইসে কীভাবে দেখাবে তা ঠিক করুন।', actions: [
+    { label: 'Display preferences', description: 'Light, dark অথবা device theme', icon: Palette, kind: 'tab', target: 'Appearance' }
+  ]},
+  { title: 'Security & account access', description: 'লগইন, পাসওয়ার্ড ও অ্যাকাউন্ট সুরক্ষা।', actions: [
+    { label: 'Security settings', description: 'Password, recovery ও account status', icon: LockKeyhole, kind: 'tab', target: 'Security' }
+  ]}
+]
+export default function AccountSettingsCenter({ onOpenProfileSettings }: Props) {
+  const [query, setQuery] = useState('')
+  const filtered = useMemo(() => groups.map(group => ({ ...group, actions: group.actions.filter(action => !query || (action.label + ' ' + action.description + ' ' + group.title).toLowerCase().includes(query.toLowerCase())) })).filter(group => group.actions.length), [query])
+  const open = (action: Action) => onOpenProfileSettings(action.target as SettingsTab)
+  return <div className="account-settings-hub">
+    <style>{`
+.account-settings-hub{width:100%;max-width:1160px;margin:0 auto;display:grid;gap:18px;color:#20324d}
+.account-settings-hub *{box-sizing:border-box}
+.account-settings-hub .hub-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:17px 18px;border:1px solid #e5eaf3;border-radius:18px;background:linear-gradient(120deg,#fff,#f3f6ff);box-shadow:0 5px 18px rgba(25,45,80,.05)}
+.account-settings-hub h2{margin:0;font-size:18px;font-weight:850;letter-spacing:-.35px;color:#1f3150}
+.account-settings-hub .hub-heading p{margin:5px 0 0;font-size:12px;line-height:1.55;color:#75839b}
+.account-settings-hub .hub-search{position:relative}
+.account-settings-hub .hub-search svg{position:absolute;left:13px;top:14px;color:#8794ab}
+.account-settings-hub .hub-search input{width:100%;min-height:44px;padding:10px 13px 10px 39px;border:1px solid #dfe6f0;border-radius:13px;background:#fff;color:#263b58;font-size:13px;outline:none;box-shadow:0 3px 10px rgba(27,45,76,.03)}
+.account-settings-hub .hub-search input:focus{border-color:#aab7ed;box-shadow:0 0 0 3px rgba(111,126,210,.12)}
+.account-settings-hub .hub-group{display:grid;gap:10px}
+.account-settings-hub .hub-group-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.account-settings-hub .hub-group-head h3{margin:0;font-size:13px;font-weight:850;color:#304361}
+.account-settings-hub .hub-group-head p{margin:3px 0 0;font-size:10px;color:#8592a7}
+.account-settings-hub .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.account-settings-hub .hub-group:first-of-type .hub-grid{grid-template-columns:minmax(0,1fr)}
+.account-settings-hub .hub-card{display:flex;align-items:center;gap:10px;min-width:0;min-height:76px;padding:11px;border:1px solid #e5eaf2;border-radius:15px;background:linear-gradient(145deg,#fff,#fcfdff);color:#2a3e5b;text-align:left;box-shadow:0 3px 11px rgba(27,45,76,.035);cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
+.account-settings-hub .hub-card:hover{transform:translateY(-2px);border-color:#cbd4f4;box-shadow:0 8px 18px rgba(50,65,125,.08)}
+.account-settings-hub .hub-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #e7ebff;border-radius:12px;background:linear-gradient(145deg,#f2f4ff,#e9edff);color:#5b69bb}
+.account-settings-hub .hub-copy{flex:1;min-width:0}
+.account-settings-hub .hub-copy b{display:block;font-size:11px;font-weight:800;line-height:1.35;color:#273b59}
+.account-settings-hub .hub-copy small{display:block;margin-top:4px;font-size:9px;line-height:1.4;color:#8290a6}
+.account-settings-hub .hub-arrow{flex:none;color:#94a0b5}
+.account-settings-hub .hub-empty{padding:20px;border:1px dashed #d9e0ec;border-radius:14px;background:#fff;text-align:center;color:#7a879d;font-size:12px}
+@media(min-width:680px){.account-settings-hub .hub-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1120px){.account-settings-hub .hub-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:380px){.account-settings-hub{gap:13px}.account-settings-hub .hub-grid{gap:7px}.account-settings-hub .hub-card{min-height:70px;padding:8px;gap:7px}.account-settings-hub .hub-icon{width:30px;height:30px;flex-basis:30px}.account-settings-hub .hub-copy b{font-size:10px}.account-settings-hub .hub-copy small{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.account-settings-hub .hub-card{transition:none}}
 `}</style>
-  <label style={{position:'relative'}}><Search size={14} style={{position:'absolute',left:10,top:10,color:'#64748b'}}/><input value={query} onChange={e=>{setQuery(e.target.value);setSector(null);setSelected(null)}} placeholder="Search settings…" style={{width:'100%',boxSizing:'border-box',padding:'8px 9px 8px 32px',borderRadius:10,border:'1px solid #cbd5e1',background:'#f8fafc',fontSize:12}}/></label>
-  {selected?<section style={{padding:12,borderRadius:13,background:'linear-gradient(145deg,#f8fbff,#e8eef8)',border:'1px solid #cbd5e1',color:'#172033'}}>
-   <button type="button" onClick={()=>setSelected(null)} style={{...tile,minHeight:32,display:'inline-flex',alignItems:'center',gap:5}}><ArrowLeft size={13}/> Back</button>
-   {loading?<div role="status" style={{display:'grid',placeItems:'center',gap:8,minHeight:110}}><LoaderCircle size={26} className="account-settings-loader"/>Loading…</div>:item?<div style={{textAlign:'center',padding:14}}><item.Icon size={24}/><h3 style={{margin:'8px 0',fontSize:16}}>{item.label}</h3><small>{item.group}</small><div><button type="button" onClick={()=>{setSettings(v=>({...v,[selected]:!(v[selected]??true)}));setDirty(true)}} style={{margin:'12px',padding:'8px 15px',border:0,borderRadius:12,background:(settings[selected]??true)?'linear-gradient(135deg,#0f766e,#22c55e)':'#94a3b8',color:'#fff',fontWeight:850}}>{(settings[selected]??true)?'Enabled':'Disabled'}</button></div><button type="button" disabled={!dirty||saving} onClick={()=>void save()} style={{padding:'8px 15px',border:0,borderRadius:11,background:'linear-gradient(135deg,#1d4ed8,#7c3aed)',color:'#fff',fontWeight:850,opacity:!dirty||saving ? .55 : 1}}><Save size={13}/> {saving?'Saving…':'Save setting'}</button></div>:null}
-  </section>:sector?<section style={{display:'grid',gap:9}}><div style={{display:'flex',alignItems:'center',gap:7}}><button type="button" className="account-settings-back" onClick={()=>setSector(null)}><ArrowLeft size={13}/> All categories</button><b style={{fontSize:12}}>{sector}</b></div>{sector==="Storage management" && (isAdmin ? <StorageManagerPanel onNotice={onNotice}/> : <div style={{padding:12,borderRadius:12,border:'1px solid #cbd5e1',background:'#f8fafc',fontSize:12,lineHeight:1.6}}>ব্যক্তিগত Storage preference এখানে থাকবে। Google Drive pool ও Upload Routing কেবল অনুমোদিত Admin পরিচালনা করতে পারবেন।</div>)}<div className="account-settings-setting-grid">{active?.[2].map(label=><button className="account-setting-card" key={label} type="button" onClick={()=>open(label)}><Settings size={15}/><span style={{flex:1}}>{label}</span><ArrowLeft size={12} style={{transform:'rotate(180deg)',color:'#8aa0ba'}}/></button>)}</div></section>:<div className="account-settings-sector-grid">{(query?matches.map(x=>({group:x.group,label:x.label,Icon:x.Icon})):groups.map(([group,Icon,labels])=>({group,Icon,labels}))).map((g:any)=><button className="account-sector-card" key={g.group+(g.label||'')} type="button" onClick={()=>g.label?open(g.label):setSector(g.group)} aria-label={g.label?'Open '+g.label:'Open '+g.group}><span className="account-sector-icon"><g.Icon size={18}/></span><span className="account-sector-copy"><strong>{g.label||g.group}</strong><small>{g.label?'SETTING DETAIL':(g.labels?.length||10)+' CONTROLS'}</small></span><span className="account-sector-arrow"><ArrowLeft size={13} style={{transform:'rotate(180deg)'}}/></span></button>)}</div>}
- </div>
+    <header className="hub-heading"><div><h2>Settings & privacy</h2><p>Menu-তে থাকা ফিচারগুলোর অ্যাকাউন্ট, প্রাইভেসি ও ব্যবহারের নিয়ন্ত্রণ এখান থেকে পরিচালনা করুন।</p></div><span style={{display:'grid',placeItems:'center',width:38,height:38,flex:'0 0 38px',borderRadius:12,background:'#eef1ff',color:'#5d6bbd'}}><Settings size={19}/></span></header>
+    <label className="hub-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="সেটিংস বা ফিচার খুঁজুন..." aria-label="Search settings and features"/></label>
+    {filtered.length ? filtered.map(group=><section className="hub-group" key={group.title}><div className="hub-group-head"><div><h3>{group.title}</h3><p>{group.description}</p></div></div><div className="hub-grid">{group.actions.map(action=><button className="hub-card" type="button" key={action.label} onClick={()=>open(action)}><span className="hub-icon"><action.icon size={17}/></span><span className="hub-copy"><b>{action.label}</b><small>{action.description}</small></span><ChevronRight className="hub-arrow" size={16}/></button>)}</div></section>) : <div className="hub-empty">কোনো মিল পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন।</div>}
+  </div>
 }
