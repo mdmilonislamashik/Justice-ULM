@@ -111,102 +111,64 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   const openItem=(item:{name:string;label:string;Icon:typeof UserRound})=>setSelected(item)
   return <div className="jus-profile-settings" role="dialog" aria-modal="true" aria-labelledby="jus-profile-settings-title">
     <style>{`
-      .jus-profile-settings{position:fixed;inset:0;z-index:1600;display:flex;flex-direction:column;overflow:hidden;background:#f3f6fb;color:#15263d;font-family:inherit}
-      .jus-ps-header{display:flex;align-items:center;gap:12px;padding:13px max(16px,calc((100vw - 1240px)/2));background:linear-gradient(115deg,#fff,#f3f5ff 58%,#eef3ff);color:#1c2d4c;border-bottom:1px solid #e1e6f2;box-shadow:0 6px 18px #24365b0d;z-index:2}
-      .jus-ps-brand{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#e7edff,#f0eaff);border:1px solid #dce2fa;color:#5549ad}
-      .jus-ps-header small{font-size:9px;letter-spacing:1.5px;color:#64739a;font-weight:900}.jus-ps-header h2{font-size:20px;margin:3px 0 0;font-weight:900;letter-spacing:-.5px}
-      .jus-ps-close{margin-left:auto;width:40px;height:40px;border:1px solid #dce3f1;border-radius:12px;background:#fff;color:#52627e;display:grid;place-items:center}
-      .jus-ps-layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;width:min(1240px,100%);margin:0 auto;padding:16px;min-height:0;flex:1}
-      .jus-ps-side,.jus-ps-main{min-height:0;overflow:auto;scrollbar-width:thin}
-      .jus-ps-side{display:flex;flex-direction:column;gap:8px;padding-right:3px}
-      .jus-ps-hero{padding:18px;border:1px solid #e0e6f5;border-radius:20px;background:radial-gradient(circle at 95% 5%,#8b7cf522,transparent 40%),linear-gradient(130deg,#fff,#f1f4ff);color:#1d2d4c;box-shadow:0 10px 24px #263b650d}
-      .jus-ps-hero small{font-size:9px;letter-spacing:1.5px;color:#66739a;font-weight:900}.jus-ps-hero strong{display:block;font-size:31px;line-height:1.1;margin:8px 0 5px;color:#26365a}.jus-ps-hero span{font-size:10px;color:#697995}
-      .jus-ps-search{position:relative}.jus-ps-search svg{position:absolute;left:13px;top:15px;color:#74879d}.jus-ps-search input{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px 10px 39px;border:1px solid #d9e3ee;border-radius:14px;background:#fff;color:#172b43;outline:none}
-      .jus-ps-category{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #e0e8f0;border-radius:14px;background:#fff;color:#30465e;text-align:left;box-shadow:0 3px 10px #18324d08;cursor:pointer}
-      .jus-ps-category[aria-current=true]{border-color:#9bc3d7;background:linear-gradient(115deg,#e9f6fa,#fff);box-shadow:inset 3px 0 #0f8791,0 5px 12px #18324d0b;color:#0b5864}
-      .jus-ps-category svg{flex:none;color:#39748a}.jus-ps-category span{flex:1;font-size:11px;font-weight:850}.jus-ps-category small{font-size:10px;color:#8192a4}
-      .jus-ps-main{display:flex;flex-direction:column;gap:13px}
-      .jus-ps-profile{display:flex;align-items:center;gap:13px;padding:15px;border:1px solid #e0e8f0;border-radius:19px;background:linear-gradient(120deg,#fff,#f5f9fd);box-shadow:0 5px 16px #18324d08}
-      .jus-ps-avatar{width:58px;height:58px;flex:none;border-radius:18px;object-fit:cover;background:linear-gradient(140deg,#173b5b,#398394);display:grid;place-items:center;color:#fff;font-size:22px;font-weight:900}
-      .jus-ps-profile h3{margin:0 0 4px;font-size:16px;color:#19334d}.jus-ps-profile p{margin:0;color:#718398;font-size:11px}
-      .jus-ps-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-      .jus-ps-metric{padding:11px 13px;border:1px solid #e2eaf1;border-radius:14px;background:#fff}.jus-ps-metric b{display:block;font-size:17px;color:#1b5367}.jus-ps-metric span{font-size:9px;letter-spacing:.5px;color:#7c8da0;font-weight:850}
-      .jus-ps-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.jus-ps-section-head h3{margin:0;font-size:18px;color:#1b3048}.jus-ps-section-head p{margin:4px 0 0;font-size:11px;color:#7b8da0}
-      .jus-ps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-      .jus-ps-setting{display:flex;align-items:center;gap:10px;min-height:72px;padding:12px;border:1px solid #e0e8f0;border-radius:16px;background:linear-gradient(145deg,#fff,#f8fbfe);color:#253d56;text-align:left;box-shadow:0 4px 12px #17334b08;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
-      .jus-ps-setting:hover{transform:translateY(-2px);border-color:#b8d1dc;box-shadow:0 9px 20px #17334b13}
-      .jus-ps-setting-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:#edf5f9;color:#27657b}
-      .jus-ps-setting-copy{min-width:0;flex:1}.jus-ps-setting-copy b{display:block;font-size:11px;line-height:1.4}.jus-ps-setting-copy small{display:block;margin-top:4px;font-size:9px;color:#8293a6}
-      .jus-ps-switch{width:35px;height:20px;flex:none;padding:2px;border-radius:20px;display:flex;align-items:center;box-sizing:border-box;transition:background .15s}.jus-ps-switch i{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #20344a55}
-      .jus-ps-detail{padding:18px;border:1px solid #dbe6ef;border-radius:20px;background:#fff;box-shadow:0 10px 28px #17334b0d}
-      .jus-ps-detail h3{margin:10px 0 5px;font-size:19px}.jus-ps-detail p{font-size:12px;line-height:1.65;color:#6d8094}
-      .jus-ps-detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:15px;padding:14px;border:1px solid #e2eaf1;border-radius:15px;background:#f8fbfd}
-      .jus-ps-assistant{padding:15px;border:1px solid #d9e6ef;border-radius:18px;background:linear-gradient(120deg,#f1f7ff,#fff 65%,#eefafa)}
-      .jus-ps-assistant-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.jus-ps-assistant-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900;color:#21546a}
-      .jus-ps-assistant button,.jus-ps-footer button{cursor:pointer;font:inherit}
-      .jus-ps-assistant input,.jus-ps-assistant textarea,.jus-ps-assistant select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d5e1eb;border-radius:11px;background:#fff;color:#20364d}
-      .jus-ps-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,calc((100vw - 1240px)/2));border-top:1px solid #dce5ee;background:#fff;box-shadow:0 -5px 20px #17334b08}
-      .jus-ps-footer small{font-size:10px;color:#718398}.jus-ps-primary{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(120deg,#155e75,#0f766e);color:#fff;font-size:12px;font-weight:900;box-shadow:0 5px 13px #0f766e30}
-      .jus-ps-secondary{padding:9px 13px;border:1px solid #dbe5ed;border-radius:11px;background:#f7fafc;color:#3b5269;font-size:11px;font-weight:850}
-      .jus-ps-live{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#e8f7ef;color:#13734b;font-size:9px;font-weight:900;letter-spacing:.3px}
-      .jus-ps-preference{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.3px}
-      @media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-      /* Compact, light settings layout */
-      .jus-profile-settings{background:#f5f7fc!important}
-      .jus-profile-settings section{background:#fff!important;color:#24364d}
-      .jus-ps-header{min-height:54px;padding-top:7px;padding-bottom:7px;box-shadow:0 2px 8px rgba(31,48,82,.05)}
-      .jus-ps-header h2{font-size:16px!important;margin:0!important}
-      .jus-ps-header small{display:none!important}
-      .jus-ps-layout{gap:10px;padding:10px}
-      .jus-ps-side{gap:7px}
-      .jus-ps-profile{padding:9px 11px;border-radius:13px;box-shadow:none}
-      .jus-ps-avatar{width:38px;height:38px;border-radius:12px;font-size:16px}
-      .jus-ps-profile h3{font-size:13px}
-      .jus-ps-profile p{font-size:10px}
-      .jus-ps-profile .jus-ps-live{font-size:8px}
-      .jus-ps-assistant{padding:9px 11px;border-radius:13px;box-shadow:none}
-      .jus-ps-grid{gap:8px}
-      .jus-ps-setting{min-height:54px;padding:8px 9px;border-radius:12px;gap:7px;box-shadow:0 2px 7px rgba(30,55,90,.045)}
-      .jus-ps-setting-icon{width:29px;height:29px;border-radius:9px}
-      .jus-ps-setting-copy b{font-size:10px;line-height:1.3}
-      .jus-ps-setting-copy small{display:none!important}
-      .jus-ps-section-head{margin:0 0 2px}
-      .jus-ps-section-head h3{font-size:14px}
-      .jus-ps-footer{padding-top:7px;padding-bottom:7px}
-      .jus-ps-footer small{font-size:9px}
-      .jus-ps-secondary{padding:7px 10px}
-      @media(max-width:760px){.jus-ps-layout{padding:8px;gap:8px}.jus-ps-main{gap:8px}.jus-ps-category-list.open{gap:6px}.jus-ps-category{padding:8px 9px;border-radius:11px}.jus-ps-category span{font-size:10px}.jus-ps-profile{gap:8px}.jus-ps-profile .jus-ps-live{display:none}.jus-ps-setting{min-height:50px;padding:7px}.jus-ps-setting-icon{width:26px;height:26px}.jus-ps-footer{padding:7px 9px}}
-      @media(max-width:760px){.jus-ps-layout{display:flex;flex-direction:column;padding:11px;gap:11px}.jus-ps-side{overflow:visible}.jus-ps-category-list{display:none}.jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.jus-ps-profile{padding:12px}.jus-ps-metrics{gap:6px}.jus-ps-metric{padding:9px}.jus-ps-footer{padding:10px 12px}.jus-ps-section-head h3{font-size:16px}}
-      @media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
-
-      /* Final responsive, compact profile settings */
-      .jus-profile-settings{background:#f5f7fc!important;color:#24364d!important}
-      .jus-ps-header{min-height:50px!important;padding:8px 14px!important}
-      .jus-ps-header h2{font-size:15px!important;font-weight:750!important;letter-spacing:-.2px!important}
-      .jus-ps-layout{gap:10px!important;padding:10px!important}
-      .jus-ps-main{gap:9px!important}
-      .jus-ps-side{gap:7px!important}
-      .jus-ps-search input{min-height:40px!important;border-radius:11px!important;font-size:12px!important}
-      .jus-ps-secondary{padding:7px 10px!important;border-radius:10px!important;font-size:10px!important}
-      .jus-ps-profile{padding:8px 10px!important;border-radius:12px!important}
-      .jus-ps-avatar{width:34px!important;height:34px!important;border-radius:10px!important}
-      .jus-ps-profile h3{font-size:12px!important}
-      .jus-ps-profile p,.jus-ps-profile .jus-ps-live{display:none!important}
-      .jus-ps-assistant{padding:8px 10px!important;border-radius:12px!important}
-      .jus-ps-assistant-title{font-size:11px!important}
-      .jus-ps-section-head h3{font-size:13px!important;font-weight:750!important}
-      .jus-ps-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
-      .jus-ps-setting{min-height:52px!important;padding:8px!important;gap:7px!important;border-radius:12px!important;background:#fff!important;border:1px solid #e4e9f2!important;box-shadow:0 2px 7px rgba(33,55,94,.045)!important}
-      .jus-ps-setting-icon{width:28px!important;height:28px!important;border-radius:9px!important}
-      .jus-ps-setting-copy b{font-size:10px!important;line-height:1.3!important;font-weight:700!important}
-      .jus-ps-setting-copy small{display:none!important}
-      .jus-ps-footer{padding:7px 10px!important}
-      .jus-ps-footer small{font-size:9px!important}
-      @media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
-      @media(max-width:760px){.jus-ps-layout{display:flex!important;flex-direction:column!important;padding:8px!important;gap:8px!important}.jus-ps-side{overflow:visible!important}.jus-ps-category-list{display:none!important}.jus-ps-category-list.open{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}.jus-ps-category{padding:8px!important;border-radius:10px!important}.jus-ps-category span{font-size:10px!important}.jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.jus-ps-setting{min-height:48px!important;padding:7px!important}.jus-ps-setting-icon{width:26px!important;height:26px!important}.jus-ps-setting-copy b{font-size:10px!important}.jus-ps-footer{padding:7px 9px!important}}
-      @media(max-width:360px){.jus-ps-grid{gap:5px!important}.jus-ps-setting{gap:5px!important;padding:6px!important}.jus-ps-setting-icon{width:23px!important;height:23px!important}.jus-ps-setting-copy b{font-size:9px!important}}
-
-    `}</style>
+.jus-profile-settings{position:fixed;inset:0;z-index:1600;display:flex;flex-direction:column;overflow:hidden;background:#f6f7fb!important;color:#1d2c46!important;font-family:inherit}
+.jus-ps-header{display:flex;align-items:center;gap:10px;min-height:54px;padding:8px max(14px,calc((100vw - 1240px)/2));background:#fff;color:#243454;border-bottom:1px solid #e8ebf3;box-shadow:0 2px 10px rgba(35,48,82,.045);z-index:2}
+.jus-ps-brand{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#eef0ff;border:1px solid #e2e5ff;color:#5c62b7}
+.jus-ps-header h2{margin:0!important;font-size:16px!important;font-weight:800!important;letter-spacing:-.25px}
+.jus-ps-close{margin-left:auto;width:34px;height:34px;border:1px solid #e5e8f0;border-radius:10px;background:#f8f9fc;color:#52627e;display:grid;place-items:center}
+.jus-ps-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;width:min(1240px,100%);margin:0 auto;padding:14px;min-height:0;flex:1}
+.jus-ps-side,.jus-ps-main{min-height:0;overflow:auto;scrollbar-width:thin}
+.jus-ps-side{display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.jus-ps-search{position:relative}.jus-ps-search svg{position:absolute;left:12px;top:13px;color:#8792aa}
+.jus-ps-search input{width:100%;min-height:40px;padding:9px 11px 9px 36px;border:1px solid #e4e8f0;border-radius:11px;background:#fff;color:#233650;outline:none;font:inherit;font-size:12px}
+.jus-ps-category{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #e7eaf2;border-radius:11px;background:#fff;color:#40516e;text-align:left;cursor:pointer}
+.jus-ps-category[aria-current=true]{border-color:#d4d8fa;background:#f2f3ff;color:#4e56a5;box-shadow:inset 3px 0 #7379d0}
+.jus-ps-category svg{flex:none;color:#6975bb}.jus-ps-category span{flex:1;min-width:0;font-size:11px;font-weight:700}.jus-ps-category small{font-size:10px;color:#8993aa}
+.jus-ps-main{display:flex;flex-direction:column;gap:10px}
+.jus-ps-profile{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid #e7eaf2;border-radius:13px;background:#fff}
+.jus-ps-avatar{width:38px;height:38px;flex:none;border-radius:11px;overflow:hidden;background:#eef0ff;color:#5963ad;display:grid;place-items:center;font-size:16px;font-weight:800}
+.jus-ps-profile h3{margin:0;font-size:13px;color:#263653}.jus-ps-profile p{margin:3px 0 0;color:#7a879e;font-size:10px}
+.jus-ps-live,.jus-ps-preference{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#eef7f2;color:#277452;font-size:9px;font-weight:800;white-space:nowrap}
+.jus-ps-preference{background:#f1f3f8;color:#68758e}
+.jus-ps-assistant{padding:10px 12px;border:1px solid #e6e9f2;border-radius:13px;background:#fff}
+.jus-ps-assistant-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.jus-ps-assistant-title{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;color:#4e5da7}
+.jus-ps-assistant button,.jus-ps-footer button{cursor:pointer;font:inherit}
+.jus-ps-assistant input,.jus-ps-assistant textarea,.jus-ps-assistant select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #e1e6ef;border-radius:10px;background:#fff;color:#20364d;font:inherit;font-size:12px}
+.jus-ps-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.jus-ps-section-head h3{margin:0;font-size:13px;font-weight:800;color:#2b3b59}
+.jus-ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.jus-ps-setting{display:flex;align-items:center;gap:8px;min-width:0;min-height:58px;padding:9px;border:1px solid #e6eaf2;border-radius:12px;background:#fff;color:#2a3c59;text-align:left;box-shadow:0 2px 7px rgba(34,48,83,.035);cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}
+.jus-ps-setting:hover{transform:translateY(-2px);border-color:#cdd2f4;box-shadow:0 6px 14px rgba(50,60,120,.08)}
+.jus-ps-setting-icon{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:9px;background:#f0f1ff;color:#6269b9}
+.jus-ps-setting-copy{min-width:0;flex:1}.jus-ps-setting-copy b{display:block;font-size:10px;line-height:1.35;font-weight:750;overflow-wrap:anywhere}.jus-ps-setting-copy small{display:block;margin-top:3px;font-size:9px;color:#8290a6}
+.jus-ps-switch{width:35px;height:20px;flex:none;padding:2px;border-radius:20px;display:flex;align-items:center;box-sizing:border-box;transition:background .15s}.jus-ps-switch i{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #20344a55}
+.jus-ps-detail{padding:16px;border:1px solid #e5e9f1;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(35,48,82,.045)}
+.jus-ps-detail h3{margin:10px 0 5px;font-size:17px}.jus-ps-detail p{font-size:12px;line-height:1.65;color:#6d7c95}
+.jus-ps-detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:12px;border:1px solid #e8ebf2;border-radius:12px;background:#f8f9fc}
+.jus-ps-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px max(14px,calc((100vw - 1240px)/2));border-top:1px solid #e8ebf2;background:#fff}
+.jus-ps-footer small{font-size:10px;color:#7b879d}
+.jus-ps-primary{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:0;border-radius:10px;background:linear-gradient(120deg,#5965bd,#7776d8);color:#fff;font-size:11px;font-weight:800}
+.jus-ps-secondary{padding:8px 11px;border:1px solid #e4e8f0;border-radius:10px;background:#f8f9fc;color:#465775;font-size:10px;font-weight:750}
+@media(min-width:700px){.jus-ps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1150px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+ .jus-ps-layout{display:flex;flex-direction:column;padding:9px;gap:9px}
+ .jus-ps-side{overflow:visible}
+ .jus-ps-category-list{display:none}
+ .jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .jus-ps-category{padding:8px;border-radius:10px}
+ .jus-ps-main{overflow:auto;gap:8px}
+ .jus-ps-profile{padding:8px 10px}
+ .jus-ps-profile p,.jus-ps-profile .jus-ps-live{display:none}
+ .jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .jus-ps-setting{min-height:52px;padding:7px;gap:7px}
+ .jus-ps-setting-icon{width:27px;height:27px}
+ .jus-ps-footer{padding:7px 9px}
+}
+@media(max-width:360px){.jus-ps-grid{gap:5px}.jus-ps-setting{gap:5px;padding:6px}.jus-ps-setting-icon{width:24px;height:24px}.jus-ps-setting-copy b{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
+`}</style>
     <header className="jus-ps-header"><span className="jus-ps-brand"><Settings2 size={19}/></span><h2 id="jus-profile-settings-title">Profile settings</h2><button className="jus-ps-close" type="button" onClick={onClose} aria-label="Close settings"><X size={18}/></button></header>
     <div className="jus-ps-layout">
       <aside className="jus-ps-side">
