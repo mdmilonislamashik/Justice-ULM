@@ -150,6 +150,7 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
       .jus-ps-secondary{padding:9px 13px;border:1px solid #dbe5ed;border-radius:11px;background:#f7fafc;color:#3b5269;font-size:11px;font-weight:850}
       .jus-ps-live{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#e8f7ef;color:#13734b;font-size:9px;font-weight:900;letter-spacing:.3px}
       .jus-ps-preference{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.3px}
+      @media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
       @media(max-width:760px){.jus-ps-layout{display:flex;flex-direction:column;padding:11px;gap:11px}.jus-ps-side{overflow:visible}.jus-ps-category-list{display:none}.jus-ps-category-list.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.jus-ps-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.jus-ps-profile{padding:12px}.jus-ps-metrics{gap:6px}.jus-ps-metric{padding:9px}.jus-ps-footer{padding:10px 12px}.jus-ps-section-head h3{font-size:16px}}
       @media(prefers-reduced-motion:reduce){.jus-profile-settings *{transition:none!important;animation:none!important}}
     `}</style>
@@ -177,4 +178,3 @@ export default function ProfileSettingsCenter({userId,initialSettings,initialMet
   </div>
 }
 
-@media(min-width:1100px){.jus-ps-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
