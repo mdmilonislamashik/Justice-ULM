@@ -76,7 +76,25 @@ export default function AccountSettingsCenter({userId,isAdmin,initialSettings,in
 @media(min-width:1120px){.account-settings-3d .account-settings-sector-grid,.account-settings-3d .account-settings-setting-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:380px){.account-settings-3d .account-settings-sector-grid,.account-settings-3d .account-settings-setting-grid{gap:7px!important}.account-settings-3d .account-sector-card{min-height:62px!important;padding:8px!important;gap:7px!important}.account-settings-3d .account-sector-icon{width:29px;height:29px;flex-basis:29px}.account-settings-3d .account-sector-copy strong{font-size:10px!important}.account-settings-3d .account-sector-arrow{display:none}}
 @media(prefers-reduced-motion:reduce){.account-settings-3d button,.account-settings-3d section{transition:none!important;animation:none!important}}
-`}</style>
+`}
+/* Refined responsive settings visual system */
+.account-settings-3d{gap:14px!important;color:#1b2c45!important}
+.account-settings-3d .account-center-heading{padding:16px 18px!important;border:1px solid #e5eaf3!important;border-radius:17px!important;background:linear-gradient(120deg,#fff 0%,#f8faff 65%,#f1f5ff 100%)!important;box-shadow:0 5px 18px rgba(25,45,80,.055)!important}
+.account-settings-3d input{min-height:44px!important;border-radius:13px!important;border-color:#dce4ef!important;background:#fff!important;box-shadow:0 3px 10px rgba(26,45,75,.04)!important;font-size:13px!important}
+.account-settings-3d .account-settings-sector-grid,.account-settings-3d .account-settings-setting-grid{gap:11px!important}
+.account-settings-3d .account-sector-card{position:relative;min-height:76px!important;padding:12px!important;border:1px solid #e7ebf3!important;border-radius:16px!important;background:linear-gradient(145deg,#fff 0%,#fbfcff 100%)!important;box-shadow:0 3px 12px rgba(26,45,75,.045)!important}
+.account-settings-3d .account-sector-card:after,.account-settings-3d .account-setting-card:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:4px;background:linear-gradient(90deg,#6676d5,#9ca8ee);opacity:0;transition:opacity .18s ease}
+.account-settings-3d .account-sector-card:hover:after,.account-settings-3d .account-setting-card:hover:after{opacity:1}
+.account-settings-3d .account-sector-icon{width:38px!important;height:38px!important;flex-basis:38px!important;border:1px solid #e4e8ff!important;border-radius:12px!important;background:linear-gradient(145deg,#f3f5ff,#e9edff)!important;color:#5866b8!important}
+.account-settings-3d .account-sector-copy strong{font-size:12px!important;line-height:1.4!important;color:#253753!important}
+.account-settings-3d .account-sector-copy small{font-size:10px!important;color:#8491a6!important}
+.account-settings-3d .account-setting-card{position:relative;min-height:60px!important;padding:11px!important;border:1px solid #e7ebf3!important;border-radius:14px!important;background:#fff!important;box-shadow:0 2px 9px rgba(26,45,75,.035)!important;font-size:12px!important}
+.account-settings-3d .account-setting-card:hover,.account-settings-3d .account-sector-card:hover{transform:translateY(-2px);border-color:#cbd3f5!important;background:#fcfcff!important;box-shadow:0 9px 20px rgba(50,65,125,.085)!important}
+.account-settings-3d>section{padding:15px!important;border:1px solid #e7ebf3!important;border-radius:17px!important;background:linear-gradient(180deg,#fff,#fcfdff)!important;box-shadow:0 4px 16px rgba(26,45,75,.04)!important}
+@media(max-width:380px){.account-settings-3d .account-sector-card{min-height:66px!important}.account-settings-3d .account-sector-icon{width:32px!important;height:32px!important;flex-basis:32px!important}}
+@media(prefers-reduced-motion:reduce){.account-settings-3d *{transition:none!important}}
+
+</style>
   <label style={{position:'relative'}}><Search size={14} style={{position:'absolute',left:10,top:10,color:'#64748b'}}/><input value={query} onChange={e=>{setQuery(e.target.value);setSector(null);setSelected(null)}} placeholder="Search settings…" style={{width:'100%',boxSizing:'border-box',padding:'8px 9px 8px 32px',borderRadius:10,border:'1px solid #cbd5e1',background:'#f8fafc',fontSize:12}}/></label>
   {selected?<section style={{padding:12,borderRadius:13,background:'linear-gradient(145deg,#f8fbff,#e8eef8)',border:'1px solid #cbd5e1',color:'#172033'}}>
    <button type="button" onClick={()=>setSelected(null)} style={{...tile,minHeight:32,display:'inline-flex',alignItems:'center',gap:5}}><ArrowLeft size={13}/> Back</button>
