@@ -237,7 +237,10 @@ Deno.serve(async (req: Request) => {
     } catch (error) { return new Response(error instanceof Error ? error.message : "Media unavailable.", { status: 401, headers: { "Cache-Control": "no-store" } }); }
   }
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
-  const authorization = req.headers.get("Authorization") || "";
+  const authorizationHeader = (req.headers.get("Authorization") || "").trim();
+  const bearerMatch = authorizationHeader.match(/^Bearer\\s+(\\S+)$/i);
+  const authorization = bearerMatch ? `Bearer ${bearerMatch[1]}` : "";
+  // Treat the HTTP Bearer scheme case-insensitively; some clients/proxies normalize its casing.
   // Anonymous media tickets are restricted to explicitly public, fully linked posts/Reels.
   // The media endpoint rechecks the same audience policy on every request and never exposes a Drive URL.
   if (!authorization.startsWith("Bearer ")) {
