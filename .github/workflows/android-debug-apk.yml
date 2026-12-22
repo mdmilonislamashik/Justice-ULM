@@ -5,12 +5,14 @@ on:
   push:
     branches:
       - main
+      - feature/android-play-store-readiness
       - feature/admin-english-only
       - feature/profile-3d-experience-ai-readiness
     paths:
       - 'package.json'
       - 'src/**'
       - 'index.html'
+      - 'public/**'
       - 'capacitor.config.ts'
       - 'assets/**'
       - '.github/workflows/android-debug-apk.yml'
@@ -28,17 +30,60 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+      - name: Install Android 16 SDK
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
+      - name: Audit dependencies for high-severity vulnerabilities
+        run: |
+          set +e
+          npm audit --audit-level=high --json > "$RUNNER_TEMP/justice-ulm-npm-audit.json"
+          AUDIT_STATUS=$?
+          set -e
+          node - "$RUNNER_TEMP/justice-ulm-npm-audit.json" <<'NODE'
+          const fs = require('fs');
+          const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const vulnerabilities = report.vulnerabilities || {};
+          console.log('Dependency audit summary:', JSON.stringify(report.metadata?.vulnerabilities || {}, null, 2));
+          for (const [name, item] of Object.entries(vulnerabilities)) {
+            console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:item.via?.map(v=>typeof v==='string'?v:{name:v.name,title:v.title,url:v.url,range:v.range,severity:v.severity})}));
+          }
+          NODE
+          if [ "$AUDIT_STATUS" -ne 0 ]; then
+            echo "::error::High or critical dependency vulnerabilities remain. Review the audit output before releasing."
+            exit "$AUDIT_STATUS"
+          fi
       - run: npm run build
       - name: Install Capacitor
-        run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/assets
+        run: npm install --no-save @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/browser@^8 @capacitor/assets
       - name: Add Android platform
         run: npx cap add android
+      - name: Declare optional camera and microphone permissions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = """    <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+              <uses-feature android:name="android.hardware.microphone" android:required="false" />
+          """
+          if 'android.permission.CAMERA' not in content:
+              if '<application' not in content:
+                  raise SystemExit('AndroidManifest.xml application element was not found')
+              content = content.replace('<application', permissions + '    <application', 1)
+              manifest.write_text(content)
+          PY
+          grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml
       - name: Generate app icon and branded launch cover
         run: |
           python -m pip install --user cairosvg pillow
@@ -76,6 +121,26 @@ jobs:
           cover.save('assets/splash.png', quality=95)
           PY
           npx capacitor-assets generate --android
+      - name: Register native OAuth deep link
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          intent_filter = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="com.justiceulm.social" android:host="auth" android:path="/callback" />
+                      </intent-filter>
+          """
+          if 'android:scheme="com.justiceulm.social"' not in content:
+              if '</activity>' not in content:
+                  raise SystemExit('MainActivity closing activity tag was not found')
+              content = content.replace('</activity>', intent_filter + '        </activity>', 1)
+              manifest.write_text(content)
+          PY
+          grep -q 'android:scheme="com.justiceulm.social"' android/app/src/main/AndroidManifest.xml
       - name: Sync Android
         run: npx cap sync android
       - name: Set Android app version
@@ -86,25 +151,33 @@ jobs:
           import re
           path = Path('android/app/build.gradle')
           content = path.read_text()
-          content, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 12', content, count=1)
-          content, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "12.0.0"', content, count=1)
+          content, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 13', content, count=1)
+          content, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "13.0.0"', content, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit(f'Could not set Android version safely: versionCode={code_count}, versionName={name_count}')
           path.write_text(content)
-          print('Android version set to versionCode 12 / versionName 12.0.0')
+          print('Android version set to versionCode 13 / versionName 13.0.0')
           PY
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
-      - name: Verify APK exists
+      - name: Verify APK package, version, and target API
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.justiceulm.social' versionCode='13' versionName='13.0.0'"
+          echo "$BADGING" | grep -F "targetSdkVersion:'36'"
+          PERMISSIONS="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK")"
+          echo "$PERMISSIONS" | grep -F "android.permission.CAMERA"
+          echo "$PERMISSIONS" | grep -F "android.permission.RECORD_AUDIO"
+          echo "$PERMISSIONS" | grep -F "android.permission.MODIFY_AUDIO_SETTINGS"
+          sha256sum "$APK"
       - uses: actions/upload-artifact@v6
         with:
-          name: justice-ulm-android-v12-debug-apk
+          name: justice-ulm-android-v13-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

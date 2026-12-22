@@ -1,5 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import { Browser } from '@capacitor/browser'
 import type { FormEvent, CSSProperties } from 'react'
 import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
@@ -23,6 +25,7 @@ const SupportCenter = lazy(() => import('./SupportCenter'))
 const AccountSettingsCenter = lazy(() => import('./AccountSettingsCenter'))
 const ProfileSettingsCenter = lazy(() => import('./ProfileSettingsCenter'))
 const ProfileMoreToolsCenter = lazy(() => import('./ProfileMoreToolsCenter'))
+const BlockedUsersCenter = lazy(() => import('./BlockedUsersCenter'))
 import { CodePostComposer, CodePostCard, LegacyHtmlPostCard, isLegacyHtmlPost, encodeCodePost, decodeCodePost } from './CodePosts'
 import ConfirmActionDialog from './ConfirmActionDialog'
 const JusticeLegalLibrary = lazy(() => import('./JusticeLegalLibrary'))
@@ -36,6 +39,7 @@ const MENU_ITEMS = ["Creator Dashboard","Messages","Groups","Friends","Reels","L
 const MENU_ICONS = [LayoutDashboard,MessageSquare,UsersRound,UserRoundCog,Clapperboard,Radio,PhoneCall,CalendarClock,Tag,FileText,Archive,Sparkles,Heart,MapPin,Megaphone,ShieldCheck,Newspaper,Settings,UserRound,LogIn,Sparkles]
 const PROFILE_DIVISIONS=['Barishal','Chattogram','Dhaka','Khulna','Mymensingh','Rajshahi','Rangpur','Sylhet']
 const PROFILE_DISTRICTS:Record<string,string[]>={Barishal:['Barguna','Barishal','Bhola','Jhalokati','Patuakhali','Pirojpur'],Chattogram:['Bandarban','Brahmanbaria','Chandpur','Chattogram','Cumilla','Cox’s Bazar','Feni','Khagrachhari','Lakshmipur','Noakhali','Rangamati'],Dhaka:['Dhaka','Faridpur','Gazipur','Gopalganj','Kishoreganj','Madaripur','Manikganj','Munshiganj','Narayanganj','Narsingdi','Rajbari','Shariatpur','Tangail'],Khulna:['Bagerhat','Chuadanga','Jashore','Jhenaidah','Khulna','Kushtia','Magura','Meherpur','Narail','Satkhira'],Mymensingh:['Jamalpur','Mymensingh','Netrokona','Sherpur'],Rajshahi:['Bogura','Joypurhat','Naogaon','Natore','Chapainawabganj','Pabna','Rajshahi','Sirajganj'],Rangpur:['Dinajpur','Gaibandha','Kurigram','Lalmonirhat','Nilphamari','Panchagarh','Rangpur','Thakurgaon'],Sylhet:['Habiganj','Moulvibazar','Sunamganj','Sylhet']}
+const CURRENT_TERMS_VERSION = '2026-12-22'
 function routeSlug(label: string) { return label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
 function getRouteSection(): string | null {
   const slug = window.location.hash.replace(/^#\/?/, '').split('?')[0]
@@ -190,6 +194,7 @@ Object.assign(translations, {
   "Signed in as":"লগইন করা আছে",
   "Email unavailable":"ইমেইল পাওয়া যায়নি",
   "Temporarily deactivate account":"সাময়িকভাবে অ্যাকাউন্ট নিষ্ক্রিয় করুন",
+  "Request permanent account deletion":"স্থায়ীভাবে অ্যাকাউন্ট মুছে ফেলার অনুরোধ",
   "Deactivation may hide your public posts. You can reactivate by signing in again.":"অ্যাকাউন্ট নিষ্ক্রিয় করলে আপনার পাবলিক পোস্ট আড়াল হতে পারে। আবার লগইন করে অ্যাকাউন্ট চালু করতে পারবেন।",
   "Save all changes":"সব পরিবর্তন সংরক্ষণ করুন",
   "Saving changes…":"পরিবর্তন সংরক্ষণ হচ্ছে…",
@@ -639,6 +644,9 @@ export default function App() {
   const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null)
   const [privacyEditorPostId, setPrivacyEditorPostId] = useState<string | null>(null)
   const [reportPostTarget, setReportPostTarget] = useState<Post | null>(null)
+  const [reportUserTarget, setReportUserTarget] = useState<{id:string;username?:string|null;display_name?:string|null}|null>(null)
+  const [reportUserReason, setReportUserReason] = useState('harassment')
+  const [reportUserDetails, setReportUserDetails] = useState('')
   const [reportReason, setReportReason] = useState('spam')
   const [reportDetails, setReportDetails] = useState('')
   const [privacyDraft, setPrivacyDraft] = useState<'public'|'followers'|'private'>('public')
@@ -674,6 +682,10 @@ export default function App() {
   }, [])
   useEffect(() => { if (!homeNavigating) return; const timer = window.setTimeout(() => setHomeNavigating(false), 380); return () => window.clearTimeout(timer) }, [homeNavigating])
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
+  const [termsConsentChecked, setTermsConsentChecked] = useState(false)
+  const [termsAcceptBusy, setTermsAcceptBusy] = useState(false)
+  const needsTermsAcceptance = Boolean(session?.user?.id && (session.user.user_metadata?.terms_version !== CURRENT_TERMS_VERSION || !session.user.user_metadata?.terms_accepted_at))
+  useEffect(() => { setTermsConsentChecked(false) }, [session?.user?.id])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmDialog,setConfirmDialog] = useState<{title:string;description:string;confirmLabel?:string;requireText?:string;onConfirm:()=>void|Promise<void>}|null>(null)
@@ -689,6 +701,7 @@ export default function App() {
   const [showProfileSettings, setShowProfileSettings] = useState(false)
   const [showProfileManagementCenter, setShowProfileManagementCenter] = useState(false)
   const [showProfileMoreTools, setShowProfileMoreTools] = useState(false)
+  const [showBlockedUsersCenter, setShowBlockedUsersCenter] = useState(false)
   const [activeProfileSettingsTab, setActiveProfileSettingsTab] = useState<'Profile'|'Privacy'|'Notifications'|'Appearance'|'Security'>('Profile')
   const [viewedProfile, setViewedProfile] = useState<(Profile & { bio?: string | null; profile_locked?: boolean }) | null>(null)
   const [activeProfileTab, setActiveProfileTab] = useState<'Posts'|'About'|'Photos'|'Videos'|'Friends'|'Documents'>('Posts')
@@ -1188,10 +1201,12 @@ export default function App() {
     }
     pushBackGuards()
     const handleAppBack = () => {
+      if (needsTermsAcceptance) return
       if (showNotificationsPage) setShowNotificationsPage(false)
       else if (showGlobalSearch) setShowGlobalSearch(false)
       else if (confirmDialog) setConfirmDialog(null)
       else if (editDialog) setEditDialog(null)
+      else if (reportUserTarget) setReportUserTarget(null)
       else if (reportPostTarget) setReportPostTarget(null)
       else if (lawLibraryOpen) setLawLibraryOpen(false)
       else if (showSocialNotifications) setShowSocialNotifications(false)
@@ -1199,6 +1214,7 @@ export default function App() {
       else if (showAddAccount) setShowAddAccount(false)
       else if (showHelpSupport) setShowHelpSupport(false)
       else if (showSecuritySettings) { setShowSecuritySettings(false); setShowProfileSettings(false) }
+      else if (showBlockedUsersCenter) setShowBlockedUsersCenter(false)
       else if (showProfileMoreTools) setShowProfileMoreTools(false)
       else if (showProfileManagementCenter) setShowProfileManagementCenter(false)
       else if (showProfileSettings) setShowProfileSettings(false)
@@ -1233,7 +1249,7 @@ export default function App() {
       window.removeEventListener('popstate', handleAppBack)
       if (nativeBackListener) void nativeBackListener.remove()
     }
-  }, [showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showProfileMoreTools, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
+  }, [needsTermsAcceptance, showNotificationsPage, showGlobalSearch, confirmDialog, editDialog, reportUserTarget, reportPostTarget, lawLibraryOpen, showSocialNotifications, showKycPanel, showAddAccount, showHelpSupport, showSecuritySettings, showBlockedUsersCenter, showProfileMoreTools, showProfileManagementCenter, showProfileSettings, showSettings, showMainMenu, privacyEditorPostId, commentPanelPostId, shareMenuPostId, reactionDetailsPostId, protestPanelPostId, viewedProfile, activeSocialSection])
 
   // A full-screen page owns the scroll gesture; freeze the document behind it.
   useEffect(() => {
@@ -1374,6 +1390,66 @@ export default function App() {
       }
     })
   return () => { mounted = false; listener.subscription.unsubscribe() }
+  }, [])
+
+  async function acceptCurrentTerms() {
+    if (!supabase || !session?.user?.id || !termsConsentChecked || termsAcceptBusy) return
+    setTermsAcceptBusy(true)
+    const { data, error } = await supabase.auth.updateUser({ data: { terms_accepted_at: new Date().toISOString(), terms_version: CURRENT_TERMS_VERSION } })
+    setTermsAcceptBusy(false)
+    if (error || !data.user) {
+      setNotice(error?.message || 'Terms acceptance could not be saved. Please try again.')
+      return
+    }
+    setSession({ ...session, user: data.user })
+    setTermsConsentChecked(false)
+    setNotice('Terms of Service and Community Guidelines accepted.')
+  }
+
+  useEffect(() => {
+    const authClient = supabase
+    if (!Capacitor.isNativePlatform() || !authClient) return
+    let active = true
+    let lastHandledUrl = ''
+    let removeListener: (() => void) | undefined
+    const handleOAuthUrl = async (url: string) => {
+      if (!active || !url.startsWith('com.justiceulm.social://auth/callback') || lastHandledUrl === url) return
+      lastHandledUrl = url
+      const callbackUrl = new URL(url)
+      const hashParams = new URLSearchParams(callbackUrl.hash.replace(/^#/, ''))
+      const callbackError = callbackUrl.searchParams.get('error_description') || callbackUrl.searchParams.get('error') || hashParams.get('error_description') || hashParams.get('error')
+      const code = callbackUrl.searchParams.get('code') || hashParams.get('code')
+      if (callbackError) {
+        setNotice(callbackError)
+        try { await Browser.close() } catch {}
+        setBusy(false)
+        return
+      }
+      if (!code) {
+        setNotice('Google sign-in did not return an authorization code. Please try again.')
+        try { await Browser.close() } catch {}
+        setBusy(false)
+        return
+      }
+      setBusy(true)
+      try {
+        const { error } = await authClient.auth.exchangeCodeForSession(code)
+        if (error) setNotice(error.message)
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : 'Could not complete Google sign-in.')
+      } finally {
+        setBusy(false)
+        try { await Browser.close() } catch {}
+      }
+    }
+    void CapacitorApp.addListener('appUrlOpen', ({ url }) => { void handleOAuthUrl(url) }).then(listener => {
+      if (!active) void listener.remove()
+      else removeListener = () => { void listener.remove() }
+    })
+    void CapacitorApp.getLaunchUrl().then(launch => {
+      if (launch?.url) void handleOAuthUrl(launch.url)
+    })
+    return () => { active = false; removeListener?.() }
   }, [])
 
   // Share authenticated online presence across the app, not only while the home feed is visible.
@@ -1811,7 +1887,8 @@ export default function App() {
     }
     setBusy(true)
     setNotice('')
-    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo: window.location.origin })
+    const redirectTo = Capacitor.isNativePlatform() ? 'https://justice-ulm.vercel.app/' : window.location.origin
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo })
     setBusy(false)
     if (error) setNotice(error.message)
     else setNotice('যদি এই ইমেইলে অ্যাকাউন্ট থাকে, তাহলে পাসওয়ার্ড রিসেটের লিংক পাঠানো হয়েছে। আপনার ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।')
@@ -1837,16 +1914,26 @@ export default function App() {
     if (!supabase) return
     setBusy(true)
     setNotice('')
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin,
-        queryParams: { prompt: 'select_account' },
-      },
-    })
-    if (error) {
+    try {
+      const nativeApp = Capacitor.isNativePlatform()
+      const redirectTo = nativeApp ? 'https://justice-ulm.vercel.app/?appAuthCallback=1' : window.location.origin
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: nativeApp,
+          queryParams: { prompt: 'select_account' },
+        },
+      })
+      if (error) throw error
+      if (nativeApp) {
+        if (!data.url) throw new Error('Google sign-in did not return an authorization URL.')
+        await Browser.open({ url: data.url })
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Google দিয়ে লগইন শুরু করা যায়নি।')
+    } finally {
       setBusy(false)
-      setNotice(error.message || 'Google দিয়ে লগইন শুরু করা যায়নি।')
     }
   }
 
@@ -2222,6 +2309,28 @@ export default function App() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function reportUser(profile: {id:string;username?:string|null;display_name?:string|null}) {
+    if (!supabase || !session) { setNotice('Report করতে লগইন করুন।'); return }
+    if (profile.id === session.user.id) return
+    setReportUserReason('harassment')
+    setReportUserDetails('')
+    setReportUserTarget(profile)
+  }
+
+  async function submitUserReport() {
+    if (!supabase || !session || !reportUserTarget || busy) return
+    setBusy(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('help-support', { body: { action: 'user-report', userId: reportUserTarget.id, reason: reportUserReason, details: reportUserDetails.trim() } })
+      if (error || !data?.ok) { setNotice(data?.message || error?.message || 'User report could not be submitted.'); return }
+      setReportUserTarget(null)
+      setReportUserDetails('')
+      setNotice(data.message || 'User report submitted for review.')
+    } catch (error) {
+      setNotice('User report could not be submitted: ' + (error instanceof Error ? error.message : 'Please try again.'))
+    } finally { setBusy(false) }
   }
 
   async function sharePostToProfile(post: Post) {
@@ -2657,6 +2766,8 @@ export default function App() {
             <div className="profile-account-meta"><span>Signed in as</span><b>{session.user.email || "Email unavailable"}</b></div>
             <button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>Temporarily deactivate account</button>
             <small className="profile-danger-help">Deactivation may hide your public posts. You can reactivate by signing in again.</small>
+            <a className="danger-btn" href="/delete-account/" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',textDecoration:'none',marginTop:10}}>Request permanent account deletion</a>
+            <small className="profile-danger-help">Permanent deletion is a separate request. Review the instructions and send it from your registered email address.</small>
 </section>}
           {notice && <p className="notice profile-settings-notice" role="status">{notice}</p>}
           <div className="settings-actions profile-settings-global-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?'Saving changes…':'Save all changes'}</button></div>
@@ -2664,7 +2775,8 @@ export default function App() {
       </div>
     </section></div>}
     {showProfileManagementCenter && session && <Suspense fallback={<JusticeLoading label="Loading"/>}><ProfileSettingsCenter userId={session.user.id} initialSettings={session.user.user_metadata?.justice_ulm_settings || {}} initialMetadata={session.user.user_metadata || {}} onClose={() => setShowProfileManagementCenter(false)} onNotice={setNotice}/></Suspense>}
-    {showProfileMoreTools && session && viewedProfile?.id===session.user.id && <Suspense fallback={<div role="status" aria-live="polite" style={{position:"fixed",inset:0,zIndex:1800,display:"grid",placeItems:"center",background:"#f3f6fb",color:"#35546c",fontWeight:850}}><div style={{display:"grid",justifyItems:"center",gap:13}}><span style={{width:37,height:37,border:"3px solid #dbe7ee",borderTopColor:"#147b89",borderRadius:"50%",animation:"pmtFallbackSpin .8s linear infinite"}}/><span>Loading More Tools…</span></div><style>{"@keyframes pmtFallbackSpin{to{transform:rotate(360deg)}}"}</style></div>}><ProfileMoreToolsCenter userId={session.user.id} initialMetadata={session.user.user_metadata || {}} onClose={()=>setShowProfileMoreTools(false)} onEditProfile={()=>{setShowProfileMoreTools(false);setViewedProfile(null);setActiveProfileSettingsTab('Profile');setShowProfileSettings(true)}} onOpenProfileSettings={()=>{setShowProfileMoreTools(false);setShowProfileManagementCenter(true)}} onOpenAbout={()=>{setShowProfileMoreTools(false);setActiveProfileTab('About')}} onShare={()=>{setShowProfileMoreTools(false);void shareViewedProfile()}} onCopy={()=>{setShowProfileMoreTools(false);void copyViewedProfile()}} onRefresh={()=>{setShowProfileMoreTools(false);void openUserProfile(session.user.id)}} onOpenPhotos={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Photos")}} onOpenVideos={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Videos")}} onOpenPosts={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Posts")}} onOpenFriends={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Friends")}} onOpenMessages={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Messages')}} onOpenSaved={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Saved')}} onOpenEvents={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Events')}} onOpenCreatorDashboard={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Creator Dashboard')}} onOpenPremium={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Premium Membership')}} onOpenSupport={()=>{setShowProfileMoreTools(false);setShowHelpSupport(true)}} onOpenAdCenter={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Ad Center')}} onOpenDocuments={()=>{setShowProfileMoreTools(false);setActiveProfileTab('Documents')}} onOpenScheduler={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Post Scheduler')}} onOpenLive={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Live Streaming')}} onOpenGroups={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Groups')}} onNotice={setNotice}/></Suspense>}
+    {showBlockedUsersCenter && session && <Suspense fallback={<JusticeLoading label="Loading blocked users"/>}><BlockedUsersCenter userId={session.user.id} onClose={()=>setShowBlockedUsersCenter(false)} onNotice={setNotice}/></Suspense>}
+    {showProfileMoreTools && session && viewedProfile?.id===session.user.id && <Suspense fallback={<div role="status" aria-live="polite" style={{position:"fixed",inset:0,zIndex:1800,display:"grid",placeItems:"center",background:"#f3f6fb",color:"#35546c",fontWeight:850}}><div style={{display:"grid",justifyItems:"center",gap:13}}><span style={{width:37,height:37,border:"3px solid #dbe7ee",borderTopColor:"#147b89",borderRadius:"50%",animation:"pmtFallbackSpin .8s linear infinite"}}/><span>Loading More Tools…</span></div><style>{"@keyframes pmtFallbackSpin{to{transform:rotate(360deg)}}"}</style></div>}><ProfileMoreToolsCenter userId={session.user.id} initialMetadata={session.user.user_metadata || {}} onClose={()=>setShowProfileMoreTools(false)} onEditProfile={()=>{setShowProfileMoreTools(false);setViewedProfile(null);setActiveProfileSettingsTab('Profile');setShowProfileSettings(true)}} onOpenProfileSettings={()=>{setShowProfileMoreTools(false);setShowProfileManagementCenter(true)}} onOpenAbout={()=>{setShowProfileMoreTools(false);setActiveProfileTab('About')}} onShare={()=>{setShowProfileMoreTools(false);void shareViewedProfile()}} onCopy={()=>{setShowProfileMoreTools(false);void copyViewedProfile()}} onRefresh={()=>{setShowProfileMoreTools(false);void openUserProfile(session.user.id)}} onOpenPhotos={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Photos")}} onOpenVideos={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Videos")}} onOpenPosts={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Posts")}} onOpenFriends={()=>{setShowProfileMoreTools(false);setActiveProfileTab("Friends")}} onOpenMessages={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Messages')}} onOpenSaved={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Saved')}} onOpenEvents={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Events')}} onOpenCreatorDashboard={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Creator Dashboard')}} onOpenPremium={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Premium Membership')}} onOpenSupport={()=>{setShowProfileMoreTools(false);setShowHelpSupport(true)}} onOpenBlockedUsers={()=>{setShowProfileMoreTools(false);setShowBlockedUsersCenter(true)}} onOpenAdCenter={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Ad Center')}} onOpenDocuments={()=>{setShowProfileMoreTools(false);setActiveProfileTab('Documents')}} onOpenScheduler={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Post Scheduler')}} onOpenLive={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Live Streaming')}} onOpenGroups={()=>{setShowProfileMoreTools(false);setActiveSocialSection('Groups')}} onNotice={setNotice}/></Suspense>}
     {showKycPanel && session && <div className="modal-backdrop" onClick={() => setShowKycPanel(false)}><section className="settings-modal kyc-home-modal" role="dialog" aria-modal="true" aria-label="KYC পরিচয় যাচাই" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM SECURITY</span><h2><ShieldCheck size={20}/> KYC পরিচয় যাচাই</h2></div><button type="button" className="close-btn" onClick={() => setShowKycPanel(false)} aria-label="Close"><X size={20}/></button></div><Suspense fallback={<JusticeLoading label="Loading"/>}><KYCVerification userId={session.user.id} onVerified={() => { setKycStatus("approved"); setShowKycPanel(false) }} onLogout={async () => { setShowKycPanel(false); await supabase?.auth.signOut() }}/></Suspense></section></div>}
     {showHelpSupport && <Suspense fallback={<JusticeLoading label="Loading"/>}><SupportCenter userId={session?.user?.id || null} onClose={() => setShowHelpSupport(false)} /></Suspense>}
     {showAddAccount && <div className="modal-backdrop" onClick={() => setShowAddAccount(false)}><section className="settings-modal add-account-modal" role="dialog" aria-modal="true" aria-labelledby="add-account-title" onClick={e => e.stopPropagation()}><div className="settings-heading"><div><span className="eyebrow-dark">JUSTICE ULM ACCOUNT</span><h2 id="add-account-title"><UserRound size={20}/> Add account</h2></div><button className="close-btn" onClick={() => setShowAddAccount(false)} aria-label="Close"><X size={20}/></button></div><div className="add-account-intro"><b>Sign in to another account</b><p>Enter the email and password for another Justice ULM account. After signing in, the new account will replace your current session.</p></div><form className="auth-card add-account-form" onSubmit={async (e: FormEvent) => { e.preventDefault(); if (!supabase) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) { setNotice(error.message); return } setShowAddAccount(false); setEmail(''); setPassword(''); setNotice('Successfully signed in to the other account.'); }}><label className="auth-field"><span>Account email</span><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address"/></label><label className="auth-field"><span>Password</span><input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password"/></label><button className="primary auth-submit-btn" disabled={busy || !isSupabaseConfigured}>{busy?'Please wait…':'Log in to another account'} <span>→</span></button><button type="button" className="forgot-password-link" onClick={() => { setShowAddAccount(false); setShowSettings(true); setAuthMode('login') }}>Forgot password?</button>{notice && <p className="notice">{notice}</p>}</form></section></div>}
@@ -2689,6 +2801,12 @@ export default function App() {
                 <button type="button" className="profile-edit-button" onClick={()=>void toggleFollowUser(viewedProfile.id)} disabled={followBusyIds.includes(viewedProfile.id)}>{followBusyIds.includes(viewedProfile.id)?'Please wait…':followedUserIds.includes(viewedProfile.id)?<><UserCheck size={16}/> Following</>:<><UserPlus size={16}/> Follow</>}</button>
                 {profileFriendRequest?.direction==='accepted' ? <button type="button" className="profile-utility-button" onClick={()=>void removeProfileFriend()} disabled={profileFriendBusy}><UsersRound size={15}/> Friends · Remove</button> : profileFriendRequest?.direction==='incoming' ? <><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('accepted')} disabled={profileFriendBusy}><UserCheck size={15}/> Accept request</button><button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('declined')} disabled={profileFriendBusy}>Decline</button></> : profileFriendRequest?.direction==='outgoing' ? <button type="button" className="profile-utility-button" onClick={()=>void respondProfileFriendRequest('cancel')} disabled={profileFriendBusy}>Request sent · Cancel</button> : <button type="button" className="profile-utility-button" onClick={()=>void sendProfileFriendRequest()} disabled={profileFriendBusy}><UsersRound size={15}/> Add friend</button>}
               </>}
+              <button type="button" className="profile-utility-button" onClick={()=>void toggleProfileBlock()} disabled={profileActionBusy}>
+                <ShieldCheck size={15}/> {profileActionBusy?'Please wait…':profileIsBlocked?'Unblock user':'Block user'}
+              </button>
+              <button type="button" className="profile-utility-button" onClick={()=>reportUser(viewedProfile)} disabled={busy}>
+                <ShieldCheck size={15}/> Report user
+              </button>
             </>}
             
           </div>
@@ -2757,7 +2875,44 @@ export default function App() {
     </section></div>}
     {editDialog && <div className="modal-backdrop" onClick={()=>setEditDialog(null)}><section role="dialog" aria-modal="true" aria-labelledby="edit-post-title" onClick={e=>e.stopPropagation()} style={{width:'min(94vw,650px)',maxHeight:'88vh',overflow:'auto',padding:20,borderRadius:24,background:'linear-gradient(145deg,#fff,#e9f0fb)',border:'1px solid rgba(148,163,184,.42)',boxShadow:'16px 20px 42px rgba(15,23,42,.3),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}}><header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:15}}><div><small style={{fontSize:10,letterSpacing:'.14em',color:'#64748b',fontWeight:900}}>JUSTICE ULM · POST EDITOR</small><h2 id="edit-post-title" style={{fontSize:22,margin:'4px 0 0'}}>{editDialog.codeMode ? 'Edit code' : 'Edit post'}</h2></div><button type="button" className="close-btn" onClick={()=>setEditDialog(null)} aria-label="Close">×</button></header><textarea autoFocus value={editDialog.value} onChange={e=>setEditDialog(current=>current?{...current,value:e.target.value}:current)} rows={editDialog.codeMode?14:7} spellCheck={!editDialog.codeMode} style={{display:'block',width:'100%',minHeight:150,resize:'vertical',padding:15,border:'1px solid #cbd5e1',borderRadius:16,background:'linear-gradient(145deg,#f8fbff,#edf3fb)',color:'#172033',font:'inherit',lineHeight:1.6,boxShadow:'inset 4px 4px 9px rgba(15,23,42,.08),inset -3px -3px 8px #fff',outline:'none'}}/><div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:16}}><button type="button" className="cancel-btn" onClick={()=>setEditDialog(null)}>Cancel</button><button type="button" className="primary" disabled={busy || !editDialog.value.trim()} onClick={()=>void saveEditDialog()}>{busy ? 'Saving…' : 'Save changes'}</button></div></section></div>}
     {reportPostTarget && <div className="modal-backdrop" onClick={()=>setReportPostTarget(null)}><section role="dialog" aria-modal="true" aria-labelledby="post-report-title" onClick={e=>e.stopPropagation()} style={{width:'min(94vw,520px)',maxHeight:'88vh',overflowY:'auto',padding:22,borderRadius:24,background:'linear-gradient(145deg,#fff,#e8eef8)',border:'1px solid rgba(148,163,184,.45)',boxShadow:'16px 20px 44px rgba(15,23,42,.3),-5px -5px 14px rgba(255,255,255,.95)',color:'#172033'}}><header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:8}}><div><small style={{fontSize:10,letterSpacing:'.14em',fontWeight:900,color:'#64748b'}}>JUSTICE ULM · COMMUNITY SAFETY</small><h2 id="post-report-title" style={{margin:'5px 0',fontSize:22}}>{preferredLanguage==='bn'?'পোস্ট রিপোর্ট করুন':'Report post'}</h2><p style={{margin:0,fontSize:13,color:'#64748b'}}>{preferredLanguage==='bn'?'কোন কারণে এই পোস্টটি রিপোর্ট করছেন?':'Why are you reporting this post?'}</p></div><button type="button" className="close-btn" onClick={()=>setReportPostTarget(null)} aria-label={preferredLanguage==='bn'?'রিপোর্ট বন্ধ করুন':'Close report'}>×</button></header><div style={{display:'grid',gap:9,marginTop:18}}>{[{value:'spam',label:preferredLanguage==='bn'?'স্প্যাম বা প্রতারণা':'Spam or scam',desc:preferredLanguage==='bn'?'ভুয়া প্রচারণা, প্রতারণা বা বিরক্তিকর পোস্ট':'Fraudulent promotions, scams, or repetitive unwanted content'},{value:'harassment',label:preferredLanguage==='bn'?'হয়রানি বা বুলিং':'Harassment or bullying',desc:preferredLanguage==='bn'?'কাউকে অপমান, ভয় দেখানো বা লক্ষ্য করে আক্রমণ':'Insults, intimidation, or targeted abuse'},{value:'hate',label:preferredLanguage==='bn'?'ঘৃণামূলক বক্তব্য':'Hateful conduct',desc:preferredLanguage==='bn'?'পরিচয় বা গোষ্ঠীকে লক্ষ্য করে বিদ্বেষ':'Content attacking people based on identity or group'},{value:'violence',label:preferredLanguage==='bn'?'সহিংসতা বা বিপজ্জনক কাজ':'Violence or dangerous acts',desc:preferredLanguage==='bn'?'হুমকি, সহিংসতা বা ক্ষতি করার আহ্বান':'Threats, violent content, or calls to cause harm'},{value:'nudity',label:preferredLanguage==='bn'?'নগ্নতা বা যৌন বিষয়বস্তু':'Nudity or sexual content',desc:preferredLanguage==='bn'?'অনুপযুক্ত নগ্ন বা যৌন কনটেন্ট':'Inappropriate nudity or sexual content'},{value:'copyright',label:preferredLanguage==='bn'?'কপিরাইট লঙ্ঘন':'Copyright infringement',desc:preferredLanguage==='bn'?'অনুমতি ছাড়া অন্যের সুরক্ষিত কাজ ব্যবহার':'Use of protected work without permission'},{value:'misinformation',label:preferredLanguage==='bn'?'ভুল বা বিভ্রান্তিকর তথ্য':'False or misleading information',desc:preferredLanguage==='bn'?'ক্ষতিকর মিথ্যা তথ্য বা বিভ্রান্তিকর দাবি':'Harmful false information or misleading claims'},{value:'other',label:preferredLanguage==='bn'?'অন্যান্য':'Other',desc:preferredLanguage==='bn'?'উপরের কোনো কারণের সঙ্গে মেলে না':'A reason not listed above'}].map(item=><label key={item.value} style={{display:'flex',alignItems:'flex-start',gap:11,padding:12,borderRadius:14,border:reportReason===item.value?'2px solid #2563eb':'1px solid #cbd5e1',background:reportReason===item.value?'linear-gradient(145deg,#eff6ff,#dbeafe)':'linear-gradient(145deg,#fff,#edf2f8)',boxShadow:'3px 4px 8px rgba(15,23,42,.08)',cursor:'pointer'}}><input type="radio" name="post-report-reason" value={item.value} checked={reportReason===item.value} onChange={()=>setReportReason(item.value)} style={{marginTop:3,accentColor:'#2563eb'}}/><span style={{display:'grid',gap:3}}><b style={{fontSize:14}}>{item.label}</b><small style={{fontSize:12,color:'#64748b'}}>{item.desc}</small></span></label>)}</div><label style={{display:'grid',gap:7,marginTop:15,fontSize:13,fontWeight:800}}>{preferredLanguage==='bn'?'অতিরিক্ত তথ্য (ঐচ্ছিক)':'Additional details (optional)'}<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={1000} rows={3} placeholder={preferredLanguage==='bn'?'প্রয়োজনে সংক্ষেপে বিস্তারিত লিখুন...':'Add any relevant context (optional)...'} style={{width:'100%',resize:'vertical',padding:12,borderRadius:13,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',font:'inherit',fontWeight:400}}/></label><div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:17}}><button type="button" className="cancel-btn" onClick={()=>setReportPostTarget(null)}>{preferredLanguage==='bn'?'বাতিল':'Cancel'}</button><button type="button" disabled={busy} onClick={()=>void submitPostReport()} style={{minHeight:44,padding:'10px 17px',display:'inline-flex',alignItems:'center',gap:8,border:'1px solid #b91c1c',borderRadius:13,background:'linear-gradient(145deg,#fb7185,#be123c)',color:'#fff',fontWeight:900,boxShadow:'5px 6px 12px rgba(159,18,57,.25),-2px -2px 6px #fff',cursor:'pointer'}}>{busy?(preferredLanguage==='bn'?'জমা হচ্ছে…':'Submitting…'):(preferredLanguage==='bn'?'রিপোর্ট জমা দিন':'Submit report')}</button></div><small style={{display:'block',marginTop:12,color:'#64748b',fontSize:11,lineHeight:1.5}}>{preferredLanguage==='bn'?'মিথ্যা বা ইচ্ছাকৃতভাবে ভুল রিপোর্ট করবেন না। রিপোর্ট পর্যালোচনা না হওয়া পর্যন্ত অভিযোগকে প্রমাণিত সত্য হিসেবে ধরা হবে না।':'Do not submit false or intentionally misleading reports. A report is an allegation, not a confirmed finding.'}</small></section></div>}
+    {reportUserTarget && <div role="presentation" style={{position:'fixed',inset:0,zIndex:2600,display:'grid',placeItems:'center',padding:16,background:'rgba(5,12,24,.72)'}}>
+      <section role="dialog" aria-modal="true" aria-labelledby="report-user-title" style={{width:'min(100%,520px)',padding:22,borderRadius:20,background:'#fff',color:'#172033',boxShadow:'0 24px 80px rgba(0,0,0,.3)'}}>
+        <h2 id="report-user-title" style={{margin:'0 0 8px',fontSize:21}}>Report user</h2>
+        <p style={{margin:'0 0 14px',color:'#64748b',fontSize:13}}>Report {reportUserTarget.display_name||reportUserTarget.username||'this user'} for a possible Community Guidelines violation. Reports are reviewed by the moderation team.</p>
+        <label style={{display:'grid',gap:7,fontWeight:750,fontSize:13}}>Reason
+          <select value={reportUserReason} onChange={event=>setReportUserReason(event.target.value)} style={{width:'100%',padding:12,borderRadius:12,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',font:'inherit'}}>
+            <option value="spam">Spam or scam</option><option value="harassment">Harassment or bullying</option><option value="hate">Hateful content</option><option value="violence">Violence or threats</option><option value="nudity">Sexual or nudity content</option><option value="copyright">Copyright violation</option><option value="misinformation">Harmful misinformation</option><option value="other">Other</option>
+          </select>
+        </label>
+        <label style={{display:'grid',gap:7,marginTop:12,fontWeight:750,fontSize:13}}>Details (optional)
+          <textarea value={reportUserDetails} onChange={event=>setReportUserDetails(event.target.value)} maxLength={3000} rows={4} placeholder="Add context to help the moderation team review this report." style={{width:'100%',resize:'vertical',padding:12,borderRadius:12,border:'1px solid #cbd5e1',background:'#fff',color:'#172033',font:'inherit',fontWeight:400}}/>
+        </label>
+        <div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:17}}>
+          <button type="button" className="cancel-btn" onClick={()=>setReportUserTarget(null)}>Cancel</button>
+          <button type="button" disabled={busy} onClick={()=>void submitUserReport()} style={{minHeight:44,padding:'10px 17px',border:0,borderRadius:12,background:'#b91c1c',color:'#fff',fontWeight:850}}>{busy?'Submitting…':'Submit report'}</button>
+        </div>
+        <small style={{display:'block',marginTop:12,color:'#64748b',fontSize:11,lineHeight:1.5}}>Do not submit false or intentionally misleading reports. A report is an allegation, not a confirmed finding.</small>
+      </section>
+    </div>}
     {confirmDialog && <ConfirmActionDialog open={true} title={confirmDialog.title} description={confirmDialog.description} confirmLabel={confirmDialog.confirmLabel} requireText={confirmDialog.requireText} busy={busy || profileDocumentBusy} onCancel={()=>setConfirmDialog(null)} onConfirm={confirmDialog.onConfirm}/>} 
+    {needsTermsAcceptance && session && <div role="presentation" style={{position:'fixed',inset:0,zIndex:5000,display:'grid',placeItems:'center',padding:18,background:'rgba(5,13,28,.82)',backdropFilter:'blur(8px)'}}>
+      <section role="dialog" aria-modal="true" aria-labelledby="terms-accept-title" style={{width:'min(100%,560px)',maxHeight:'90vh',overflowY:'auto',padding:24,borderRadius:22,background:'#fff',color:'#172033',boxShadow:'0 28px 90px rgba(0,0,0,.35)'}}>
+        <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12,color:'#174b76'}}><ShieldCheck size={24}/><span style={{fontWeight:900,letterSpacing:'.08em',fontSize:12}}>JUSTICE ULM · COMMUNITY SAFETY</span></div>
+        <h2 id="terms-accept-title" style={{fontSize:24,lineHeight:1.25,margin:'0 0 10px'}}>Review and accept our community rules</h2>
+        <p style={{fontSize:14,lineHeight:1.7,color:'#475569'}}>Before using Justice ULM or creating, uploading, or interacting with community content, please read and accept the Terms of Service and Community Guidelines.</p>
+        <div style={{display:'flex',gap:12,flexWrap:'wrap',margin:'16px 0'}}>
+          <a href="/terms/" style={{fontWeight:800,color:'#155e91'}}>Read Terms of Service ↗</a>
+          <a href="/community-guidelines/" style={{fontWeight:800,color:'#155e91'}}>Read Community Guidelines ↗</a>
+        </div>
+        <label style={{display:'flex',alignItems:'flex-start',gap:11,padding:14,border:'1px solid #cbd5e1',borderRadius:14,background:termsConsentChecked?'#eff6ff':'#f8fafc',fontSize:14,lineHeight:1.55,cursor:'pointer'}}>
+          <input type="checkbox" checked={termsConsentChecked} onChange={event=>setTermsConsentChecked(event.target.checked)} style={{width:18,height:18,marginTop:2,flex:'0 0 auto'}}/>
+          <span>I have read and agree to the Justice ULM Terms of Service and Community Guidelines, including the rules for posts, Reels, comments, messages, and respectful conduct.</span>
+        </label>
+        <button type="button" onClick={()=>void acceptCurrentTerms()} disabled={!termsConsentChecked||termsAcceptBusy} style={{width:'100%',minHeight:48,marginTop:16,border:0,borderRadius:13,background:termsConsentChecked?'#145b91':'#94a3b8',color:'#fff',fontWeight:900,fontSize:15,cursor:termsConsentChecked?'pointer':'not-allowed'}}>{termsAcceptBusy?'Saving acceptance…':'Accept and continue'}</button>
+        <button type="button" onClick={async()=>{await supabase?.auth.signOut();setSession(null)}} style={{width:'100%',minHeight:42,marginTop:8,border:'1px solid #cbd5e1',borderRadius:13,background:'#fff',color:'#475569',fontWeight:750}}>Sign out</button>
+        <p style={{fontSize:11,lineHeight:1.5,color:'#64748b',margin:'12px 0 0'}}>Your acceptance date and policy version will be saved with your account so we can verify that community rules were accepted.</p>
+      </section>
+    </div>}
     <footer>© {new Date().getFullYear()} Justice ULM · Your Voice. Your Rights. Your Justice. <span style={{display:'inline-flex',gap:14,marginLeft:12,flexWrap:'wrap'}}><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/terms/">Terms</a><a href="/community-guidelines/">Guidelines</a><a href="/privacy/">Privacy Policy</a></span></footer>
   </div>
 }
