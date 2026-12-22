@@ -2,6 +2,16 @@ name: Build Justice ULM Signed Play Store AAB
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-apk.yml'
+      - 'package.json'
+      - 'src/**'
+      - 'public/**'
+      - 'assets/**'
+      - 'index.html'
+      - 'capacitor.config.ts'
 
 permissions:
   contents: read
