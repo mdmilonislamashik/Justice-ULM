@@ -117,10 +117,14 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
-      - name: Verify APK exists
+      - name: Verify APK package, version, and target API
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.justiceulm.social' versionCode='13' versionName='13.0.0'"
+          echo "$BADGING" | grep -F "targetSdkVersion:'36'"
+          sha256sum "$APK"
       - uses: actions/upload-artifact@v6
         with:
           name: justice-ulm-android-v13-debug-apk
