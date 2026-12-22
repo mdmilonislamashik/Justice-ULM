@@ -61,7 +61,7 @@ jobs:
           fi
       - run: npm run build
       - name: Install Capacitor
-        run: npm install --no-save @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/assets
+        run: npm install --no-save @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/browser@^8 @capacitor/assets
       - name: Add Android platform
         run: npx cap add android
       - name: Declare optional camera and microphone permissions
@@ -121,6 +121,26 @@ jobs:
           cover.save('assets/splash.png', quality=95)
           PY
           npx capacitor-assets generate --android
+      - name: Register native OAuth deep link
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          intent_filter = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="com.justiceulm.social" android:host="auth" android:path="/callback" />
+                      </intent-filter>
+          """
+          if 'android:scheme="com.justiceulm.social"' not in content:
+              if '</activity>' not in content:
+                  raise SystemExit('MainActivity closing activity tag was not found')
+              content = content.replace('</activity>', intent_filter + '        </activity>', 1)
+              manifest.write_text(content)
+          PY
+          grep -q 'android:scheme="com.justiceulm.social"' android/app/src/main/AndroidManifest.xml
       - name: Sync Android
         run: npx cap sync android
       - name: Set Android app version
