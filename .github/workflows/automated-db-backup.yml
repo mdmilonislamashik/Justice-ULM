@@ -2,7 +2,8 @@ name: Justice ULM encrypted database backup
 
 on:
   schedule:
-    - cron: '23 0 * * *'
+    # Every Sunday at 01:23 UTC (07:23 Bangladesh time).
+    - cron: '23 1 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -34,14 +35,12 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          # Pin an exact release to avoid resolving `latest` on every run.
           version: 3.7.0
 
       - name: Normalize database URL for Supabase CLI
         shell: bash
         run: |
           set -euo pipefail
-          # Supabase CLI remote URL parser expects the postgres:// scheme.
           DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | sed 's#^postgresql://#postgres://#')"
           case "$DB_URL" in
             postgres://*) ;;
@@ -65,7 +64,7 @@ jobs:
           sha256sum backup/*.sql > backup/SHA256SUMS
           (cd backup && sha256sum -c SHA256SUMS)
 
-      - name: Encrypt backup archive
+      - name: Encrypt backup archive and verify encrypted round trip
         shell: bash
         run: |
           set -euo pipefail
@@ -90,4 +89,4 @@ jobs:
           name: justice-ulm-db-backup-${{ github.run_id }}
           path: ${{ runner.temp }}/justice-ulm-db-backup.tar.gz.enc
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 56
