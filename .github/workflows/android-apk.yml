@@ -2,15 +2,6 @@ name: Build Justice ULM Signed Play Store AAB
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'capacitor.config.ts'
-      - '.github/workflows/android-apk.yml'
-      - 'assets/**'
-      - 'package.json'
-      - 'src/**'
-      - 'index.html'
 
 permissions:
   contents: read
@@ -158,16 +149,31 @@ jobs:
               output.write(keystore)
           with open(os.environ['GITHUB_ENV'], 'a') as env:
               env.write(f'ANDROID_KEYSTORE_FILE={path}\n')
-          print('Keystore decoded. Checking the store password and requested alias without displaying secrets.')
+          print('Keystore decoded. Validating the store password, alias, and private-key password without displaying secrets.')
           PY
-          if ! keytool -list -keystore "$RUNNER_TEMP/justice-ulm-upload-key.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+          KEYSTORE="$RUNNER_TEMP/justice-ulm-upload-key.jks"
+          if ! keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore-list.txt" 2> "$RUNNER_TEMP/keystore-error.txt"; then
+            cat "$RUNNER_TEMP/keystore-error.txt"
             echo "::error::The upload keystore could not be opened. Check ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD in GitHub Actions secrets."
             exit 1
           fi
-          if ! keytool -list -keystore "$RUNNER_TEMP/justice-ulm-upload-key.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "::error::The configured key alias was not found or the key password/alias is incorrect. Check ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD in GitHub Actions secrets."
+          if ! grep -Fq "$ANDROID_KEY_ALIAS" "$RUNNER_TEMP/keystore-list.txt"; then
+            mapfile -t KEY_ALIASES < <(awk -F, '/PrivateKeyEntry/ {gsub(/^[ 	]+|[ 	]+$/, "", $1); print $1}' "$RUNNER_TEMP/keystore-list.txt")
+            if [ "${#KEY_ALIASES[@]}" -eq 1 ]; then
+              ANDROID_KEY_ALIAS="${KEY_ALIASES[0]}"
+              echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+              echo "Using the single private-key alias found in the upload keystore."
+            else
+              echo "::error::The configured alias was not found and the keystore does not contain exactly one private-key alias. Check ANDROID_KEY_ALIAS."
+              exit 1
+            fi
+          fi
+          if ! keytool -certreq -alias "$ANDROID_KEY_ALIAS" -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" -file "$RUNNER_TEMP/justice-ulm-key-check.csr" -dname "CN=Justice ULM Upload Key Validation" >/dev/null 2> "$RUNNER_TEMP/key-password-error.txt"; then
+            cat "$RUNNER_TEMP/key-password-error.txt"
+            echo "::error::The private-key password or alias is invalid. Check ANDROID_KEY_PASSWORD and ANDROID_KEY_ALIAS."
             exit 1
           fi
+          rm -f "$RUNNER_TEMP/justice-ulm-key-check.csr"
 
       - name: Build signed Play Store App Bundle
         working-directory: android
