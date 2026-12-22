@@ -190,6 +190,7 @@ Object.assign(translations, {
   "Signed in as":"লগইন করা আছে",
   "Email unavailable":"ইমেইল পাওয়া যায়নি",
   "Temporarily deactivate account":"সাময়িকভাবে অ্যাকাউন্ট নিষ্ক্রিয় করুন",
+  "Request permanent account deletion":"স্থায়ীভাবে অ্যাকাউন্ট মুছে ফেলার অনুরোধ",
   "Deactivation may hide your public posts. You can reactivate by signing in again.":"অ্যাকাউন্ট নিষ্ক্রিয় করলে আপনার পাবলিক পোস্ট আড়াল হতে পারে। আবার লগইন করে অ্যাকাউন্ট চালু করতে পারবেন।",
   "Save all changes":"সব পরিবর্তন সংরক্ষণ করুন",
   "Saving changes…":"পরিবর্তন সংরক্ষণ হচ্ছে…",
@@ -2657,6 +2658,8 @@ export default function App() {
             <div className="profile-account-meta"><span>Signed in as</span><b>{session.user.email || "Email unavailable"}</b></div>
             <button type="button" className="danger-btn" onClick={deactivateAccount} disabled={busy}>Temporarily deactivate account</button>
             <small className="profile-danger-help">Deactivation may hide your public posts. You can reactivate by signing in again.</small>
+            <a className="danger-btn" href="/delete-account/" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',textDecoration:'none',marginTop:10}}>Request permanent account deletion</a>
+            <small className="profile-danger-help">Permanent deletion is a separate request. Review the instructions and send it from your registered email address.</small>
 </section>}
           {notice && <p className="notice profile-settings-notice" role="status">{notice}</p>}
           <div className="settings-actions profile-settings-global-actions"><button type="button" className="cancel-btn" onClick={() => setShowProfileSettings(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?'Saving changes…':'Save all changes'}</button></div>
