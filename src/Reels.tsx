@@ -197,7 +197,10 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
           const confirmedOffset = Number(status.nextOffset) || 0
           if (confirmedOffset > offset) { offset = confirmedOffset; attempts = 0; setUploadProgress({ loaded: offset, total: file.size }); continue }
         }
-        if (attempts++ < 2) continue
+        if (attempts++ < 3) {
+          await new Promise(resolve => setTimeout(resolve, Math.min(700 * (2 ** attempts), 4000)))
+          continue
+        }
         throw new Error(result?.error || 'Google Drive upload chunk ব্যর্থ হয়েছে।')
       }
       attempts = 0
@@ -214,7 +217,8 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       if (statusResponse.ok && status?.complete) fileObjectId = String(status.fileObjectId || '')
     }
     if (!fileObjectId) throw new Error('Google Drive সম্পূর্ণ ভিডিও সংরক্ষণ নিশ্চিত করেনি।')
-    localStorage.removeItem(resumeKey)
+    // Keep the completed upload session until publish succeeds. If the page reloads
+    // after upload but before publish, the same file can recover its file object ID.
     return { fileObjectId, visibility: uploadVisibility }
   }
 
@@ -243,6 +247,8 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
       if (publishError || !data?.success) {
         throw new Error(data?.error || publishError?.message || 'ভিডিও আপলোড হয়েছে, কিন্তু Reel প্রকাশ করা যায়নি।')
       }
+      const completedResumeKey = 'justice-drive-reel-upload:' + userId + ':' + video.name + ':' + video.size + ':' + video.lastModified
+      localStorage.removeItem(completedResumeKey)
       setUploadError('')
       setShowComposer(false); setCaption(''); setAudioTitle(''); setVideo(null); setPendingUploadPath(null); setPendingUploadVisibility(null); setDuration(0)
       if (data.reel?.id) {
@@ -367,24 +373,28 @@ export default function Reels({ userId, onClose, onNotice }: Props) {
 
   return <main className="reels-page">
     <style>{`
-      .reels-page{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#253b66 0%,#10172b 42%,#080d19 100%);color:#f8fafc;padding:18px clamp(12px,3vw,32px) 36px}
-      .reels-top{max-width:1120px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-      .reels-brand{display:flex;align-items:center;gap:12px}.reels-brand-icon{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#8b5cf6,#06b6d4);box-shadow:0 8px 24px #02061788}
-      .reels-brand h1{font-size:21px;margin:0}.reels-brand p{margin:3px 0 0;color:#a8b6d2;font-size:12px}
-      .reels-action{border:1px solid #64748b88;background:linear-gradient(145deg,#273a60,#15233e);color:white;border-radius:14px;padding:11px 15px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;box-shadow:5px 6px 14px #02061788}
-      .reels-layout{max-width:1120px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
-      .reels-stream{display:grid;gap:18px;max-height:calc(100vh - 110px);overflow:auto;scroll-snap-type:y mandatory;padding:2px 4px 16px}.reel-sequence{display:grid;gap:18px}
-      .reel-card{min-height:min(76vh,760px);scroll-snap-align:start;position:relative;border:1px solid #ffffff20;border-radius:26px;overflow:hidden;background:linear-gradient(145deg,#1b2944,#0b1222);box-shadow:12px 14px 32px #02061799;display:flex;align-items:center;justify-content:center}
-      .reel-video{width:100%;height:min(76vh,760px);object-fit:contain;background:#050812}
-      .reel-overlay{position:absolute;inset:auto 0 0;padding:60px 22px 20px;background:linear-gradient(transparent,#030712e8);pointer-events:none}
-      .reel-user{display:flex;align-items:center;gap:10px;font-weight:800}.reel-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#8b5cf6,#06b6d4);display:grid;place-items:center;overflow:hidden}
-      .reel-avatar img{width:100%;height:100%;object-fit:cover}.reel-caption{max-width:78%;font-size:14px;line-height:1.5;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-      .reel-side-actions{position:absolute;right:15px;bottom:22px;display:grid;gap:13px}.reel-side-actions button{width:48px;height:48px;border:1px solid #ffffff55;border-radius:16px;background:#0f172acc;color:white;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)}
-      .reel-side-actions small{font-size:10px;text-align:center;color:#e2e8f0}.reel-rail{border:1px solid #ffffff20;background:#ffffff0a;border-radius:22px;padding:18px;position:sticky;top:16px}.reel-rail h3{margin:0 0 12px}.reel-rail p{font-size:13px;line-height:1.6;color:#b7c4dc}.reel-rail li{font-size:12px;color:#cbd5e1;margin:8px 0}
-      .reels-empty{border:1px dashed #64748b;border-radius:24px;padding:36px 22px;text-align:center;color:#cbd5e1}.reels-empty h2{color:white}.reels-error{max-width:760px;margin:32px auto;border:1px solid #f8717180;background:#7f1d1d44;padding:18px;border-radius:18px;color:#fecaca}
-      .reels-modal-backdrop{position:fixed;inset:0;background:#020617cc;z-index:1000;display:grid;place-items:center;padding:16px}.reels-modal{width:min(560px,100%);max-height:92vh;overflow:auto;border:1px solid #94a3b855;border-radius:24px;padding:22px;background:linear-gradient(145deg,#1e293b,#0f172a);box-shadow:0 28px 90px #000b}
-      .reels-modal h2{margin:0}.reels-field{display:grid;gap:7px;margin-top:14px}.reels-field input,.reels-field textarea,.reels-field select{width:100%;box-sizing:border-box;border-radius:12px;padding:12px;border:1px solid #64748b;background:#0b1220;color:white;font:inherit}.reels-file{border:1px dashed #7c8ba7;border-radius:15px;padding:18px;text-align:center;cursor:pointer}.reels-modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.reels-muted{background:#334155}.reels-empty-icon{width:62px;height:62px;margin:auto;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,#8b5cf6,#0891b2);font-size:26px}
-      @media(max-width:800px){.reels-layout{grid-template-columns:1fr}.reel-rail{display:none}.reels-stream{max-height:none;overflow:visible}.reel-card{min-height:70vh}.reel-video{height:70vh}.reel-caption{max-width:75%}}
+      .reels-page{min-height:100vh;color:#f7f9fc;padding:24px clamp(14px,3vw,42px) 48px;background:radial-gradient(ellipse at 50% -20%,#1e4560 0%,#101b2b 42%,#080d15 100%)}
+      .reels-top{max-width:1320px;margin:0 auto 26px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 18px;border-bottom:1px solid #ffffff16}
+      .reels-brand{display:flex;align-items:center;gap:14px;min-width:0}.reels-brand-icon{width:48px;height:48px;flex:0 0 48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#20c9b5,#3978d8);box-shadow:0 10px 28px #0caaa344;color:#fff}
+      .reels-brand h1{font-size:clamp(19px,2vw,25px);letter-spacing:-.04em;margin:0;font-weight:800}.reels-brand p{margin:4px 0 0;color:#a9bacb;font-size:12px;letter-spacing:.02em}
+      .reels-action{border:1px solid #ffffff24;background:linear-gradient(135deg,#1dbaa9,#2679cb);color:#fff;border-radius:13px;padding:11px 16px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:750;cursor:pointer;box-shadow:0 8px 22px #06111e66;transition:transform .18s ease,filter .18s ease,border-color .18s ease}
+      .reels-action:hover{transform:translateY(-2px);filter:brightness(1.1);border-color:#7de8dc}.reels-action:focus-visible,.reel-side-actions button:focus-visible{outline:3px solid #5eead4;outline-offset:3px}.reels-action:disabled{opacity:.5;cursor:not-allowed;transform:none}
+      .reels-layout{max-width:1320px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:30px;align-items:start}
+      .reels-stream{display:grid;justify-items:center;gap:24px;max-height:calc(100vh - 125px);overflow:auto;scroll-snap-type:y proximity;overscroll-behavior:contain;padding:4px 10px 22px;scrollbar-width:thin;scrollbar-color:#47647a transparent}.reel-sequence{width:min(100%,560px);display:grid;gap:15px}
+      .reel-card{width:100%;min-height:min(78vh,780px);scroll-snap-align:center;position:relative;border:1px solid #ffffff25;border-radius:26px;overflow:hidden;background:linear-gradient(145deg,#142337,#050a11);box-shadow:0 24px 60px #02081199;display:flex;align-items:center;justify-content:center}
+      .reel-video{width:100%;height:min(78vh,780px);object-fit:contain;background:#05080e}
+      .reel-overlay{position:absolute;inset:auto 0 0;padding:92px 25px 25px;background:linear-gradient(transparent,#030912ed);pointer-events:none}
+      .reel-user{display:flex;align-items:center;gap:11px;font-weight:800;text-shadow:0 2px 12px #000}.reel-avatar{width:42px;height:42px;border:2px solid #ffffffa6;border-radius:50%;background:linear-gradient(145deg,#20c9b5,#3978d8);display:grid;place-items:center;overflow:hidden}
+      .reel-avatar img{width:100%;height:100%;object-fit:cover}.reel-caption{max-width:min(76%,620px);font-size:14px;line-height:1.6;margin:11px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 2px 10px #000}
+      .reel-side-actions{position:absolute;right:16px;bottom:24px;display:grid;justify-items:center;gap:7px}.reel-side-actions button{width:48px;height:48px;border:1px solid #ffffff55;border-radius:17px;background:#101d2bdc;color:white;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(14px);transition:transform .16s ease,background .16s ease}.reel-side-actions button:hover{transform:translateY(-2px) scale(1.04);background:#1c6d78}.reel-side-actions small{font-size:10px;text-align:center;color:#e5edf5;margin-bottom:5px}
+      .reel-rail{border:1px solid #ffffff20;background:linear-gradient(155deg,#ffffff12,#ffffff06);border-radius:24px;padding:22px;position:sticky;top:18px;box-shadow:0 18px 48px #02081155;backdrop-filter:blur(16px)}.reel-rail h3{margin:0 0 9px;font-size:18px;letter-spacing:-.03em}.reel-rail p{font-size:13px;line-height:1.7;color:#b8c7d7}.reel-rail ul{padding-left:19px;margin:16px 0 20px}.reel-rail li{font-size:12px;line-height:1.55;color:#d7e2ed;margin:11px 0}
+      .reels-empty{width:min(100%,760px);border:1px dashed #668397;border-radius:25px;padding:46px 26px;text-align:center;color:#cbd8e5;background:#ffffff08}.reels-empty h2{color:#fff;letter-spacing:-.03em}.reels-error{max-width:760px;margin:32px auto;border:1px solid #fb718580;background:#7f1d1d44;padding:20px;border-radius:18px;color:#fecaca}
+      .reels-modal-backdrop{position:fixed;inset:0;background:#020811d9;z-index:1000;display:grid;place-items:center;padding:18px;backdrop-filter:blur(10px)}.reels-modal{width:min(600px,100%);max-height:min(92vh,900px);overflow:auto;border:1px solid #8aa5b64a;border-radius:25px;padding:25px;background:linear-gradient(150deg,#1b3042,#101b29 72%);box-shadow:0 32px 110px #000d}
+      .reels-modal h2{margin:0;letter-spacing:-.035em}.reels-field{display:grid;gap:8px;margin-top:17px}.reels-field>span{font-size:13px;font-weight:750;color:#e8f0f7}.reels-field input,.reels-field textarea,.reels-field select{width:100%;box-sizing:border-box;border-radius:13px;padding:13px 14px;border:1px solid #71899a80;background:#0b1622;color:white;font:inherit;outline:none}.reels-field input:focus,.reels-field textarea:focus,.reels-field select:focus{border-color:#5eead4;box-shadow:0 0 0 3px #2dd4bf20}.reels-file{border:1px dashed #86a4b7;border-radius:17px;padding:23px;text-align:center;cursor:pointer;background:#ffffff08;transition:border-color .18s ease,background .18s ease}.reels-file:hover{border-color:#5eead4;background:#ffffff10}.reels-file p{overflow-wrap:anywhere}.reels-modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:23px}.reels-muted{background:#334155}.reels-empty-icon{width:66px;height:66px;margin:auto;border-radius:21px;display:grid;place-items:center;background:linear-gradient(145deg,#20c9b5,#3978d8);font-size:26px}
+      @media(max-width:900px){.reels-layout{grid-template-columns:1fr}.reel-rail{display:none}.reels-stream{max-height:none;overflow:visible}}
+      @media(max-width:800px){.reels-page{padding:13px 9px 24px}.reels-top{margin-bottom:14px;padding-bottom:13px}.reels-layout{grid-template-columns:1fr}.reels-stream{padding:0 0 14px;gap:16px}.reel-sequence{width:min(100%,560px)}.reel-card{min-height:calc(100svh - 92px);border-radius:21px}.reel-video{height:calc(100svh - 92px);max-height:850px}.reel-overlay{padding:76px 16px 19px}.reel-side-actions{right:9px;bottom:17px;gap:5px}.reel-side-actions button{width:43px;height:43px;border-radius:14px}.reel-caption{max-width:calc(100% - 60px);font-size:13px}.reels-modal-backdrop{padding:9px}.reels-modal{padding:19px;border-radius:21px}}
+      @media(max-width:420px){.reels-brand{gap:9px}.reels-brand p{font-size:10px}.reels-action{padding:10px 11px;font-size:12px}.reels-brand-icon{width:40px;height:40px;flex-basis:40px}.reels-brand h1{font-size:16px}.reel-card{border-radius:17px}}
+      @media(prefers-reduced-motion:reduce){.reels-action,.reel-side-actions button{transition:none}}
     `}</style>
     <header className="reels-top">
       <div className="reels-brand"><span className="reels-brand-icon"><Clapperboard size={23}/></span><div><h1>JUSTICE ULM Reels</h1><p>Short videos · Community stories</p></div></div>
