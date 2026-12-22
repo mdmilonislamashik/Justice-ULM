@@ -150,6 +150,10 @@ jobs:
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='com.justiceulm.social' versionCode='13' versionName='13.0.0'"
           echo "$BADGING" | grep -F "targetSdkVersion:'36'"
+          PERMISSIONS="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK")"
+          echo "$PERMISSIONS" | grep -F "android.permission.CAMERA"
+          echo "$PERMISSIONS" | grep -F "android.permission.RECORD_AUDIO"
+          echo "$PERMISSIONS" | grep -F "android.permission.MODIFY_AUDIO_SETTINGS"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v6
         with:
