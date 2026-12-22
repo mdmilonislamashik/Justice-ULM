@@ -40,10 +40,12 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
-      - name: Report dependency audit findings
-        continue-on-error: true
+      - name: Audit dependencies for high-severity vulnerabilities
         run: |
-          npm audit --json > "$RUNNER_TEMP/justice-ulm-npm-audit.json" || true
+          set +e
+          npm audit --audit-level=high --json > "$RUNNER_TEMP/justice-ulm-npm-audit.json"
+          AUDIT_STATUS=$?
+          set -e
           node - "$RUNNER_TEMP/justice-ulm-npm-audit.json" <<'NODE'
           const fs = require('fs');
           const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -53,6 +55,10 @@ jobs:
             console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:item.via?.map(v=>typeof v==='string'?v:{name:v.name,title:v.title,url:v.url,range:v.range,severity:v.severity})}));
           }
           NODE
+          if [ "$AUDIT_STATUS" -ne 0 ]; then
+            echo "::error::High or critical dependency vulnerabilities remain. Review the audit output before releasing."
+            exit "$AUDIT_STATUS"
+          fi
       - run: npm run build
       - name: Install Capacitor
         run: npm install --no-save @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/assets
