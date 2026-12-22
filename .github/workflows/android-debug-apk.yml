@@ -50,7 +50,7 @@ jobs:
           const vulnerabilities = report.vulnerabilities || {};
           console.log('Dependency audit summary:', JSON.stringify(report.metadata?.vulnerabilities || {}, null, 2));
           for (const [name, item] of Object.entries(vulnerabilities)) {
-            console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:item.via?.map(v=>typeof v==='string'?v:v.name)}));
+            console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:item.via?.map(v=>typeof v==='string'?v:{name:v.name,title:v.title,url:v.url,range:v.range,severity:v.severity})}));
           }
           NODE
       - run: npm run build
