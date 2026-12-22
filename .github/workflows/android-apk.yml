@@ -60,6 +60,27 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Declare optional camera and microphone permissions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = """    <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+              <uses-feature android:name="android.hardware.microphone" android:required="false" />
+          """
+          if 'android.permission.CAMERA' not in content:
+              if '<application' not in content:
+                  raise SystemExit('AndroidManifest.xml application element was not found')
+              content = content.replace('<application', permissions + '    <application', 1)
+              manifest.write_text(content)
+          PY
+          grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml
+
       - name: Install Android 16 SDK
         uses: android-actions/setup-android@v4.0.4
         with:
