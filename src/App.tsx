@@ -683,6 +683,7 @@ export default function App() {
   const [termsConsentChecked, setTermsConsentChecked] = useState(false)
   const [termsAcceptBusy, setTermsAcceptBusy] = useState(false)
   const needsTermsAcceptance = Boolean(session?.user?.id && (session.user.user_metadata?.terms_version !== CURRENT_TERMS_VERSION || !session.user.user_metadata?.terms_accepted_at))
+  useEffect(() => { setTermsConsentChecked(false) }, [session?.user?.id])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmDialog,setConfirmDialog] = useState<{title:string;description:string;confirmLabel?:string;requireText?:string;onConfirm:()=>void|Promise<void>}|null>(null)
