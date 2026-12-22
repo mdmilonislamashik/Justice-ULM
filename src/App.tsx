@@ -680,9 +680,9 @@ export default function App() {
   }, [])
   useEffect(() => { if (!homeNavigating) return; const timer = window.setTimeout(() => setHomeNavigating(false), 380); return () => window.clearTimeout(timer) }, [homeNavigating])
   const [authMode, setAuthMode] = useState<'login'|'signup'>('login')
-  const [needsTermsAcceptance, setNeedsTermsAcceptance] = useState(false)
   const [termsConsentChecked, setTermsConsentChecked] = useState(false)
   const [termsAcceptBusy, setTermsAcceptBusy] = useState(false)
+  const needsTermsAcceptance = Boolean(session?.user?.id && (session.user.user_metadata?.terms_version !== CURRENT_TERMS_VERSION || !session.user.user_metadata?.terms_accepted_at))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmDialog,setConfirmDialog] = useState<{title:string;description:string;confirmLabel?:string;requireText?:string;onConfirm:()=>void|Promise<void>}|null>(null)
@@ -1389,19 +1389,6 @@ export default function App() {
   return () => { mounted = false; listener.subscription.unsubscribe() }
   }, [])
 
-  useEffect(() => {
-    const user = session?.user
-    if (!user) {
-      setNeedsTermsAcceptance(false)
-      setTermsConsentChecked(false)
-      return
-    }
-    const metadata = user.user_metadata || {}
-    const accepted = metadata.terms_version === CURRENT_TERMS_VERSION && !!metadata.terms_accepted_at
-    setNeedsTermsAcceptance(!accepted)
-    if (accepted) setTermsConsentChecked(false)
-  }, [session?.user?.id, session?.user?.user_metadata?.terms_version, session?.user?.user_metadata?.terms_accepted_at])
-
   async function acceptCurrentTerms() {
     if (!supabase || !session?.user?.id || !termsConsentChecked || termsAcceptBusy) return
     setTermsAcceptBusy(true)
@@ -1412,7 +1399,6 @@ export default function App() {
       return
     }
     setSession({ ...session, user: data.user })
-    setNeedsTermsAcceptance(false)
     setTermsConsentChecked(false)
     setNotice('Terms of Service and Community Guidelines accepted.')
   }
@@ -2863,7 +2849,7 @@ export default function App() {
           <span>I have read and agree to the Justice ULM Terms of Service and Community Guidelines, including the rules for posts, Reels, comments, messages, and respectful conduct.</span>
         </label>
         <button type="button" onClick={()=>void acceptCurrentTerms()} disabled={!termsConsentChecked||termsAcceptBusy} style={{width:'100%',minHeight:48,marginTop:16,border:0,borderRadius:13,background:termsConsentChecked?'#145b91':'#94a3b8',color:'#fff',fontWeight:900,fontSize:15,cursor:termsConsentChecked?'pointer':'not-allowed'}}>{termsAcceptBusy?'Saving acceptance…':'Accept and continue'}</button>
-        <button type="button" onClick={async()=>{await supabase?.auth.signOut();setSession(null);setNeedsTermsAcceptance(false)}} style={{width:'100%',minHeight:42,marginTop:8,border:'1px solid #cbd5e1',borderRadius:13,background:'#fff',color:'#475569',fontWeight:750}}>Sign out</button>
+        <button type="button" onClick={async()=>{await supabase?.auth.signOut();setSession(null)}} style={{width:'100%',minHeight:42,marginTop:8,border:'1px solid #cbd5e1',borderRadius:13,background:'#fff',color:'#475569',fontWeight:750}}>Sign out</button>
         <p style={{fontSize:11,lineHeight:1.5,color:'#64748b',margin:'12px 0 0'}}>Your acceptance date and policy version will be saved with your account so we can verify that community rules were accepted.</p>
       </section>
     </div>}
