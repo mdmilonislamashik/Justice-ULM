@@ -12,6 +12,7 @@ on:
       - 'package.json'
       - 'src/**'
       - 'index.html'
+      - 'public/**'
       - 'capacitor.config.ts'
       - 'assets/**'
       - '.github/workflows/android-debug-apk.yml'
