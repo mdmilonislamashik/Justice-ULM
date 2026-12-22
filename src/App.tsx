@@ -1415,8 +1415,9 @@ export default function App() {
       if (!active || !url.startsWith('com.justiceulm.social://auth/callback') || lastHandledUrl === url) return
       lastHandledUrl = url
       const callbackUrl = new URL(url)
-      const callbackError = callbackUrl.searchParams.get('error_description') || callbackUrl.searchParams.get('error')
-      const code = callbackUrl.searchParams.get('code')
+      const hashParams = new URLSearchParams(callbackUrl.hash.replace(/^#/, ''))
+      const callbackError = callbackUrl.searchParams.get('error_description') || callbackUrl.searchParams.get('error') || hashParams.get('error_description') || hashParams.get('error')
+      const code = callbackUrl.searchParams.get('code') || hashParams.get('code')
       if (callbackError) {
         setNotice(callbackError)
         try { await Browser.close() } catch {}
@@ -1929,6 +1930,7 @@ export default function App() {
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Google দিয়ে লগইন শুরু করা যায়নি।')
+    } finally {
       setBusy(false)
     }
   }
