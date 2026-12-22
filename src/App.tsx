@@ -1411,7 +1411,7 @@ export default function App() {
       setNotice(error?.message || 'Terms acceptance could not be saved. Please try again.')
       return
     }
-    setSession(current => current ? ({ ...current, user: data.user }) : current)
+    setSession({ ...session, user: data.user })
     setNeedsTermsAcceptance(false)
     setTermsConsentChecked(false)
     setNotice('Terms of Service and Community Guidelines accepted.')
