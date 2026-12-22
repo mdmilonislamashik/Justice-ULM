@@ -1,5 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import { Browser } from '@capacitor/browser'
 import type { FormEvent, CSSProperties } from 'react'
 import { Bell, Eye, Heart, MessageCircle, ImagePlus, LogIn, LogOut, ShieldCheck, Scale, Search, Settings, X, UserRound, LockKeyhole, MoreVertical, Menu, Pencil, Archive, Trash2, Copy, Megaphone, Share2, Tag, Sparkles, RotateCcw, FileText, Paperclip, UploadCloud, Download, Newspaper, UserRoundCog, UsersRound, UserPlus, UserCheck, MessageSquare, LayoutDashboard, MapPin, Bookmark, BookmarkCheck, Lock, Clapperboard, Radio, PhoneCall, CalendarClock } from 'lucide-react'
 import { isSupabaseConfigured, supabase, supabaseUrl, supabaseAnonKey } from './lib/supabase'
@@ -1404,6 +1406,50 @@ export default function App() {
     setNotice('Terms of Service and Community Guidelines accepted.')
   }
 
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !supabase) return
+    let active = true
+    let lastHandledUrl = ''
+    let removeListener: (() => void) | undefined
+    const handleOAuthUrl = async (url: string) => {
+      if (!active || !url.startsWith('com.justiceulm.social://auth/callback') || lastHandledUrl === url) return
+      lastHandledUrl = url
+      const callbackUrl = new URL(url)
+      const callbackError = callbackUrl.searchParams.get('error_description') || callbackUrl.searchParams.get('error')
+      const code = callbackUrl.searchParams.get('code')
+      if (callbackError) {
+        setNotice(callbackError)
+        try { await Browser.close() } catch {}
+        setBusy(false)
+        return
+      }
+      if (!code) {
+        setNotice('Google sign-in did not return an authorization code. Please try again.')
+        try { await Browser.close() } catch {}
+        setBusy(false)
+        return
+      }
+      setBusy(true)
+      try {
+        const { error } = await supabase.auth.exchangeCodeForSession(code)
+        if (error) setNotice(error.message)
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : 'Could not complete Google sign-in.')
+      } finally {
+        setBusy(false)
+        try { await Browser.close() } catch {}
+      }
+    }
+    void CapacitorApp.addListener('appUrlOpen', ({ url }) => { void handleOAuthUrl(url) }).then(listener => {
+      if (!active) void listener.remove()
+      else removeListener = () => { void listener.remove() }
+    })
+    void CapacitorApp.getLaunchUrl().then(launch => {
+      if (launch?.url) void handleOAuthUrl(launch.url)
+    })
+    return () => { active = false; removeListener?.() }
+  }, [])
+
   // Share authenticated online presence across the app, not only while the home feed is visible.
   useEffect(() => {
     const userId = session?.user?.id
@@ -1865,16 +1911,25 @@ export default function App() {
     if (!supabase) return
     setBusy(true)
     setNotice('')
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin,
-        queryParams: { prompt: 'select_account' },
-      },
-    })
-    if (error) {
+    try {
+      const nativeApp = Capacitor.isNativePlatform()
+      const redirectTo = nativeApp ? 'https://justice-ulm.vercel.app/?appAuthCallback=1' : window.location.origin
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: nativeApp,
+          queryParams: { prompt: 'select_account' },
+        },
+      })
+      if (error) throw error
+      if (nativeApp) {
+        if (!data.url) throw new Error('Google sign-in did not return an authorization URL.')
+        await Browser.open({ url: data.url })
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Google দিয়ে লগইন শুরু করা যায়নি।')
       setBusy(false)
-      setNotice(error.message || 'Google দিয়ে লগইন শুরু করা যায়নি।')
     }
   }
 
