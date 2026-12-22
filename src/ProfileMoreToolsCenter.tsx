@@ -45,7 +45,7 @@ const NAME_STYLES: {id:string;label:string;sample:string;font:string;weight:numb
 function AtSignIcon({size=18}:any){return <span style={{fontSize:size,fontWeight:900,lineHeight:1}}>@</span>}
 function BookIcon({size=18}:any){return <FileText size={size}/>}
 function MegaphoneIcon({size=18}:any){return <Radio size={size}/>}
-export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,onEditProfile,onOpenProfileSettings,onOpenAbout,onShare,onCopy,onRefresh,onOpenPhotos,onOpenVideos,onOpenPosts,onOpenFriends,onOpenMessages,onOpenSaved,onOpenEvents,onOpenCreatorDashboard,onOpenPremium,onOpenSupport,onOpenAdCenter,onOpenDocuments,onOpenScheduler,onOpenLive,onOpenGroups,onNotice}:Props){
+export default function ProfileMoreToolsCenter({userId,initialMetadata,onClose,onEditProfile,onOpenProfileSettings,onOpenAbout,onShare,onCopy,onRefresh,onOpenPhotos,onOpenVideos,onOpenPosts,onOpenFriends,onOpenMessages,onOpenSaved,onOpenEvents,onOpenCreatorDashboard,onOpenPremium,onOpenSupport,onOpenAdCenter,onOpenDocuments,onOpenScheduler,onOpenLive,onOpenGroups,onOpenBlockedUsers,onNotice}:Props){
  const [active,setActive]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState('')
  const [prefs,setPrefs]=useState<Record<string,boolean>>((initialMetadata.justice_ulm_profile_tools as Record<string,boolean>)||{})
  const [nameStyle,setNameStyle]=useState<string>(String(initialMetadata.profile_name_style||'default'))
