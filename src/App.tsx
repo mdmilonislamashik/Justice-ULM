@@ -1887,7 +1887,8 @@ export default function App() {
     }
     setBusy(true)
     setNotice('')
-    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo: window.location.origin })
+    const redirectTo = Capacitor.isNativePlatform() ? 'https://justice-ulm.vercel.app/' : window.location.origin
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo })
     setBusy(false)
     if (error) setNotice(error.message)
     else setNotice('যদি এই ইমেইলে অ্যাকাউন্ট থাকে, তাহলে পাসওয়ার্ড রিসেটের লিংক পাঠানো হয়েছে। আপনার ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।')
