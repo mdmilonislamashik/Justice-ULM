@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -36,7 +36,7 @@ jobs:
       - run: npm install
       - run: npm run build
       - name: Install Capacitor
-        run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/assets
+        run: npm install --no-save @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/assets
       - name: Add Android platform
         run: npx cap add android
       - name: Generate app icon and branded launch cover
@@ -86,12 +86,12 @@ jobs:
           import re
           path = Path('android/app/build.gradle')
           content = path.read_text()
-          content, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 12', content, count=1)
+          content, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 13', content, count=1)
           content, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "12.0.0"', content, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit(f'Could not set Android version safely: versionCode={code_count}, versionName={name_count}')
           path.write_text(content)
-          print('Android version set to versionCode 12 / versionName 12.0.0')
+          print('Android version set to versionCode 13 / versionName 13.0.0')
           PY
       - name: Build debug APK
         working-directory: android
@@ -104,7 +104,7 @@ jobs:
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v6
         with:
-          name: justice-ulm-android-v12-debug-apk
+          name: justice-ulm-android-v13-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
