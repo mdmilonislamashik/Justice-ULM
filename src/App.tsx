@@ -1407,7 +1407,8 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || !supabase) return
+    const authClient = supabase
+    if (!Capacitor.isNativePlatform() || !authClient) return
     let active = true
     let lastHandledUrl = ''
     let removeListener: (() => void) | undefined
@@ -1432,7 +1433,7 @@ export default function App() {
       }
       setBusy(true)
       try {
-        const { error } = await supabase.auth.exchangeCodeForSession(code)
+        const { error } = await authClient.auth.exchangeCodeForSession(code)
         if (error) setNotice(error.message)
       } catch (error) {
         setNotice(error instanceof Error ? error.message : 'Could not complete Google sign-in.')
