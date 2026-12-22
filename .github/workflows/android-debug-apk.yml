@@ -40,6 +40,19 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
+      - name: Report dependency audit findings
+        continue-on-error: true
+        run: |
+          npm audit --json > "$RUNNER_TEMP/justice-ulm-npm-audit.json" || true
+          node - "$RUNNER_TEMP/justice-ulm-npm-audit.json" <<'NODE'
+          const fs = require('fs');
+          const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const vulnerabilities = report.vulnerabilities || {};
+          console.log('Dependency audit summary:', JSON.stringify(report.metadata?.vulnerabilities || {}, null, 2));
+          for (const [name, item] of Object.entries(vulnerabilities)) {
+            console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, fixAvailable:item.fixAvailable, via:item.via?.map(v=>typeof v==='string'?v:v.name)}));
+          }
+          NODE
       - run: npm run build
       - name: Install Capacitor
         run: npm install --no-save @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/assets
