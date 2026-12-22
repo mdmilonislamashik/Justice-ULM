@@ -65,6 +65,32 @@ Deno.serve(async (req: Request) => {
       return reply({ ok:true,report,message:"রিপোর্ট জমা হয়েছে। Admin পর্যালোচনা করবেন।" });
     }
 
+    if (action === "user-report") {
+      const targetUserId = text(body.userId, 64);
+      const reason = text(body.reason, 40);
+      const details = text(body.details, 3000);
+      if (!validUuid(targetUserId) || targetUserId === actorId || !["spam","harassment","hate","violence","nudity","copyright","misinformation","other"].includes(reason)) {
+        return reply({ ok: false, message: "ব্যবহারকারী বা রিপোর্টের কারণ সঠিক নয়।" }, 400);
+      }
+      const { data: target, error: targetError } = await admin.from("profiles").select("id,is_active,admin_deleted_at").eq("id", targetUserId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target || target.is_active === false || target.admin_deleted_at) return reply({ ok: false, message: "এই অ্যাকাউন্টটি পাওয়া যায়নি বা রিপোর্ট করা যাবে না।" }, 404);
+      const { count, error: countError } = await admin.from("content_reports").select("id", { count: "exact", head: true })
+        .eq("reporter_id", actorId).gte("created_at", new Date(Date.now() - 86400000).toISOString());
+      if (countError) throw countError;
+      if ((count || 0) >= 20) return reply({ ok: false, message: "২৪ ঘণ্টায় সর্বোচ্চ ২০টি রিপোর্ট জমা দেওয়া যাবে।" }, 429);
+      const { data: existing, error: existingError } = await admin.from("content_reports").select("id")
+        .is("post_id", null).eq("reporter_id", actorId).eq("reported_user_id", targetUserId).maybeSingle();
+      if (existingError) throw existingError;
+      if (existing) return reply({ ok: false, message: "এই ব্যবহারকারীকে আপনি আগেই রিপোর্ট করেছেন।" }, 409);
+      const { data: report, error } = await admin.from("content_reports").insert({
+        post_id: null, reporter_id: actorId, reported_user_id: targetUserId, reason, details: details || null,
+      }).select("id,status,created_at").single();
+      if (error) throw error;
+      await audit("user_report_submitted", report.id, targetUserId, { reason });
+      return reply({ ok: true, report, message: "ব্যবহারকারীর বিরুদ্ধে রিপোর্ট জমা হয়েছে। Admin পর্যালোচনা করবেন।" });
+    }
+
     if (action === "ticket-create") {
       const category = text(body.category, 30);
       const subject = text(body.subject, 160);
