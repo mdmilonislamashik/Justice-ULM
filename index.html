@@ -17,7 +17,19 @@
     <title>Justice ULM | Social Community Platform</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#182945" />
-  </head>
+    <script>
+    (function () {
+      const callback = new URL(window.location.href);
+      if (callback.searchParams.get('appAuthCallback') !== '1') return;
+      const deepLink = new URL('com.justiceulm.social://auth/callback');
+      for (const [key, value] of callback.searchParams.entries()) {
+        if (key !== 'appAuthCallback') deepLink.searchParams.append(key, value);
+      }
+      if (callback.hash) deepLink.hash = callback.hash;
+      window.location.replace(deepLink.toString());
+    })();
+  </script>
+</head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
